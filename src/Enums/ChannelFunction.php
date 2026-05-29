@@ -83,6 +83,7 @@ use OpenApi\Spec as OAS;
  * @method static ChannelFunction VALVEPERCENTAGE()
  * @method static ChannelFunction GENERAL_PURPOSE_MEASUREMENT()
  * @method static ChannelFunction GENERAL_PURPOSE_METER()
+ * @method static ChannelFunction GENERAL_PURPOSE_TEXT()
  * @method static ChannelFunction ACTION_TRIGGER()
  * @method static ChannelFunction DIGIGLASS_VERTICAL()
  * @method static ChannelFunction DIGIGLASS_HORIZONTAL()
@@ -176,6 +177,7 @@ final class ChannelFunction extends Enum {
     const VALVEPERCENTAGE = 510;
     const GENERAL_PURPOSE_MEASUREMENT = 520;
     const GENERAL_PURPOSE_METER = 530;
+    const GENERAL_PURPOSE_TEXT = 540;
     const ACTION_TRIGGER = 700;
     const DIGIGLASS_HORIZONTAL = 800;
     const DIGIGLASS_VERTICAL = 810;
@@ -444,6 +446,9 @@ final class ChannelFunction extends Enum {
             self::NOTIFICATION => [
                 ChannelFunctionAction::SEND(),
             ],
+            self::GENERAL_PURPOSE_TEXT => [
+                ChannelFunctionAction::READ(),
+            ],
             self::DIGIGLASS_HORIZONTAL => [
                 ChannelFunctionAction::SET(),
             ],
@@ -517,6 +522,7 @@ final class ChannelFunction extends Enum {
             self::VALVEPERCENTAGE => 'Valve', // i18n
             self::GENERAL_PURPOSE_MEASUREMENT => 'General purpose measurement', // i18n
             self::GENERAL_PURPOSE_METER => 'General purpose meter', // i18n
+            self::GENERAL_PURPOSE_TEXT => 'General purpose text', // i18n
             self::ACTION_TRIGGER => 'Action trigger', // i18n
             self::DIGIGLASS_VERTICAL => 'Digi Glass Vertical', // i18n
             self::DIGIGLASS_HORIZONTAL => 'Digi Glass Horizontal', // i18n
@@ -628,6 +634,7 @@ final class ChannelFunction extends Enum {
             self::VALVEPERCENTAGE => ['opened', 'closed'],
             self::GENERAL_PURPOSE_MEASUREMENT => ['default'],
             self::GENERAL_PURPOSE_METER => ['default'],
+            self::GENERAL_PURPOSE_TEXT => ['default'],
             self::ACTION_TRIGGER => ['default'],
             self::DIGIGLASS_VERTICAL => ['revealed', 'shut'],
             self::DIGIGLASS_HORIZONTAL => ['revealed', 'shut'],
