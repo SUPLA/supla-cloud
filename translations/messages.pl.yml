@@ -67,7 +67,6 @@ Adjust parameters: Ustaw parametry
 Adjust temperature: Ustaw temperaturę
 Adjust temperatures: Ustaw temperatury
 After deletion of this icon all channels and channel groups that use this icon, will receive default icons.: Wszystkie kanały oraz grupy kanałów, które używają tej ikony, po jej usunięciu otrzymają ikony domyślne.
-After granting the access, you can always remove it by adjusting the settings in your account settings section.: Po przyznaniu dostępu zawsze możesz zmienić zdanie odbierając dostęp w ustawieniach swojego konta.
 After the device enters the configuration mode, it will not be accessible on your account.: Urządzenie nie będzie dostępne z poziomu Twojego konta po wejściu w tryb konfiguracji.
 After the update, the application will be faster, more comfortable, more powerful... Just better!: Po aktualizacji aplikacja będzie szybsza, wygodniejsza... Po prostu lepsza!
 After this operation, the counter will start counting from 0 regardless of its current state. This action cannot be reverted.: Licznik rozpocznie liczenie od 0 po tej operacji, niezależnie od jego obecnego stanu. Tej operacji nie da się cofnąć.
@@ -181,7 +180,6 @@ Brightness level: Poziom jasności
 Brightness value in percent format (e.g. {example}): Wartość jasności w procentach (np. {example})
 Button volume: Głośność przycisku
 Buttons upside down: Odwrócone sterowanie przyciskami
-By signing in, you are authorizing {clientName} to control your devices.: Logując się, upoważniasz aplikację {clientName} do kontrolowania Twoich urządzeń.
 C++: C++
 CLICK TO DISABLE: KLIKNIJ ABY WYŁĄCZYĆ
 CLICK TO ENABLE: KLIKNIJ ABY WŁĄCZYĆ
@@ -292,7 +290,6 @@ Confirmation: Potwierdzenie
 Conflict: Konflikt
 Connected: Połączony
 Connection uptime: Czas połączenia
-Connection with a private instance of the SUPLA cloud: Połączenie z prywatną instancją chmury SUPLA.
 Constraints: Ograniczenia
 Container: Zbiornik
 Container level sensor: Czujnik poziomu zbiornika
@@ -351,7 +348,6 @@ Date: Data
 Date and time: Data i czas
 Date range: Zakres dat
 Daytime criteria: Kryteria w oparciu o długość dnia
-Decline: Odmów
 Default: domyślnie
 Default (exact value depends on a device): Domyślne (dokładna wartość zależy od urządzenia)
 Default channels location: Domyślna lokalizacja kanałów
@@ -533,7 +529,6 @@ Go to the channel group: Przejdź do grupy kanałów
 Go to the scene: Przejdź do sceny
 Go to the schedule: Przejdź do harmonogramu
 Go to your account: Przejdź do swojego konta
-Grant access: Przyznaj dostęp
 Guru Meditation: Guru Meditation
 HFD4 Relay: Przekaźnik HFD4
 HVAC: HVAC
@@ -581,7 +576,6 @@ If the device is currently in the sleep mode, the configuration changes you made
 If the device is not awaken now, it will enter the configuration mode at the next wake up.: Jeśli urządzenie jest teraz uśpione, zostanie wprowadzone w tryb konfiguracji, przy jego najbliższym wybudzeniu.
 If the link is not working, please copy and paste it or enter manually in a new browser window.: Jeśli link nie działa, skopiuj go do paska adresu przeglądarki internetowej lub wpisz ręcznie.
 If you are a developer who wants to provide additional features for SUPLA, create an OAuth application that users can authorize and use.: Jeśli jesteś programistą, który chce dostarczyć dodatkowe funkcje dla SUPLI, utwórz aplikację OAuth, którą użytkownicy będą mogli autoryzować i używać.
-If you are sure you have an account on cloud.supla.org, check if the application you are trying to authorize is public.: Jeśli masz pewność, że posiadasz konto na cloud.supla.org, sprawdź, czy aplikacja, którą próbujesz autoryzować, jest publiczna.
 If you confirm the installation and wish to unlock this device, please click the link below.: Jeżeli to Ty próbujesz dodać nowe urządzenie, kliknij poniższy link, aby potwierdzić odblokowanie.
 If you did not request this password reset, please ignore this information.: Jeżeli nie zażądałeś(aś) zresetowania hasła zignoruj tę wiadomość.
 If you do not want to delete your account on %cloudHost%, please do not click the link.: Jeżeli nie chcesz usuwać konta w serwisie %cloudHost%, nie klikaj odnośnika.
@@ -800,7 +794,6 @@ Older: Starsze
 'On': Włącz
 On with duration: Włącz na czas
 On/Off switch: Włącznik zasilania
-Only domain names with an optional port number are allowed. E.g. mysupla.org or mysupla.org:88. HTTPS is required.: Dozwolone są tylko nazwy domen z opcjonalnym numerem portu. Na przykład. mysupla.org lub mysupla.org:88. HTTPS jest wymagany.
 Open: Otwórz
 Open / close: Otwórz / zamknij
 Open Weather Data: Dane z Open Weather
@@ -885,7 +878,6 @@ Pressure sensor: Czujnik ciśnienia
 Price per: Cena za
 Private Cloud domain name: Nazwa domeny prywatnej chmury
 Private instance of the SUPLA cloud with given URL is already registered.: Pod tym adresem jest już zarejestrowana prywatna chmura SUPLA.
-Proceed: Kontynuuj
 Processing: W trakcie
 Program {programNo}: Program {programNo}
 Projector screen: Ekran projekcyjny
@@ -1245,7 +1237,6 @@ Water meter: Licznik wody
 Water tank: Zbiornik na wodę
 'We also strongly advise you to choose a password that:': 'Ponadto, zdecydowanie zalecamy aby wybrać hasło które:'
 We can notify you about certain events with your account. Opt out if you don't want us to bother you.: Będziemy wysyłać Ci powiadomienia o niektórych zdarzeniach związanych z Twoim kontem. Możesz wypisać się z tych, których nie potrzebujesz.
-We could not connect to your SUPLA Cloud instance.: Nie mogliśmy połączyć się z twoją prywatną instancją SUPLA Cloud.
 We have been asked to delete your SUPLA Cloud account (%cloudHost%).: Otrzymaliśmy dyspozycję usunięcia Twojego konta w SUPLA Cloud (%cloudHost%).
 We have been asked to unregister your private SUPLA Cloud instance (%targetCloudUrl%).: Zlecono prośbę o wyrejestrowanie twojej prywatnej instancji SUPLA Cloud (%targetCloudUrl%).
 We have just sent you an activation link. You should be receiving it shortly.: Wiadomość z linkiem aktywującym Twoje konto została dopiero co wysłana. Cierpliwości.
@@ -1255,7 +1246,6 @@ We received an attempt to unlock a SUPLA device distributed for authorized insta
 We should be ready shortly.: Powinniśmy niedługo skończyć.
 We store some data (e.g. cookies) in your browser to remember your preferences and to make the application usage easier.: Przechowujemy w Twojej przeglądarce informacje o Twoich preferencjach w celu ułatwienia korzystania z aplikacji (np. za pomocą mechanizmu ciasteczek).
 We try to be faster: Jesteśmy coraz szybsi
-We were not able to find your account.: Nie udało nam się znaleźć Twojego konta.
 We were not able to prepare your data. Please see the error details below.: W trakcie przygotowania danych pojawił się błąd. Zapoznaj się z jego szczegółami poniżej.
 We will miss you: Będziemy za Tobą tęsknić
 We will miss you!: Będziemy tęsknić za Tobą!
@@ -1494,7 +1484,6 @@ Your data are being collected. Please be patient.: Gromadzimy Twoje dane, cierpl
 Your data are being fetched from the server. Wait for it to complete before exporting your logs.: Twoje dane są pobierane z serwera. Poczekaj na zakończenie pobierania przed ich eksportowaniem.
 Your device has been unlocked by the installer.: Twoje urządzenie zostało odblokowane przez instalatora.
 Your email: Twój email
-Your instance is not registered or you are trying to authorize an application that is not public.: Twoja instancja nie jest zarejestrowana lub próbujesz autoryzować aplikację, która nie jest publiczna.
 Your password must contain at least one special character.: Hasło musi zawierać co najmniej jeden znak specjalny.
 Your password must include at least one letter.: Hasło musi zawierać co najmniej jedną literę.
 Your password must include at least one number.: Hasło musi zawierać co najmniej jedną cyfrę.
@@ -1608,12 +1597,6 @@ directLink_slugInfo: |
   Ze względów bezpieczeństwa, pełny URL tego linku bezpośredniego jest wyświetlany tylko zaraz po jego utworzeniu (do wylogowania się lub odświeżenia strony).
   Upewnij się, że jest zapisany w bezpiecznym miejscu.
 empty: pusty
-energyPriceForecast_field_fixing1: Cena energii RDN fixing I (15-minutowa)
-energyPriceForecast_field_fixing1_hourly: Cena energii RDN fixing I (godzinowa)
-energyPriceForecast_field_fixing2: Cena energii RDN fixing II (15-minutowa)
-energyPriceForecast_field_fixing2_hourly: Cena energii RDN fixing II (godzinowa)
-energyPriceForecast_field_pdgsz: Cena energii - Godziny szczytu
-energyPriceForecast_field_rce: Cena energii RCE
 everyday: codziennie
 executed: wykonano
 extend: przedłuż
@@ -1681,7 +1664,6 @@ openWeatherAttribute_field_airNo2: NO₂
 openWeatherAttribute_field_airO3: O₃
 openWeatherAttribute_field_airPm10: PM10
 openWeatherAttribute_field_airPm25: PM2.5
-openWeatherAttribute_field_clouds: Zachmurzenie
 openWeatherAttribute_field_feelsLike: Temperatura odczuwalna
 openWeatherAttribute_field_humidity: Wilgotność
 openWeatherAttribute_field_pressure: Ciśnienie
@@ -1704,26 +1686,6 @@ register-slide2-text: Jednymi z podstawowych założeń projektu są prostota i 
 register-slide2-title: SUPLA wszędzie!
 register-slide3-text: Dostępne na rynku systemy automatyki budynkowej są zazwyczaj bardzo złożone, zamknięte oraz kosztowne. W wielu przypadkach wymagają instalacji już na etapie budowy obiektu. SUPLA jest prosta, otwarta i bezpłatna. Umożliwia budowanie elementów wykonawczych w oparciu o platformy RaspberryPI, Arduino czy też ESP8266 i łączenie ich z wykorzystaniem sieci LAN oraz Wi-Fi. Dołącz do projektu i zbuduj własną wersję systemu automatyki budynkowej!
 register-slide3-title: Bezpłatna i otwarta!
-rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_ALL_START: Reguluj jasność światła
-rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_ALL_STOP: Zatrzymaj regulację jasności światła
-rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_COLOR_START: Reguluj jasność koloru
-rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_COLOR_STOP: Zatrzymaj regulację jasności koloru
-rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_DIMMER_START: Reguluj jasność ściemniacza
-rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_DIMMER_STOP: Zatrzymaj regulację jasności ściemniacza
-rgbwCommand_label_NOT_SET: Ustaw dowolnie
-rgbwCommand_label_SET_BRIGHTNESS_WITHOUT_TURN_ON: Ustaw jasność bez włączenia
-rgbwCommand_label_SET_COLOR_BRIGHTNESS_WITHOUT_TURN_ON: Ustaw jasność koloru bez włączenia
-rgbwCommand_label_SET_DIMMER_CCT_WITHOUT_TURN_ON: Ustaw barwę białego światła bez włączania
-rgbwCommand_label_SET_RGB_WITHOUT_TURN_ON: Ustaw kolor bez włączenia
-rgbwCommand_label_TOGGLE_ALL: Przełącz wszystko
-rgbwCommand_label_TOGGLE_DIMMER: Przełącz ściemniacz
-rgbwCommand_label_TOGGLE_RGB: Przełącz kolor
-rgbwCommand_label_TURN_OFF_ALL: Wyłącz wszystko
-rgbwCommand_label_TURN_OFF_DIMMER: Wyłącz ściemniacz
-rgbwCommand_label_TURN_OFF_RGB: Wyłącz kolor
-rgbwCommand_label_TURN_ON_ALL: Włącz wszystko
-rgbwCommand_label_TURN_ON_DIMMER: Włącz ściemniacz
-rgbwCommand_label_TURN_ON_RGB: Włącz kolor
 scene: scena
 schedule: harmonogram
 scheduleMode_crontab: Zaawansowany
@@ -1842,7 +1804,6 @@ virtualChannelTypeName_ENERGY_PRICE_FORECAST: Ceny energii
 virtualChannelTypeName_OPEN_WEATHER: Pogoda
 yesterday: wczoraj
 '{applicationName} will not be able to interact with your account until you grant the access again.': '{applicationName} nie może wchodzić w interakcje z Twoim kontem, dopóki nie przyznasz ponownie dostępu.'
-'{clientName} wants to access your account.': '{clientName} chce uzyskać dostęp do Twojego konta.'
 '{count} minutes after sunrise': '{count} minut po wschodzie słońca'
 '{count} minutes after sunset': '{count} minut po zachodzie słońca'
 '{count} minutes before sunrise': '{count} minut przed wschodem słońca'
@@ -1864,6 +1825,7 @@ yesterday: wczoraj
 Action: Akcja
 Action is unsupported in the firmware.: Akcja nie jest wspierana przez firmware urządzenia.
 Add new item to use in the scene: Dodaj nowy element do sceny
+After granting the access, you can always remove it by adjusting the settings in your account settings section.: Po przyznaniu dostępu zawsze możesz zmienić zdanie odbierając dostęp w ustawieniach swojego konta.
 And set the same state for: i ustaw taki sam stan dla
 Are you sure you want to disable this device?: Czy na pewno chcesz wyłączyć to urządzenie?
 Assigned Locations: Przypisane Lokalizacje
@@ -1872,6 +1834,7 @@ Available: Dostępne
 Battery powered: Zasilanie bateryjne
 Brightness: Jasność
 By opting out you are agreeing that your device can be controlled without secondary user verification, potentially leading to an unsecure state (or less secure setting).: Wyłączenie tej opcji umożliwi sterowanie tym urządzeniem z poziomu integracji bez dodatkowego potwierdzenia. To może prowadzić do niebezpiecznego lub mniej bezpiecznego stanu (np. przypadkowego otwarcia bramy).
+By signing in, you are authorizing {clientName} to control your devices.: Logując się, upoważniasz aplikację {clientName} do kontrolowania Twoich urządzeń.
 Calculated value: Stan licznika
 Calibration successful.: Kalibracja udana
 Cannot execute an action when the device is disconnected.: Nie można wykonywać akcji gdy urządzenie jest rozłączone.
@@ -1889,11 +1852,13 @@ Chosen hour: Wybrana godzina
 Coming Soon: Dostępne wkrótce
 Confirm if you want to perform the roller shutter calibration.: Potwierdź przeprowadzenie kalibracji modułu.
 Confirm if you want to remove {deviceName} device: Potwierdź chęć usunięcia urządzenia {deviceName}
+Connection with a private instance of the SUPLA cloud: Połączenie z prywatną instancją chmury SUPLA.
 Copy channel state: Powiel stan kanału
 Could not change the password.: Nie udało się zmienić hasła.
 Could not perform the calibration.: Nie udało się przeprowadzić kalibracji.
 DISABLED: WYŁĄCZONE
 Days: Dni
+Decline: Odmów
 Deleting your account will result also in deletion of all your data, including your connected devices, configured channels, direct links and measurement history. Deleting an account is irreversible.: Usunięcie Twojego konta spowoduje także usunięcie wszystkich Twoich danych, między innymi Twoich połączonych urządzeń, skonfigurowanych kanałów, linków bezpośrednich i historii pomiarów. Usunięcie konta jest nieodwracalne.
 Device channel value: Wartość z urządzenia
 Device settings: Ustawienia urządzenia
@@ -1915,10 +1880,12 @@ From IP: Z adresu IP
 Generic action: Inna akcja
 Get SUPLA on your devices: Pobierz SUPLĘ na Twoje urządzenia
 Go back to data sources: Wróć do listy źródeł danych
+Grant access: Przyznaj dostęp
 Hi: Cześć
 Hour: Godzina
 Hours: Godziny
 I/O: Wejście/Wyjście
+If you are sure you have an account on cloud.supla.org, check if the application you are trying to authorize is public.: Jeśli masz pewność, że posiadasz konto na cloud.supla.org, sprawdź, czy aplikacja, którą próbujesz autoryzować, jest publiczna.
 If you want to stay here, do something!: Jeśli chcesz tu zostać, zrób coś!
 If you wish to register your instance, {clickHereLink}.: Jeśli chcesz zarejestrować twoją instancję, {clickHereLink}.
 If you wish to unregister your instance, {clickHereLink}.: Jeśli chcesz wyrejestrować twoją instancję, {clickHereLink}.
@@ -1948,6 +1915,7 @@ No current API usages: Brak bieżących żądań API
 No results match {0}: Żadne wyniki nie pasują do {0}
 Number: Numer
 OAuth application: Aplikacja OAuth
+Only domain names with an optional port number are allowed. E.g. mysupla.org or mysupla.org:88. HTTPS is required.: Dozwolone są tylko nazwy domen z opcjonalnym numerem portu. Na przykład. mysupla.org lub mysupla.org:88. HTTPS jest wymagany.
 Output: Wyjście
 Password change will result in clearing all active sessions. However, apps that have access to your account will still be able to authenticate unless you withdraw their permissions.: Zmiana hasła spowoduje wylogowanie wszystkich aktualnych sesji. Nie wpłynie to jednak na aplikacje, które otrzymały od Ciebie autoryzację. Zgody na logowanie aplikacji musisz wycofać oddzielnie.
 Password must be at least 5 characters long.: Hasło musi mieć co najmniej 5 znaków
@@ -1956,6 +1924,7 @@ Passwords do not match.: Hasła nie są identyczne
 Please select an action: Proszę wybrać akcję
 Power supply: Zasilanie
 Previous login: Poprzednie logowanie
+Proceed: Kontynuuj
 RECOMMENDED SAVING. Schedule energy-intensive household activities for other hours.: ZALECANE OSZCZĘDZANIE. Zaplanuj domowe energochłonne czynności na inne godziny.
 REQUIRED LIMITATION. Limit your electricity consumption to the essential minimum.: WYMAGANE OGRANICZANIE. Ogranicz swoje zużycie prądu do niezbędnego minimum.
 Read the following channel's state: Odczytaj stan poniższego kanału
@@ -1994,6 +1963,8 @@ Triggers: Wyzwalacze
 Try again later: Spróbuj ponownie później
 Turn off after: Wyłącz po czasie
 Value per unit: Wartość na jednostkę
+We could not connect to your SUPLA Cloud instance.: Nie mogliśmy połączyć się z twoją prywatną instancją SUPLA Cloud.
+We were not able to find your account.: Nie udało nam się znaleźć Twojego konta.
 We will try to display the received icons the best possible way, however you will obtain the greatest results by sending us over a PNG file with a transparent background, width {width}px and height {height}.: Zrobimy co w naszej mocy aby przesłane ikony wyświetlały się jak najlepiej, ale najlepsze rezultaty uzyskasz przesyłając pliki PNG z przezroczystym tłem oraz szerokością {width} i wysokością {height} pikseli.
 When you execute the link with HTTP PATCH method, you can omit the random part of the link and send it in the request body. This is safer because such request will not be stored in any server or proxy logs, regardless of their configuration. Please find an cURL example request below.: Możesz wykonać akcję linku bezpośredniego podając jego unikalny identyfikator w treści żądania HTTP PATCH. Jest to bezpieczniejsze, gdyż uniemożliwia to zapisanie pełnego adresu Twojego linku w logach dostępowych serwerów, przez które przechodzi Twoje żądanie. Poniżej znajdziesz przykładowe wykonanie za pomocą narzędzia cURL.
 White: Biały
@@ -2002,20 +1973,76 @@ You can mark this reading manually as valid. This action WILL NOT immediately up
 You will be logged out shortly: Za chwilę zostaniesz wylogowany
 Your browser does not support client-side database mechanism (IndexedDB). It is required to render the charts and enable advanced export modes. You may need to upgrade your browser or exit private browsing mode to use these features.: Twoja przeglądarka nie wspiera mechanizmu klienckiej bazy danych (IndexedDB). Funkcjonalność ta jest wymagana do wyświetlenia wykresów i wsparcia dla zaawansowanych ustawień eksportu danych. Zaktualizuj swoją przeglądarkę lub opuść tryb incognito by móc skorzystać z tych funkcjonalności.
 Your device supports extending its behavior by executing any desired action on any device that you own. Depending on the firmware, it may support different triggers (often limited by the hardware).: Urządzenie umożliwia rozszerzenie jego funkcjonalności i pozwala na wykonanie dowolnej akcji na dowolnym posiadanym przez Ciebie urządzeniu. Dostępne opcje zależą od używanego oprogramowania sprzętowego i urządzenia.
+Your instance is not registered or you are trying to authorize an application that is not public.: Twoja instancja nie jest zarejestrowana lub próbujesz autoryzować aplikację, która nie jest publiczna.
 choose a currency: wybierz walutę
 choose access identifiers: wybierz identyfikatory dostępu
 choose the channel: wybierz kanał
 choose the channel group: wybierz grupę kanałów
 comment: komentarz
+energyPriceForecast_field_fixing1: Cena energii RDN fixing I (15-minutowa)
+energyPriceForecast_field_fixing1_hourly: Cena energii RDN fixing I (godzinowa)
+energyPriceForecast_field_fixing2: Cena energii RDN fixing II (15-minutowa)
+energyPriceForecast_field_fixing2_hourly: Cena energii RDN fixing II (godzinowa)
+energyPriceForecast_field_pdgsz: Cena energii - Godziny szczytu
+energyPriceForecast_field_rce: Cena energii RCE
 execute: wykonaj
 for channel: dla kanału
 hourly: Każdy dzień
+openWeatherAttribute_field_clouds: Zachmurzenie
 prefix: prefiks
 reset chart view: wróć do początkowego widoku
+rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_ALL_START: Reguluj jasność światła
+rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_ALL_STOP: Zatrzymaj regulację jasności światła
+rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_COLOR_START: Reguluj jasność koloru
+rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_COLOR_STOP: Zatrzymaj regulację jasności koloru
+rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_DIMMER_START: Reguluj jasność ściemniacza
+rgbwCommand_label_BRIGHTNESS_ADJUSTMENT_DIMMER_STOP: Zatrzymaj regulację jasności ściemniacza
+rgbwCommand_label_NOT_SET: Ustaw dowolnie
+rgbwCommand_label_SET_BRIGHTNESS_WITHOUT_TURN_ON: Ustaw jasność bez włączenia
+rgbwCommand_label_SET_COLOR_BRIGHTNESS_WITHOUT_TURN_ON: Ustaw jasność koloru bez włączenia
+rgbwCommand_label_SET_DIMMER_CCT_WITHOUT_TURN_ON: Ustaw barwę białego światła bez włączania
+rgbwCommand_label_SET_RGB_WITHOUT_TURN_ON: Ustaw kolor bez włączenia
+rgbwCommand_label_TOGGLE_ALL: Przełącz wszystko
+rgbwCommand_label_TOGGLE_DIMMER: Przełącz ściemniacz
+rgbwCommand_label_TOGGLE_RGB: Przełącz kolor
+rgbwCommand_label_TURN_OFF_ALL: Wyłącz wszystko
+rgbwCommand_label_TURN_OFF_DIMMER: Wyłącz ściemniacz
+rgbwCommand_label_TURN_OFF_RGB: Wyłącz kolor
+rgbwCommand_label_TURN_ON_ALL: Włącz wszystko
+rgbwCommand_label_TURN_ON_DIMMER: Włącz ściemniacz
+rgbwCommand_label_TURN_ON_RGB: Włącz kolor
 suffix: sufiks
+'{clientName} wants to access your account.': '{clientName} chce uzyskać dostęp do Twojego konta.'
 
 #</editor-fold>
 #<editor-fold desc="Missing translations">
 # Translations below are missing. You want to translate them.
+Access to this authorization request is unavailable.: Dostęp do tego żądania autoryzacji jest niedostępny.
+Authorization could not be completed. Please try again.: Nie udało się zakończyć autoryzacji. Spróbuj ponownie.
+Authorization details are temporarily unavailable. Please try again.: Szczegóły autoryzacji są tymczasowo niedostępne. Spróbuj ponownie.
+Authorization is temporarily unavailable. Please try again.: Autoryzacja jest tymczasowo niedostępna. Spróbuj ponownie.
+Battery status: Stan baterii
+Carbon monoxide sensor: Czujnik tlenku węgla
+Connect to a private SUPLA Cloud instance: Połącz z prywatną instancją SUPLA Cloud
+Continue to private Cloud: Przejdź do prywatnej instancji
+Deny: Odmów
+Device battery status: Stan baterii urządzenia
+Enter a valid private Cloud domain name.: Wpisz prawidłowy adres domeny prywatnej instancji.
+Enter your password to approve these permissions.: Wpisz hasło, aby przyznać uprawnienia.
+Gas sensor: Czujnik gazu
+Loading authorization details…: Ładowanie szczegółów autoryzacji…
+Low battery: Niski poziom baterii
+Only domain names with an optional port number are allowed. HTTPS is required.: Podaj tylko nazwę domeny i ewentualnie port. HTTPS jest wymagany.
+Sending: Wysyłanie
+Sign in and grant access: Zaloguj się i przyznaj dostęp
+Sign in to continue: Zaloguj się, aby kontynuować
+Smoke sensor: Czujnik dymu
+The account cloud is temporarily unavailable. Please try again.: Konto jest tymczasowo niedostępne. Spróbuj ponownie.
+This account cloud needs an update before it can authorize this application.: Instancja wymaga aktualizacji przed zalogowaniem.
+This application is not registered on that private Cloud.: Aplikacja nie istnieje na tej instancji.
+This application is not registered on the account cloud and cannot be authorized.: Aplikacja nie istnieje na tym koncie.
+This authorization request is invalid. Return to the application and try again.: Zapytanie o autoryzację jest nieprawidłowe. Wróć do aplikacji i spróbuj ponownie.
+We could not connect to that private Cloud. Check the address and try again.: Nie można połączyć się z tą instancją. Sprawdź adres i spróbuj ponownie.
+Your sign-in has expired. Sign in again to continue.: Twoja sesja wygasła. Zaloguj się ponownie, aby kontynuować.
 
 #</editor-fold>

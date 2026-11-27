@@ -23,6 +23,8 @@ describe('server error routing', () => {
   it('keeps normal OAuth routing when the server has not provided an error', async () => {
     const route = await resolveRoute('/oauth/v2/auth?client_id=valid');
     expect(route.matched[0].path).toBe('/oauth/v2/auth');
-    expect(route.meta.bodyClass).toBe('centered-form-page');
+    expect(route.name).toBe('oauthAuthorization');
+    expect(route.meta.unrestricted).toBe(true);
+    expect(route.meta.bodyClass || '').not.toContain('centered-form-page');
   });
 });
