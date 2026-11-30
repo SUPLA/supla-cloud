@@ -10,10 +10,10 @@ proc: BEGIN
  SELECT c.iodevice_id INTO v_source FROM supla_dev_channel c JOIN supla_iodevice d ON d.id=p_destination AND d.user_id=p_user
   JOIN supla_suplan_device_state i ON i.device_id=d.id AND i.user_id=p_user
   WHERE c.id=p_channel AND c.user_id=p_user AND c.func<>0 AND c.iodevice_id<>d.id
-   AND d.is_virtual=0 AND d.protocol_version>=29 AND (d.flags & 524288)<>0;
+   AND d.is_virtual=0 AND (d.flags & 524288)<>0;
  IF v_source IS NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid SupLAN demand owner'; END IF;
  IF p_mode=1 AND NOT EXISTS(SELECT 1 FROM supla_iodevice s JOIN supla_suplan_device_state i ON i.device_id=s.id AND i.user_id=s.user_id
-  WHERE s.id=v_source AND s.user_id=p_user AND s.is_virtual=0 AND s.protocol_version>=29 AND (s.flags & 524288)<>0) THEN
+  WHERE s.id=v_source AND s.user_id=p_user AND s.is_virtual=0 AND (s.flags & 524288)<>0) THEN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Source does not support SupLAN peer'; END IF;
  -- This procedure is called ONLY for an actual ENSURE, never value publication/quiet checks.
  -- Recording existing consent's requested delivery is independent of permission to create Pending.

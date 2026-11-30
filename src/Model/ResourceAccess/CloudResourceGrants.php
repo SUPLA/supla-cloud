@@ -19,7 +19,7 @@ class CloudResourceGrants {
     }
 
     private function channel(int $id): array|false {
-        return $this->connection->fetchAssociative('SELECT c.*,d.flags device_flags,d.protocol_version,d.is_virtual device_virtual
+        return $this->connection->fetchAssociative('SELECT c.*,d.flags device_flags,d.is_virtual device_virtual
             FROM supla_dev_channel c JOIN supla_iodevice d ON d.id=c.iodevice_id AND d.user_id=c.user_id WHERE c.id=? FOR UPDATE', [$id]);
     }
 
@@ -27,7 +27,6 @@ class CloudResourceGrants {
         foreach ([$source, $destination] as $channel) {
             if (
                 !((int)$channel['device_flags'] & IoDeviceFlags::SUPLAN_SUPPORTED) || $channel['device_virtual'] || $channel['is_virtual']
-                || (int)$channel['protocol_version'] < 29
             ) {
                 return false;
             }
@@ -205,7 +204,7 @@ class CloudResourceGrants {
             $row['status'] === 'ACCEPTED' && $source && $destination && $source['user_id'] === $row['user_id']
             && $destination['user_id'] === $row['user_id'] && $source['iodevice_id'] === $row['source_device_id']
             && $source['iodevice_id'] !== $row['destination_device_id'] && !$destination['is_virtual']
-            && ((int)$destination['flags'] & IoDeviceFlags::SUPLAN_SUPPORTED) && (int)$destination['protocol_version'] >= 29
+            && ((int)$destination['flags'] & IoDeviceFlags::SUPLAN_SUPPORTED)
         ) {
             $permissions = (int)$row['permissions'];
             $properties = json_decode($source['properties'] ?: '{}', true) ?: [];

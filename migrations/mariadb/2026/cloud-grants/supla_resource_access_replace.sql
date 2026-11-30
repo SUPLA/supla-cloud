@@ -40,7 +40,7 @@ BEGIN
     OR NOT ((p_origin & 255) BETWEEN 1 AND 6 OR (p_origin & 255) BETWEEN 32 AND 41 OR (p_origin & 255) BETWEEN 64 AND 83)))
    OR j.peer_eligible IS NULL OR j.requires_peer IS NULL
    OR (j.peer_eligible=1 AND ((s.flags & 524288)=0 OR (d.flags & 524288)=0 OR s.is_virtual<>0 OR d.is_virtual<>0
-    OR c.is_virtual<>0 OR s.protocol_version<29 OR d.protocol_version<29))) THEN
+    OR c.is_virtual<>0))) THEN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid logical resource authority'; END IF;
  -- Capture the old and new affected pair set before removing this origin.
  OPEN affected;

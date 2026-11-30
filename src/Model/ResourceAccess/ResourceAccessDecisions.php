@@ -58,7 +58,7 @@ class ResourceAccessDecisions {
         return $connection->transactional(function ($connection) use ($parameters, $filter, $authorize, $limit) {
             $select = 'd.*,p.user_id,p.destination_device_id,p.source_device_id,p.source_channel_id';
             foreach (['src' => 's', 'dst' => 't'] as $prefix => $alias) {
-                foreach (['id', 'user_id', 'name', 'flags', 'protocol_version', 'is_virtual'] as $field) {
+                foreach (['id', 'user_id', 'name', 'flags', 'is_virtual'] as $field) {
                     $select .= ",$alias.$field {$prefix}_$field";
                 }
             }
@@ -190,7 +190,7 @@ class ResourceAccessDecisions {
         sort($ids);
         foreach ($ids as $id) {
             $devices[$id] = $connection->fetchAssociative(
-                'SELECT id,user_id,name,flags,protocol_version,is_virtual FROM supla_iodevice WHERE id=?' . $suffix,
+                'SELECT id,user_id,name,flags,is_virtual FROM supla_iodevice WHERE id=?' . $suffix,
                 [$id]
             );
         }
@@ -226,7 +226,7 @@ class ResourceAccessDecisions {
             !$destination || !$sourceDevice || (int)$source['user_id'] !== (int)$row['user_id']
             || (int)$sourceDevice['user_id'] !== (int)$row['user_id'] || (int)$destination['user_id'] !== (int)$row['user_id']
             || (int)$row['source_device_id'] === (int)$row['destination_device_id']
-            || (int)$destination['protocol_version'] < 29 || (bool)$destination['is_virtual']
+            || (bool)$destination['is_virtual']
             || !((int)$destination['flags'] & IoDeviceFlags::SUPLAN_SUPPORTED)
         ) {
             return false;
@@ -238,7 +238,7 @@ class ResourceAccessDecisions {
         }
         if (
             $mode !== 1 || (bool)$sourceDevice['is_virtual'] || (bool)$source['is_virtual']
-            || (int)$sourceDevice['protocol_version'] < 29 || !((int)$sourceDevice['flags'] & IoDeviceFlags::SUPLAN_SUPPORTED)
+            || !((int)$sourceDevice['flags'] & IoDeviceFlags::SUPLAN_SUPPORTED)
             || !self::acceptedIdentity($context['identity'], (int)$row['source_channel_id'])
         ) {
             return false;

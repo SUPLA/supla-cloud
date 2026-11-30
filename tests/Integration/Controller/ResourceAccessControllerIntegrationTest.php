@@ -29,7 +29,7 @@ class ResourceAccessControllerIntegrationTest extends IntegrationTestCase {
                 [ChannelType::ACTION_TRIGGER, CF::ACTION_TRIGGER],
             ]);
             EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
-            EntityUtils::setField($device, 'protocolVersion', 29);
+            EntityUtils::setField($device, 'protocolVersion', 28);
             EntityUtils::setField($device, 'lastConnected', null);
             EntityUtils::setField($device->getChannels()[2], 'properties', json_encode(['actionTriggerCapabilities' => ['TURN_ON', 'TURN_OFF']]));
             $this->deviceIds[] = $device->getId();
@@ -649,7 +649,7 @@ class ResourceAccessControllerIntegrationTest extends IntegrationTestCase {
         } else {
             $connection->update(
                 'supla_iodevice',
-                [$invalid => $invalid === 'protocol_version' ? 28 : ($invalid === 'is_virtual' ? 1 : 0)],
+                [$invalid => $invalid === 'is_virtual' ? 1 : 0],
                 ['id' => $this->deviceIds[1]]
             );
         }
@@ -661,7 +661,7 @@ class ResourceAccessControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public static function invalidStreamDestinations(): array {
-        return [['flags'], ['protocol_version'], ['identity'], ['malformedIdentity'], ['is_virtual']];
+        return [['flags'], ['identity'], ['malformedIdentity'], ['is_virtual']];
     }
 
     /** @dataProvider invalidStreamSources */

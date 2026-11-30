@@ -16,7 +16,7 @@ proc: BEGIN
   JOIN supla_iodevice d ON d.id=g.destination_device_id AND d.user_id=g.user_id
   WHERE g.user_id=p_user AND g.source_device_id=p_source AND g.destination_device_id=p_destination
    AND g.peer_eligible=1 AND (s.flags & 524288)<>0 AND (d.flags & 524288)<>0
-   AND s.is_virtual=0 AND d.is_virtual=0 AND s.protocol_version>=29 AND d.protocol_version>=29) THEN
+   AND s.is_virtual=0 AND d.is_virtual=0) THEN
   INSERT INTO supla_suplan_peer_association(user_id,source_device_id,destination_device_id,canonical_acl)
    VALUES(p_user,p_source,p_destination,X'');
   SET v_id=LAST_INSERT_ID();
@@ -32,8 +32,8 @@ proc: BEGIN
   SELECT g.resource_type,g.resource_id,BIT_OR(g.permissions) permissions FROM supla_resource_access_grant_valid g
   JOIN supla_dev_channel c ON c.id=g.resource_id AND c.user_id=g.user_id AND c.iodevice_id=g.source_device_id
    AND c.type=g.source_type AND c.func=g.source_function AND c.func<>0
-  JOIN supla_iodevice s ON s.id=g.source_device_id AND s.user_id=g.user_id AND s.is_virtual=0 AND s.protocol_version>=29
-  JOIN supla_iodevice d ON d.id=g.destination_device_id AND d.user_id=g.user_id AND d.is_virtual=0 AND d.protocol_version>=29
+  JOIN supla_iodevice s ON s.id=g.source_device_id AND s.user_id=g.user_id AND s.is_virtual=0
+  JOIN supla_iodevice d ON d.id=g.destination_device_id AND d.user_id=g.user_id AND d.is_virtual=0
   WHERE g.user_id=p_user AND g.source_device_id=p_source AND g.destination_device_id=p_destination
    AND g.peer_eligible=1 AND (s.flags & 524288)<>0 AND (d.flags & 524288)<>0
    AND NOT EXISTS(SELECT 1 FROM supla_suplan_peer_association a WHERE a.id=v_id AND (a.source_removed=1 OR a.destination_removed=1))

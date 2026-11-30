@@ -7,7 +7,7 @@ BEGIN
  SELECT id INTO v_lock FROM supla_user WHERE id=p_user FOR UPDATE;
  SET v_lock=NULL;
  SELECT id INTO v_lock FROM supla_iodevice WHERE id=p_device AND user_id=p_user AND is_virtual=0
-  AND protocol_version>=29 AND (flags & 524288)<>0 FOR UPDATE;
+  AND (flags & 524288)<>0 FOR UPDATE;
  IF v_lock IS NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid SERVER device'; END IF;
  WHILE v_index<=LENGTH(p_channels) DO
   SET v_channel=CONV(HEX(SUBSTRING(p_channels,v_index,4)),16,10);

@@ -51,7 +51,7 @@ class CloudResourceGrantsListener implements EventSubscriber {
                     $configurationChanged ? $entity->getId() : null
                 );
             }
-        } elseif (array_intersect(['flags', 'protocolVersion', 'isVirtual', 'user'], array_keys($changes))) {
+        } elseif (array_intersect(['flags', 'isVirtual', 'user'], array_keys($changes))) {
             $grants->metadata($entity->getUser()->getId(), $entity->getId());
             $grants->projectDevice($entity->getUser()->getId(), $entity->getId());
         }

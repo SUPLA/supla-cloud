@@ -33,7 +33,7 @@ class CloudResourceGrantsMigrationIntegrationTest extends DatabaseMigrationTestC
         ]);
         foreach ([$source, $destination] as $device) {
             EntityUtils::setField($device, 'flags', 524288);
-            EntityUtils::setField($device, 'protocolVersion', 29);
+            EntityUtils::setField($device, 'protocolVersion', 28);
         }
         $channels = $source->getChannels()->toArray();
         $consumers = $destination->getChannels()->toArray();
@@ -597,7 +597,7 @@ class CloudResourceGrantsMigrationIntegrationTest extends DatabaseMigrationTestC
         $c = $this->getEntityManager()->getConnection();
         $requester = $this->createDevice($this->createLocation($user), [[CT::RELAY, CF::LIGHTSWITCH]]);
         EntityUtils::setField($requester, 'flags', 524288);
-        EntityUtils::setField($requester, 'protocolVersion', 29);
+        EntityUtils::setField($requester, 'protocolVersion', 28);
         $this->flush();
         $c->transactional(fn() => $this->call('supla_suplan_accept_identity', [$user->getId(), $requester->getId(), 1,
             pack('N', $requester->getChannels()[0]->getId())]));
