@@ -76,7 +76,7 @@
   const floodSensors = computed(() => floodSensorsIds.value.map((id) => channelsStore.all[id]));
 
   function handleNewSensor(newSensor) {
-    if (!newSensor) return;
+    if (!newSensor || floodSensorsIds.value.length >= 20 || floodSensorsIds.value.includes(newSensor.id) || !validSensor(newSensor.id)) return;
     props.channel.config.floodSensorChannelIds = [...floodSensorsIds.value, newSensor.id];
     emit('change');
   }

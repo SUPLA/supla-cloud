@@ -35,11 +35,25 @@ class ValveConfigTranslator extends UserConfigTranslator {
             Assertion::isArray($config['floodSensorChannelIds'], null, 'floodSensorChannelIds');
             Assertion::true(array_is_list($config['floodSensorChannelIds']), 'Expected a list.', 'floodSensorChannelIds');
             Assertion::maxCount($config['floodSensorChannelIds'], 20, 'Valve supports up to 20 sensors.'); // i18n
+            $storedIds = $subject->getUserConfigValue('floodSensorChannelIds', []);
+            $remainingStored = is_array($storedIds) ? array_count_values(array_filter($storedIds, 'is_int')) : [];
             foreach ($config['floodSensorChannelIds'] as $id) {
-                if ($id !== null) {
-                    Assertion::integer($id, null, 'floodSensorChannelIds');
-                    $this->references->resolve($subject, $id, 'floodSensorChannelIds');
+                if ($id === null) {
+                    continue;
                 }
+                Assertion::integer($id, null, 'floodSensorChannelIds');
+                // Removing an earlier slot may shift an existing reference.
+                if (($remainingStored[$id] ?? 0) > 0) {
+                    --$remainingStored[$id];
+                    continue;
+                }
+                $sensor = $this->references->resolve($subject, $id, 'floodSensorChannelIds');
+                Assertion::same(
+                    $sensor->getFunction()->getId(),
+                    ChannelFunction::FLOOD_SENSOR,
+                    'Incompatible channel type or function.',
+                    'floodSensorChannelIds'
+                );
             }
             $subject->setUserConfigValue('floodSensorChannelIds', $config['floodSensorChannelIds']);
         }

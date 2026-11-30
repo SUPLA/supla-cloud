@@ -36,8 +36,9 @@ export function isChannelReferenceCandidate(destination, candidate, devices, rol
       return temperatureTypes.includes(type) && temperatureFunctions.includes(fn);
     case 'binarySensorChannelId':
     case 'levelSensorChannelIds':
-    case 'floodSensorChannelIds':
       return type === 'SENSORNO' && binaryFunctions.includes(fn);
+    case 'floodSensorChannelIds':
+      return type === 'SENSORNO' && fn === 'FLOOD_SENSOR';
     case 'masterThermostatChannelId':
       return type === 'HVAC' && hvacFunctions.includes(fn) && !candidate.config?.masterThermostatChannelId;
     case 'pumpSwitchChannelId':

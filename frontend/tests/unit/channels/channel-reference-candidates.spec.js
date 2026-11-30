@@ -65,9 +65,9 @@ describe('M4 common channel candidates', () => {
     expect(isChannelReferenceCandidate(destination, source, devices, role)).toBe(false);
     expect(isChannelReferenceCandidate(destination, {...source, iodeviceId: 1}, {}, role)).toBe(false);
   });
-  it('preserves established binary/flood local type compatibility', () => {
-    expect(isChannelReferenceCandidate(destination, {...candidate, iodeviceId: 1, function: {name: 'MAILSENSOR'}}, {}, 'floodSensorChannelIds')).toBe(true);
-    expect(isChannelReferenceCandidate(destination, {...candidate, function: {name: 'MAILSENSOR'}}, devices, 'floodSensorChannelIds')).toBe(true);
+  it('excludes non-flood functions for local and remote valve references', () => {
+    expect(isChannelReferenceCandidate(destination, {...candidate, iodeviceId: 1, function: {name: 'MAILSENSOR'}}, {}, 'floodSensorChannelIds')).toBe(false);
+    expect(isChannelReferenceCandidate(destination, {...candidate, function: {name: 'MAILSENSOR'}}, devices, 'floodSensorChannelIds')).toBe(false);
     expect(isChannelReferenceCandidate(destination, {...candidate, type: {name: 'SENSORNC'}}, devices, 'floodSensorChannelIds')).toBe(false);
   });
   it('rejects a thermostat that already has a master', () => {
@@ -154,6 +154,26 @@ describe('M4 common channel candidates', () => {
     expect(channel.config[field]).toEqual([slots[0], slots[2]]);
     wrapper.unmount();
   });
+  it('shows a saved non-flood sensor and allows removal but not addition', async () => {
+    const oldSensor = {...candidate, id: 21, caption: 'Door sensor', function: {name: 'OPENINGSENSOR_DOOR'}};
+    const channel = {...destination, config: {floodSensorChannelIds: [oldSensor.id]}};
+    const wrapper = mount(ValveParams, {
+      props: {channel},
+      global: {
+        plugins: [createTestingPinia({initialState: {channels: {all: {20: candidate, 21: oldSensor}}, devices: {all: devices}}})],
+        stubs: {ChannelsDropdown: true, fa: true},
+      },
+    });
+    expect(wrapper.text()).toContain('Door sensor');
+    expect(wrapper.get('[role="alert"]').text()).toContain('21');
+    await wrapper.get('a.text-default').trigger('click');
+    const dropdown = wrapper.getComponent(ChannelsDropdown);
+    dropdown.vm.$emit('input', oldSensor);
+    expect(channel.config.floodSensorChannelIds).toEqual([]);
+    dropdown.vm.$emit('input', candidate);
+    expect(channel.config.floodSensorChannelIds).toEqual([20]);
+    wrapper.unmount();
+  });
 });
 
 describe('M4B follow-up compatibility', () => {
@@ -166,7 +186,7 @@ describe('M4B follow-up compatibility', () => {
       expect(isChannelReferenceCandidate(destination, {...old, type: {name: type}}, devices, role)).toBe(true);
     }
   });
-  it.each(['binarySensorChannelId', 'levelSensorChannelIds', 'floodSensorChannelIds'])('accepts all established active binary functions for %s', (role) => {
+  it.each(['binarySensorChannelId', 'levelSensorChannelIds'])('accepts all established active binary functions for %s', (role) => {
     const active = [
       'OPENINGSENSOR_GATEWAY',
       'OPENINGSENSOR_GATE',

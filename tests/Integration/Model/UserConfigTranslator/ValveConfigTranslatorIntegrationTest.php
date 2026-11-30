@@ -75,16 +75,11 @@ class ValveConfigTranslatorIntegrationTest extends IntegrationTestCase {
         $this->assertEmpty($channelNos);
     }
 
-    public function testCanChooseAnyBinarySensorForValveSensor() {
+    public function testCannotChooseNonFloodBinarySensorForValve() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $valve = $device->getChannels()[11];
-        $this->translator->setConfig($valve, ['floodSensorChannelIds' => [
-            $device->getChannels()[4]->getId(),
-            $device->getChannels()[17]->getId(),
-        ]]);
-        $channelNos = $valve->getUserConfigValue('floodSensorChannelIds');
-        $this->assertCount(2, $channelNos);
-        $this->assertEquals([$device->getChannels()[4]->getId(), $device->getChannels()[17]->getId()], $channelNos);
+        $this->expectExceptionMessage('Incompatible channel type or function');
+        $this->translator->setConfig($valve, ['floodSensorChannelIds' => [$device->getChannels()[4]->getId()]]);
     }
 
     public function testCantChooseNotBinarySensorForValveSensor() {

@@ -302,7 +302,7 @@ class M4ChannelReferencesIntegrationTest extends IntegrationTestCase {
     }
 
     /** @dataProvider binaryFunctions */
-    public function testEveryActiveBinaryFunctionAcceptedThroughApi(string $role, int $index, int $function) {
+    public function testAllowedBinaryFunctionsThroughApi(string $role, int $index, int $function) {
         $destination = $this->device();
         $source = $this->device();
         $sensor = $source->getChannels()[0];
@@ -312,7 +312,29 @@ class M4ChannelReferencesIntegrationTest extends IntegrationTestCase {
         $client->apiRequestV3('PUT', '/api/channels/' . $destination->getChannels()[$index]->getId(), [
             'config' => $this->referenceConfig($role, $sensor->getId()),
         ]);
+        $this->assertStatusCode($role === 'floodSensorChannelIds' && $function !== CF::FLOOD_SENSOR ? 400 : 200, $client->getResponse());
+    }
+
+    public function testValveApiCanEditExistingNonFloodReferencesButCannotAddThem() {
+        $destination = $this->device();
+        $source = $this->device();
+        $valve = $destination->getChannels()[3];
+        $removedId = $destination->getChannels()[1]->getId();
+        $retainedId = $source->getChannels()[1]->getId();
+        $floodId = $source->getChannels()[0]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [$removedId, $retainedId]);
+        $this->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $valve->getId();
+        $updated = [$retainedId, $floodId];
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => $updated]]);
         $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame($updated, $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+        foreach ([$removedId, $retainedId] as $invalidAddition) {
+            $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [...$updated, $invalidAddition]]]);
+            $this->assertStatusCode(400, $client->getResponse());
+            $this->assertSame($updated, $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+        }
     }
 
     /** @dataProvider roles */
