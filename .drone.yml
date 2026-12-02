@@ -121,7 +121,7 @@ steps:
       - echo "deb https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/sury-php.list
       - wget -qO /etc/apt/trusted.gpg.d/sury-php.gpg https://packages.sury.org/php/apt.gpg
       - wget https://get.symfony.com/cli/installer -O - | bash
-      - mv /root/.symfony5/bin/symfony /usr/local/bin/symfony
+      - mv /root/.config/symfony-cli/bin/symfony /usr/local/bin/symfony
       - apt-get update && apt-get install -y dialog php8.4 php8.4-curl php8.4-dom php8.4-intl php8.4-mbstring php8.4-mysql php8.4-zip php8.4-pgsql
       - sh bin/write-ci-env.sh .env.e2e.local
       - sh bin/wait-for-service.sh database mariadb
