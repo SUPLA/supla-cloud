@@ -384,7 +384,7 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
         ];
         if (
             in_array($this->function, $stepByStepChannels)
-            && ChannelFlags::ROLLER_SHUTTER_STEP_BY_STEP_ACTIONS()->isSupported($this->flags)
+            && ChannelFlags::ROLLER_SHUTTER_STEP_BY_STEP_ACTIONS()->isSupported($this->getFlags())
         ) {
             $actions = array_merge($actions, [
                 ChannelFunctionAction::UP_OR_STOP()->withFunctionCaption($this->function),
@@ -506,7 +506,21 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
     }
 
     public function getFlags(): int {
-        return intval($this->flags);
+        if ($this->flags === null || is_int($this->flags)) {
+            return $this->flags ?? 0;
+        }
+        if (!is_string($this->flags) || !ctype_digit($this->flags)) {
+            throw new \UnexpectedValueException('Channel flags must be an unsigned 64-bit integer.');
+        }
+        $flags = ltrim($this->flags, '0') ?: '0';
+        if (strlen($flags) > 20 || (strlen($flags) === 20 && strcmp($flags, '18446744073709551615') > 0)) {
+            throw new \UnexpectedValueException('Channel flags exceed the unsigned 64-bit range.');
+        }
+        // Divide the decimal string by two before converting: the first 63 bits
+        // fit in an int, and the last decimal digit determines the remaining bit.
+        $lastDigit = (int) substr($flags, -1);
+        $upperBits = (int) substr($flags, 0, -1) * 5 + intdiv($lastDigit, 2);
+        return ($upperBits << 1) | ($lastDigit & 1);
     }
 
     public function getProperties(): array {
@@ -539,7 +553,7 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
         $deviceFlags = $this->getIoDevice()->getFlagsInt();
         return $this->getConflictDetails() ||
             IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION()->isOn($deviceFlags) ||
-            ChannelFlags::ALWAYS_ALLOW_CHANNEL_DELETION()->isOn($this->flags) ||
+            ChannelFlags::ALWAYS_ALLOW_CHANNEL_DELETION()->isOn($this->getFlags()) ||
             $this->isVirtual;
     }
 

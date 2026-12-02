@@ -20,6 +20,7 @@ namespace App\Tests\Entity;
 use App\Entity\EntityUtils;
 use App\Entity\Main\IODevice;
 use App\Entity\Main\IODeviceChannel;
+use App\Enums\ChannelBits;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelFunctionAction;
@@ -160,5 +161,56 @@ class IODeviceChannelTest extends TestCase {
         $this->assertTrue($channel->getHidden());
         $channel->setHidden(false);
         $this->assertFalse($channel->getHidden());
+    }
+
+    public function testUnsignedChannelFlagsPreserveAllBits(): void {
+        $channel = new IODeviceChannel();
+        $cases = [
+            [null, 0],
+            [PHP_INT_MIN, PHP_INT_MIN],
+            ['0', 0],
+            ['00000000000000000000001', 1],
+            ['9223372036854775807', PHP_INT_MAX],
+            ['9223372036854775808', PHP_INT_MIN],
+            ['9223372036854776320', PHP_INT_MIN | ChannelFlags::ALWAYS_ALLOW_CHANNEL_DELETION],
+            ['17348803955089539072', -1097940118620012544],
+            ['808457102774304768', 808457102774304768],
+            ['18446744073709551615', -1],
+        ];
+        foreach ($cases as [$storedFlags, $expected]) {
+            EntityUtils::setField($channel, 'flags', $storedFlags);
+            $this->assertSame($expected, $channel->getFlags(), (string) $storedFlags);
+        }
+    }
+
+    public function testLargeFlagsAreUsedForChannelDeletionAndActions(): void {
+        $channel = new IODeviceChannel();
+        $highBit = new class (PHP_INT_MIN) extends ChannelBits {
+            const HIGH = PHP_INT_MIN;
+        };
+        EntityUtils::setField($channel, 'iodevice', new IODevice());
+        EntityUtils::setField($channel, 'flags', '17348803955089539072');
+        $this->assertFalse($channel->isDeletable());
+        $this->assertTrue(ChannelFlags::HAS_EXTENDED_CHANNEL_STATE()->isOn($channel->getFlags()));
+        $this->assertFalse(ChannelFlags::ALWAYS_ALLOW_CHANNEL_DELETION()->isOn($channel->getFlags()));
+        $this->assertTrue($highBit->isOn($channel->getFlags()));
+
+        EntityUtils::setField($channel, 'flags', '9223372036854776320');
+        $this->assertTrue($channel->isDeletable());
+
+        $channel->setFunction(ChannelFunction::CONTROLLINGTHEROLLERSHUTTER());
+        EntityUtils::setField($channel, 'flags', '9223372036854775936');
+        $this->assertContains(ChannelFunctionAction::STEP_BY_STEP, EntityUtils::mapToIds($channel->getPossibleActions()));
+        EntityUtils::setField($channel, 'flags', '9223372036854775808');
+        $this->assertNotContains(ChannelFunctionAction::STEP_BY_STEP, EntityUtils::mapToIds($channel->getPossibleActions()));
+        EntityUtils::setField($channel, 'flags', '808457102774304768');
+        $this->assertFalse($highBit->isOn($channel->getFlags()));
+    }
+
+    public function testFlagsOutsideTheUnsigned64BitRangeAreRejected(): void {
+        $channel = new IODeviceChannel();
+        EntityUtils::setField($channel, 'flags', '18446744073709551616');
+        $this->expectException(\UnexpectedValueException::class);
+        $channel->getFlags();
     }
 }
