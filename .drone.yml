@@ -174,7 +174,7 @@ steps:
 
 services:
   - name: database
-    image: mariadb:12.2.2
+    image: mariadb:12.3.3
     environment:
       MYSQL_DATABASE: supla_test
       MYSQL_USER: drone
