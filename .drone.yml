@@ -161,9 +161,9 @@ steps:
     depends_on: [integration-tests, test-e2e]
     failure: ignore
     settings:
-      url: { from_secret: rocket_url }
-      user_id: { from_secret: rocket_user }
-      token: { from_secret: rocket_token }
+      url: {from_secret: rocket_url}
+      user_id: {from_secret: rocket_user}
+      token: {from_secret: rocket_token}
       channel: github
     when:
       status: [success, failure]
