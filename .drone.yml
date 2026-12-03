@@ -20,7 +20,7 @@ name: default
 
 steps:
   - name: install-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [clone]
     commands:
       - npm -v
@@ -29,13 +29,13 @@ steps:
       - npm ci
 
   - name: build-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [install-frontend]
     commands:
       - cd frontend && npm run build
 
   - name: lint-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [install-frontend]
     commands:
       - cd frontend
@@ -43,13 +43,13 @@ steps:
       - npm run format:check
 
   - name: audit-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [install-frontend]
     commands:
       - cd frontend && npm audit --omit=dev
 
   - name: test-frontend-unit
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [build-frontend]
     commands:
       - cd frontend
@@ -112,7 +112,7 @@ steps:
       - ./vendor/bin/phpunit --stop-on-error --stop-on-failure --testsuite integration
 
   - name: test-e2e
-    image: cypress/base:22.20.0
+    image: cypress/base:26.13.0
     depends_on: [install-backend, build-frontend]
     environment:
       CYPRESS_DATABASE: mysql://root:drone@database/supla_test_e2e
@@ -132,7 +132,7 @@ steps:
       - npm run test:e2e:ci
 
   - name: test-e2e-nightly
-    image: cypress/base:22.20.0
+    image: cypress/base:26.13.0
     depends_on: [test-e2e]
     when:
       cron: nightly
@@ -144,7 +144,7 @@ steps:
       - npm run test:e2e:nightly
 
   - name: dump-logs
-    image: cypress/base:22.20.0
+    image: cypress/base:26.13.0
     depends_on: [api-tests, test-e2e]
     failure: ignore
     when:
@@ -161,9 +161,9 @@ steps:
     depends_on: [integration-tests, test-e2e]
     failure: ignore
     settings:
-      url: {from_secret: rocket_url}
-      user_id: {from_secret: rocket_user}
-      token: {from_secret: rocket_token}
+      url: { from_secret: rocket_url }
+      user_id: { from_secret: rocket_user }
+      token: { from_secret: rocket_token }
       channel: github
     when:
       status: [success, failure]
