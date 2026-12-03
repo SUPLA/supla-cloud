@@ -36,6 +36,40 @@ class OAuthBrowserErrorsIntegrationTest extends IntegrationTestCase {
         $this->assertFalse($response->headers->has('Set-Cookie'));
     }
 
+    public function testFirstMappedAuthorizationRedirectsToLocalClientIdAndPreservesParameters(): void {
+        $publicId = '100_public';
+        $redirectUri = 'http://suplascripts.local/auth';
+        SuplaAutodiscoverMock::$publicClients[$publicId] = [
+            'name' => 'Test application',
+            'redirectUris' => [$redirectUri],
+        ];
+        $localAddress = self::getContainer()->get(LocalSuplaCloud::class)->getAddress();
+        SuplaAutodiscoverMock::$clientMapping[$localAddress][$publicId] = ['clientId' => '100_temporary'];
+        $query = 'client_id=100_temporary&redirect_uri=' . rawurlencode($redirectUri)
+            . '&response_type=code&scope=account_r&state=a%2Bb%3D%26c'
+            . '&code_challenge=' . str_repeat('A', 43) . '&code_challenge_method=S256&extra=keep%2Bthis';
+        $browser = $this->createHttpsClient(false);
+        $browser->request('GET', '/oauth/v2/auth?' . $query);
+
+        $response = $browser->getResponse();
+        $this->assertSame(302, $response->getStatusCode());
+        $location = $response->headers->get('Location');
+        $this->assertStringStartsWith('/oauth/v2/auth?', $location);
+        parse_str(parse_url($location, PHP_URL_QUERY), $params);
+        $manager = self::getContainer()->get(ClientManagerInterface::class);
+        $localClient = $manager->findClientBy(['publicClientId' => $publicId]);
+        $this->assertNotNull($localClient);
+        $this->assertSame($localClient->getPublicId(), $params['client_id']);
+        $this->assertNotSame('100_temporary', $params['client_id']);
+        $expectedQuery = str_replace('client_id=100_temporary', 'client_id=' . rawurlencode($params['client_id']), $query);
+        $this->assertSame($expectedQuery, parse_url($location, PHP_URL_QUERY));
+
+        $browser->request('GET', $location);
+        $this->assertSame(200, $browser->getResponse()->getStatusCode());
+        $browser->request('GET', '/api/oauth/authorization-request?' . parse_url($location, PHP_URL_QUERY));
+        $this->assertSame(200, $browser->getResponse()->getStatusCode());
+    }
+
     public function testLegacyOAuthLoginFormsAreRetiredWithoutCreatingASession(): void {
         foreach (['/oauth-authorize', '/oauth/v2/auth_login', '/oauth/v2/broker_login', '/oauth/v2/auth'] as $path) {
             $browser = $this->createHttpsClient(false);
@@ -101,7 +135,10 @@ class OAuthBrowserErrorsIntegrationTest extends IntegrationTestCase {
         $browser = $this->createHttpsClient(false);
         $browser->request('GET', '/oauth/v2/auth?' . http_build_query($params));
         $response = $browser->getResponse();
-        if ($kind === 'valid' || $kind === 'mapped_valid') {
+        if ($kind === 'mapped_valid') {
+            $this->assertSame(302, $response->getStatusCode());
+            $this->assertStringStartsWith('/oauth/v2/auth?', $response->headers->get('Location'));
+        } elseif ($kind === 'valid') {
             $this->assertSame(200, $response->getStatusCode());
             $this->assertStringContainsString('<div id="vue-container"', $response->getContent());
             $this->assertSame('/oauth/v2/auth?' . http_build_query($params), $browser->getRequest()->getRequestUri());

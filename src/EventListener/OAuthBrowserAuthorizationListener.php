@@ -13,6 +13,7 @@ use OAuth2\OAuth2;
 use OAuth2\OAuth2RedirectException;
 use OAuth2\OAuth2ServerException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -47,6 +48,17 @@ class OAuthBrowserAuthorizationListener implements EventSubscriberInterface {
                 throw new OAuth2ServerException((string) Response::HTTP_BAD_REQUEST, OAuth2::ERROR_INVALID_CLIENT, 'Unknown OAuth application.');
             }
             $this->oauth2Server->validateBrowserAuthorizationRequest($request, $client);
+            if ($client->getPublicId() !== $clientId) {
+                // Provisioning replaces the temporary AD mapping with the local
+                // client ID. The SPA and its API requests must use that ID too.
+                $parameters = $request->query->all();
+                $parameters['client_id'] = $client->getPublicId();
+                $url = $request->getBaseUrl() . $request->getPathInfo() . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+                $event->setResponse(new RedirectResponse($url, Response::HTTP_FOUND, [
+                    'Cache-Control' => 'no-store',
+                ]));
+                return;
+            }
             $spaIndex = $this->projectDir . '/public/index.html';
             if (!is_file($spaIndex) || !is_readable($spaIndex)) {
                 throw new \RuntimeException('The frontend application entry point is unavailable.');

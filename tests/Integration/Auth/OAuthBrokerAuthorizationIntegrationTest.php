@@ -1074,11 +1074,28 @@ class OAuthBrokerAuthorizationIntegrationTest extends IntegrationTestCase {
         $client = $this->createHttpsClient(false);
         $client->request('GET', $this->oauthAuthorizeUrl('1_local'));
         $response = $client->getResponse();
-        $this->assertStatusCode(Response::HTTP_OK, $response);
-        $this->assertStringContainsString('<div id="vue-container"', $response->getContent());
+        $this->assertStatusCode(Response::HTTP_FOUND, $response);
         $createdClient = $this->clientManager->findClientBy(['publicClientId' => '1_public']);
         $this->assertNotNull($createdClient);
         $this->assertSame('unicorn', $createdClient->getName());
+        $redirect = $response->headers->get('Location');
+        $this->assertSame('/oauth/v2/auth', parse_url($redirect, PHP_URL_PATH));
+        parse_str(parse_url($redirect, PHP_URL_QUERY), $redirectParameters);
+        $originalParameters = $client->getRequest()->query->all();
+        $originalParameters['client_id'] = $createdClient->getPublicId();
+        $this->assertSame($originalParameters, $redirectParameters);
+        $this->assertNotSame('1_local', $createdClient->getPublicId());
+        $credentialUpdates = array_values(array_filter(
+            SuplaAutodiscoverMock::$requests,
+            fn($request) => $request['endpoint'] === '/mapped-client-credentials/1_local'
+        ));
+        $this->assertCount(1, $credentialUpdates);
+        $this->assertSame($createdClient->getPublicId(), $credentialUpdates[0]['post']['clientId']);
+        $this->assertSame($createdClient->getSecret(), $credentialUpdates[0]['post']['secret']);
+        $client->followRedirect();
+        $this->assertStatusCode(Response::HTTP_OK, $client->getResponse());
+        $this->assertStringContainsString('<div id="vue-container"', $client->getResponse()->getContent());
+        $this->assertFalse($client->getResponse()->headers->has('Set-Cookie'));
     }
 
     public function testForwardsIssueTokenRequestBasedOnAuthCode() {
