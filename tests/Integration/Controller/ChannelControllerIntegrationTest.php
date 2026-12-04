@@ -2060,6 +2060,72 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertEquals($anotherLocation2->getId(), $this->freshEntity($sensor)->getLocation()->getId());
     }
 
+    public function testChangingTankSensorsPublishesRelationChange() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $this->flush();
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $client = $this->createAuthenticatedClient();
+        SuplaServerMock::reset();
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['levelSensors' => [
+                ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10],
+            ]],
+            'configBefore' => $translator->getConfig($tank),
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,%d,%d,%d',
+            $tank->getUser()->getId(),
+            $device->getId(),
+            $tank->getId(),
+            $tank->getType()->getId(),
+            $tank->getFunction()->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC
+        ));
+    }
+
+    public function testProtectedTankSensorReferencesCannotBeEdited() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $properties = $tank->getProperties();
+        $properties['readOnlyConfigFields'] = ['sensors.channelId'];
+        EntityUtils::setField($tank, 'properties', json_encode($properties));
+        $this->flush();
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['levelSensors' => [
+                ['channelId' => $device->getChannels()[2]->getId(), 'fillLevel' => 10],
+            ]],
+            'configBefore' => $translator->getConfig($tank),
+        ]);
+        $this->assertStatusCode(400, $client->getResponse());
+    }
+
+    public function testTankApiPreservesSensorSlots() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator->setConfig($tank, ['levelSensors' => [
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10, 'label' => 'lower'],
+            null,
+            ['channelId' => null, 'fillLevel' => 55, 'label' => 'unassigned'],
+        ]]);
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('GET', '/api/channels/' . $tank->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        $config = json_decode($client->getResponse()->getContent(), true)['config'];
+        $this->assertSame([
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10, 'label' => 'lower'],
+            null,
+            ['channelId' => null, 'fillLevel' => 55, 'label' => 'unassigned'],
+        ], $config['levelSensors']);
+        $this->assertSame([$device->getChannels()[1]->getId(), null, null], $config['levelSensorChannelIds']);
+    }
+
     public function testDeletingLevelSensorRemovesItFromTankConfirm() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
@@ -2094,9 +2160,11 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
         $tank = $this->freshEntity($tank);
         $config = $channelParamConfigTranslator->getConfig($tank);
-        $this->assertCount(1, $config['levelSensors']);
+        $this->assertCount(3, $config['levelSensors']);
         $this->assertEquals(['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10], $config['levelSensors'][0]);
-        $this->assertCount(1, $tank->getUserConfigValue('sensors'));
+        $this->assertNull($config['levelSensors'][1]['channelId']);
+        $this->assertNull($config['levelSensors'][2]['channelId']);
+        $this->assertCount(3, $tank->getUserConfigValue('sensors'));
     }
 
     public function testDeletingThermometerUsedInManyChannelsDoesNotDuplicateDependencies() {

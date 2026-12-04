@@ -30,7 +30,7 @@
             <span class="small">
               {{ humanizeTrigger(reaction) }}
               &raquo;
-              {{ actionCaption(reaction.action, reaction) }}
+              {{ humanizeAction(reaction) }}
             </span>
           </li>
           <li v-for="reaction in dependentOwnReactions" :key="reaction.id + 'owndep'">
@@ -38,7 +38,7 @@
             <span class="small">
               {{ humanizeTrigger(reaction) }}
               &raquo;
-              {{ actionCaption(reaction.action, reaction) }}
+              {{ humanizeAction(reaction) }}
             </span>
           </li>
         </ul>
@@ -98,6 +98,7 @@
   import {actionCaption} from '../channel-helpers';
 
   export default {
+    compatConfig: {MODE: 3},
     props: ['dependencies'],
     computed: {
       dependentScenes() {
@@ -132,6 +133,9 @@
       actionCaption,
       humanizeTrigger(reaction) {
         return reactionTriggerCaption(reaction);
+      },
+      humanizeAction(reaction) {
+        return reaction?.action ? actionCaption(reaction.action, reaction) : this.$t('Unknown action');
       },
       channelCaption(channel) {
         return channelTitle(channel);

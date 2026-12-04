@@ -163,6 +163,12 @@ class ChannelDependencies extends ActionableSubjectDependencies {
                 ) {
                     continue;
                 }
+                if ($newFunction && $key === 'levelSensorChannelIds' && $channel->getType()->getId() === ChannelType::SENSORNO) {
+                    $binaryFunctions = array_map(fn(ChannelFunction $function) => $function->getId(), ChannelType::functions()[ChannelType::SENSORNO]);
+                    if (in_array($newFunction->getId(), $binaryFunctions, true)) {
+                        continue;
+                    }
+                }
                 if (str_ends_with($key, 'ChannelId') && $value === $channel->getId()) {
                     if (in_array($key, HvacReferenceCompatibility::ROLES, true)) {
                         $depChannel->setUserConfigValue($key, null);
@@ -175,8 +181,20 @@ class ChannelDependencies extends ActionableSubjectDependencies {
                     $this->entityManager->persist($depChannel);
                 }
                 if (str_ends_with($key, 'ChannelIds') && is_array($value) && in_array($channel->getId(), $value, true)) {
-                    $newIds = ArrayUtils::filter($value, fn(int $channelId) => $channelId !== $channel->getId());
-                    $this->channelParamConfigTranslator->setConfig($depChannel, [$key => $newIds]);
+                    if ($key === 'levelSensorChannelIds') {
+                        $this->protectedFields->setConfig($depChannel, [$key => [], 'levelSensors' => [], 'sensors' => []]);
+                        $sensors = $depChannel->getUserConfigValue('sensors', []);
+                        foreach ($sensors as &$sensor) {
+                            if (is_array($sensor) && ($sensor['channelId'] ?? null) === $channel->getId()) {
+                                $sensor['channelId'] = null;
+                            }
+                        }
+                        unset($sensor);
+                        $depChannel->setUserConfigValue('sensors', $sensors);
+                    } else {
+                        $newIds = ArrayUtils::filter($value, fn($channelId) => $channelId !== $channel->getId());
+                        $this->channelParamConfigTranslator->setConfig($depChannel, [$key => $newIds]);
+                    }
                     $this->entityManager->persist($depChannel);
                 }
             }

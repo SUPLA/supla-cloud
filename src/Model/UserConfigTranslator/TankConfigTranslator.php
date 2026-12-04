@@ -6,7 +6,6 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
-use App\Utils\ArrayUtils;
 use Assert\Assert;
 use Assert\Assertion;
 
@@ -14,17 +13,30 @@ class TankConfigTranslator extends UserConfigTranslator {
     use ChannelNoToIdTranslator;
 
     public function getConfig(HasUserConfig $subject): array {
-        $levelSensors = [];
-        foreach ($subject->getUserConfigValue('sensors', []) as $lvlConfig) {
-            $id = $this->channelNoToChannel($subject, $lvlConfig['channelNo'] ?? 0)?->getId();
-            if ($id) {
-                $levelSensors[] = array_merge(['channelId' => $id, 'fillLevel' => $lvlConfig['fillLevel']]);
+        $levelSensors = $this->getSensorSlots($subject);
+        foreach ($levelSensors as &$sensor) {
+            if (is_array($sensor)) {
+                if (!array_key_exists('channelId', $sensor) && array_key_exists('channelNo', $sensor)) {
+                    $channelNo = $sensor['channelNo'];
+                    if (is_int($channelNo) && $channelNo >= 0 && $channelNo <= 127) {
+                        $channel = $this->channelNoToChannel($subject, $channelNo);
+                        $sensor['channelId'] = $channel?->getId();
+                        if ($channel !== null) {
+                            unset($sensor['channelNo']);
+                        }
+                    } else {
+                        $sensor['channelId'] = null;
+                    }
+                }
             }
         }
-        usort($levelSensors, fn($a, $b) => $a['fillLevel'] - $b['fillLevel']);
+        unset($sensor);
         return [
             'levelSensors' => $levelSensors,
-            'levelSensorChannelIds' => array_column($levelSensors, 'channelId'),
+            'levelSensorChannelIds' => array_map(
+                fn($sensor) => is_array($sensor) && is_int($sensor['channelId'] ?? null) ? $sensor['channelId'] : null,
+                $levelSensors
+            ),
             'warningAboveLevel' => $subject->getUserConfigValue('warningAboveLevel'),
             'alarmAboveLevel' => $subject->getUserConfigValue('alarmAboveLevel'),
             'warningBelowLevel' => $subject->getUserConfigValue('warningBelowLevel'),
@@ -44,36 +56,98 @@ class TankConfigTranslator extends UserConfigTranslator {
             // request from ChannelDependencies clearing
             Assertion::isArray($config['levelSensorChannelIds'], null, 'levelSensorChannelIds');
             $currentConfig = $this->getConfig($subject);
-            $config['levelSensors'] = ArrayUtils::filter(
-                $currentConfig['levelSensors'],
-                fn($sensor) => in_array($sensor['channelId'], $config['levelSensorChannelIds'])
-            );
+            $sensors = $currentConfig['levelSensors'];
+            foreach ($sensors as &$sensor) {
+                if (is_array($sensor) && !in_array($sensor['channelId'] ?? null, $config['levelSensorChannelIds'], true)) {
+                    $sensor['channelId'] = null;
+                }
+            }
+            unset($sensor);
+            $subject->setUserConfigValue('sensors', $sensors);
         }
         if (array_key_exists('levelSensors', $config) && $config['levelSensors'] !== null) {
             Assertion::isArray($config['levelSensors'], null, 'levelSensors');
-            Assert::thatAll($config['levelSensors'], null, 'levelSensors')
-                ->isArray()->keyExists('channelId')->keyExists('fillLevel');
+            Assertion::true(array_is_list($config['levelSensors']), 'Expected a list.', 'levelSensors');
 
-            $options = array_map(function (array $lvlConfig) use ($subject) {
-                $sensor = $this->channelIdToChannelFromDevice($subject, $lvlConfig['channelId']);
-                Assertion::eq(
-                    $sensor->getType()->getId(),
-                    ChannelType::SENSORNO,
-                    'Only binary sensors can be chosen for valve sensors.',
-                    'levelSensors'
-                );
-                return ['channelNo' => $sensor->getChannelNumber(), 'fillLevel' => $lvlConfig['fillLevel']];
-            }, $config['levelSensors']);
-            Assert::thatAll(array_column($options, 'fillLevel'), null, 'levelSensors.fillLevel')
+            $currentSlots = $this->getSensorSlots($subject);
+            $currentApiSlots = $this->getConfig($subject)['levelSensors'];
+            $slotsToValidate = [];
+            $sensorFunctionIds = array_map(
+                fn($function) => $function->getId(),
+                ChannelType::functions()[ChannelType::SENSORNO]
+            );
+            $options = array_map(function ($lvlConfig, $index) use ($subject, $currentSlots, $currentApiSlots, &$slotsToValidate, $sensorFunctionIds) {
+                // A positional round-trip is not a new reference; retain its raw payload exactly.
+                if (array_key_exists($index, $currentApiSlots) && $lvlConfig === $currentApiSlots[$index]) {
+                    return $currentSlots[$index];
+                }
+                if ($lvlConfig === null) {
+                    return null;
+                }
+                Assertion::isArray($lvlConfig, null, 'levelSensors');
+                Assertion::keyExists($lvlConfig, 'channelId', null, 'levelSensors');
+                $id = $lvlConfig['channelId'];
+                if ($id !== null) {
+                    Assertion::integer($id, null, 'levelSensors');
+                    try {
+                        $sensor = $this->channelIdToChannelFromDevice($subject, $id);
+                    } catch (\InvalidArgumentException $exception) {
+                        $existingSlot = $currentApiSlots[$index] ?? null;
+                        if (!is_array($existingSlot) || ($existingSlot['channelId'] ?? null) !== $id) {
+                            throw $exception;
+                        }
+                        $sensor = null;
+                    }
+                    if ($sensor !== null) {
+                        $isCompatible = $sensor->getType()->getId() === ChannelType::SENSORNO
+                            && in_array($sensor->getFunction()->getId(), $sensorFunctionIds, true);
+                        $existingSlot = $currentApiSlots[$index] ?? null;
+                        Assertion::true(
+                            $isCompatible || (is_array($existingSlot) && ($existingSlot['channelId'] ?? null) === $id),
+                            'Only active binary sensor functions can be chosen for tank sensors.',
+                            'levelSensors'
+                        );
+                        unset($lvlConfig['channelNo']);
+                    }
+                    Assertion::keyExists($lvlConfig, 'fillLevel', null, 'levelSensors');
+                    $slotsToValidate[] = $lvlConfig;
+                }
+                return $lvlConfig;
+            }, $config['levelSensors'], array_keys($config['levelSensors']));
+            Assert::thatAll(array_column($slotsToValidate, 'fillLevel'), null, 'levelSensors.fillLevel')
                 ->integer()->between(1, 100);
+            $validSensorFillLevels = [];
+            foreach ($config['levelSensors'] as $slot) {
+                if (
+                    !is_array($slot)
+                    || !is_int($slot['channelId'] ?? null)
+                    || !is_int($slot['fillLevel'] ?? null)
+                    || $slot['fillLevel'] < 1
+                    || $slot['fillLevel'] > 100
+                ) {
+                    continue;
+                }
+                try {
+                    $sensor = $this->channelIdToChannelFromDevice($subject, $slot['channelId']);
+                } catch (\InvalidArgumentException) {
+                    continue;
+                }
+                if (
+                    $sensor->getType()->getId() === ChannelType::SENSORNO
+                    && in_array($sensor->getFunction()->getId(), $sensorFunctionIds, true)
+                ) {
+                    $validSensorFillLevels[] = $slot['fillLevel'];
+                }
+            }
             Assertion::uniqueValues(
-                array_column($options, 'fillLevel'),
+                $validSensorFillLevels,
                 'Each container level sensor must have different fill level.' // i18n
             );
             Assertion::maxCount($options, 10, 'Container supports up to 10 sensors.'); // i18n
             $subject->setUserConfigValue('sensors', $options);
         }
-        $availableFillLevels = array_merge([0], array_column($subject->getUserConfigValue('sensors', []), 'fillLevel'));
+        $configuredSlots = array_filter($this->getSensorSlots($subject), 'is_array');
+        $availableFillLevels = array_merge([0], array_column($configuredSlots, 'fillLevel'));
         if (ChannelFlags::TANK_FILL_LEVEL_REPORTING_IN_FULL_RANGE()->isOn($subject->getFlags())) {
             $availableFillLevels = range(0, 100);
         }
@@ -129,5 +203,10 @@ class TankConfigTranslator extends UserConfigTranslator {
             ChannelFunction::SEPTIC_TANK,
             ChannelFunction::WATER_TANK,
         ]);
+    }
+
+    private function getSensorSlots(HasUserConfig $subject): array {
+        $sensors = $subject->getUserConfigValue('sensors', []);
+        return is_array($sensors) && array_is_list($sensors) ? $sensors : [];
     }
 }

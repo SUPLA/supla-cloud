@@ -61,6 +61,62 @@ class HvacChannelReferencesMigrationIntegrationTest extends DatabaseMigrationTes
         $this->assertSame(self::VERSION, $version);
     }
 
+    public function testMigrationConvertsContainerSensorsForAllTankFunctions() {
+        [$first] = $this->endpoints();
+        $device = $this->createDevice($this->createLocation($first->getUser()), [
+            [ChannelType::SENSORNO, CF::CONTAINER_LEVEL_SENSOR],
+            [ChannelType::CONTAINER, CF::CONTAINER],
+            [ChannelType::CONTAINER, CF::SEPTIC_TANK],
+            [ChannelType::CONTAINER, CF::WATER_TANK],
+        ]);
+        $connection = $this->getEntityManager()->getConnection();
+        $config = '{"sensors":[{"channelNo":0,"fillLevel":10},{"channelNo":-1,"debug":"bad"},'
+            . '{"channelNo":0,"channelId":null},null,"diagnostic"],"other":{"empty":{}}}';
+        $properties = '{"hiddenConfigFields":["sensors.channelNo"],"readOnlyConfigFields":["sensors.channelNo"]}';
+        for ($i = 1; $i <= 3; $i++) {
+            $connection->update('supla_dev_channel', ['user_config' => $config, 'properties' => $properties], [
+                'id' => $device->getChannels()[$i]->getId(),
+            ]);
+        }
+
+        $this->migrateReferences();
+
+        for ($i = 1; $i <= 3; $i++) {
+            $row = $this->row($device->getChannels()[$i]->getId());
+            $actual = json_decode($row['user_config'], true);
+            $this->assertSame($device->getChannels()[0]->getId(), $actual['sensors'][0]['channelId']);
+            $this->assertSame(['debug' => 'bad', 'channelId' => null], $actual['sensors'][1]);
+            $this->assertNull($actual['sensors'][2]['channelId']);
+            $this->assertNull($actual['sensors'][3]);
+            $this->assertSame('diagnostic', $actual['sensors'][4]);
+            $this->assertSame(['sensors.channelId'], json_decode($row['properties'], true)['hiddenConfigFields']);
+            $this->assertSame(['sensors.channelId'], json_decode($row['properties'], true)['readOnlyConfigFields']);
+        }
+    }
+
+    public function testContainerMigrationUsesOriginalDeviceAndHandlesBatchBoundary() {
+        [$first, $second] = $this->endpoints();
+        $types = [[ChannelType::SENSORNO, CF::CONTAINER_LEVEL_SENSOR]];
+        for ($i = 0; $i < 101; $i++) {
+            $types[] = [ChannelType::CONTAINER, CF::WATER_TANK];
+        }
+        $device = $this->createDevice($this->createLocation($first->getUser()), $types);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->update('supla_dev_channel', ['channel_number' => 127], ['id' => $second->getChannels()[0]->getId()]);
+        foreach (array_slice($device->getChannels()->toArray(), 1) as $channel) {
+            $connection->update('supla_dev_channel', [
+                'user_config' => '{"sensors":[{"channelNo":0},{"channelNo":127},{"channelNo":"0"}]}',
+            ], ['id' => $channel->getId()]);
+        }
+        $this->migrateReferences();
+        foreach (array_slice($device->getChannels()->toArray(), 1) as $channel) {
+            $sensors = json_decode($this->row($channel->getId())['user_config'], true)['sensors'];
+            $this->assertSame($device->getChannels()[0]->getId(), $sensors[0]['channelId']);
+            $this->assertNull($sensors[1]['channelId']);
+            $this->assertNull($sensors[2]['channelId']);
+        }
+    }
+
     public function testAllSixReferencesUseOwnDeviceRegardlessOfLocationAndPreserveJsonAndMetadata() {
         [$first, $second] = $this->endpoints();
         $config = ['unrelated' => (object)['empty' => new \stdClass(), 'array' => [], 'decimal' => 1.0], 'subfunction' => 'HEAT'];

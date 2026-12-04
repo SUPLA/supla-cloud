@@ -5,9 +5,10 @@
       <ul class="list-group m-0">
         <li v-for="dep in dependencies" :key="dep.id" class="list-group-item">
           <div class="small text-muted">{{ $t(dependencyLabel(dep)) }}</div>
-          <router-link :to="{name: 'channel', params: {id: dep.channelId}}">
+          <router-link v-if="channels[dep.channelId]" :to="{name: 'channel', params: {id: dep.channelId}}">
             {{ channelTitle(channels[dep.channelId]) }}
           </router-link>
+          <span v-else>{{ $t('Unavailable channel (ID{id})', {id: dep.channelId}) }}</span>
         </li>
       </ul>
     </div>
@@ -25,6 +26,8 @@
   const props = defineProps({
     channel: Object,
   });
+
+  defineOptions({compatConfig: {MODE: 3}});
 
   const depsStore = useChannelsDependenciesStore();
   const {all: channels} = storeToRefs(useChannelsStore());

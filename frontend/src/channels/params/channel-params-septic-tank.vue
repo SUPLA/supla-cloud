@@ -4,12 +4,18 @@
       <dd class="valign-top">{{ $t('Level sensors') }}</dd>
       <dt>
         <div v-if="levelSensorsDef.length > 0" class="mb-3">
-          <div v-for="lvl in levelSensorsDef" :key="lvl.id" class="d-flex align-items-center bottom-border py-2">
+          <div v-for="(lvl, slot) in levelSensorsDef" :key="slot" class="d-flex align-items-center bottom-border py-2">
             <div class="flex-grow-1">
               <h5 class="my-1">
-                {{ channelTitle(channelsStore.all[lvl.channelId]) }}
+                {{ sensorTitle(lvl) || $t('None') }}
+                <small v-if="isMalformedSensorSlot(lvl)" class="text-warning" role="alert">
+                  {{ $t('Invalid sensor slot data') }}<template v-if="sensorDiagnostic(lvl)"> ({{ sensorDiagnostic(lvl) }})</template>
+                </small>
+                <small v-if="sensorId(lvl) && !validSensor(sensorId(lvl))" class="text-warning" role="alert">
+                  {{ $t('Selected channel is unavailable or incompatible. Remove it and choose another channel.') }} (ID{{ sensorId(lvl) }})
+                </small>
               </h5>
-              <dl>
+              <dl v-if="isSensorEntry(lvl)">
                 <dt>{{ $t('Fill level') }}</dt>
                 <dd>
                   <NumberInput v-model="lvl.fillLevel" :min="1" :max="100" suffix=" %" @update:modelValue="levelChanged()" required />
@@ -17,7 +23,7 @@
               </dl>
             </div>
             <div class="pl-3">
-              <a class="text-default" @click="handleRemoveSensor(lvl)">
+              <a class="text-default" @click="handleRemoveSensor(slot)">
                 <fa icon="trash" />
               </a>
             </div>
@@ -28,6 +34,7 @@
           :hide-none="true"
           :params="{skipIds: levelSensorsIds, deviceIds: channel.iodeviceId, fnc: 'CONTAINER_LEVEL_SENSOR'}"
           :filter="onlyFreeSensors"
+          :disabled="!canAddSensor"
           @input="handleNewSensor"
         />
       </dt>
@@ -97,24 +104,46 @@
   import Toggler from '../../common/gui/toggler.vue';
   import {useChannelsDependenciesStore} from '@/stores/channels-dependencies-store';
   import SimpleDropdown from '@/common/gui/simple-dropdown.vue';
+  import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
+
+  defineOptions({compatConfig: {MODE: 3}});
 
   const props = defineProps({channel: Object});
   const emit = defineEmits('change');
 
   const channelsStore = useChannelsStore();
   const dependenciesStore = useChannelsDependenciesStore();
+  const validSensor = (id) => {
+    const sensor = channelsStore.all[id];
+    return isHvacReferenceCandidate(props.channel, sensor, 'binarySensorChannelId');
+  };
+  const sensorId = (sensor) => sensor?.channelId;
+  const isSensorEntry = (sensor) => sensor !== null && typeof sensor === 'object' && !Array.isArray(sensor);
+  const isMalformedSensorSlot = (sensor) => sensor != null && !isSensorEntry(sensor);
+  const sensorDiagnostic = (sensor) => (['string', 'number', 'boolean'].includes(typeof sensor) ? String(sensor) : '');
+  const isReusableSensorSlot = (sensor) => sensor === null || (isSensorEntry(sensor) && Object.hasOwn(sensor, 'channelId') && sensor.channelId === null);
+  const sensorTitle = (sensor) => {
+    const channel = channelsStore.all[sensorId(sensor)];
+    return channel ? channelTitle(channel) : null;
+  };
 
-  const levelSensorsIds = computed(() => props.channel.config.levelSensors?.map((s) => s.channelId) || []);
+  const levelSensorsIds = computed(() => props.channel.config.levelSensors?.map(sensorId) || []);
+  const occupiedLevelSensors = computed(() => levelSensorsDef.value.filter((sensor) => sensor?.channelId != null).length);
+  const canAddSensor = computed(
+    () => occupiedLevelSensors.value < 10 && (levelSensorsDef.value.length < 10 || levelSensorsDef.value.some(isReusableSensorSlot))
+  );
   const levelSensorsDef = computed({
     get() {
-      return props.channel.config.levelSensors;
+      return props.channel.config.levelSensors || [];
     },
     set(value) {
       props.channel.config.levelSensors = value;
       emit('change');
     },
   });
-  const availableFillLevels = computed(() => uniq([0, ...levelSensorsDef.value.map((def) => +def.fillLevel)]).sort((a, b) => a - b));
+  const availableFillLevels = computed(() =>
+    uniq([0, ...levelSensorsDef.value.map((def) => Number(def?.fillLevel)).filter(Number.isFinite)]).sort((a, b) => a - b)
+  );
   const fillLevelInFullRange = computed(() => props.channel.config.fillLevelReportingInFullRange);
 
   const availableFillLevelsPerAlarm = computed(() => ({
@@ -158,11 +187,24 @@
   }
 
   function handleNewSensor(newSensor) {
-    levelSensorsDef.value = [...levelSensorsDef.value, {channelId: newSensor.id, fillLevel: 1}];
+    if (!newSensor || !canAddSensor.value) return;
+    const emptySlot = levelSensorsDef.value.findIndex(isReusableSensorSlot);
+    if (emptySlot >= 0) {
+      const currentSensor = levelSensorsDef.value[emptySlot] || {};
+      const updatedSensors = [...levelSensorsDef.value];
+      updatedSensors[emptySlot] = {
+        ...currentSensor,
+        channelId: newSensor.id,
+        fillLevel: Object.hasOwn(currentSensor, 'fillLevel') ? currentSensor.fillLevel : 1,
+      };
+      levelSensorsDef.value = updatedSensors;
+    } else if (levelSensorsDef.value.length < 10) {
+      levelSensorsDef.value = [...levelSensorsDef.value, {channelId: newSensor.id, fillLevel: 1}];
+    }
   }
 
-  function handleRemoveSensor(sensorToRemove) {
-    levelSensorsDef.value = levelSensorsDef.value.filter((ch) => ch.channelId !== sensorToRemove.channelId);
+  function handleRemoveSensor(slot) {
+    levelSensorsDef.value = levelSensorsDef.value.filter((sensor, index) => index !== slot);
     levelChanged();
   }
 

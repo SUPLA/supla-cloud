@@ -1,5 +1,5 @@
 import ChannelFunction from '@/common/enums/channel-function';
-import {reactionTriggerCaption} from '@/channels/reactions/channel-function-triggers';
+import {findTriggerDefinition, reactionTriggerCaption} from '@/channels/reactions/channel-function-triggers';
 
 describe('ChannelFunctionTriggers', () => {
   describe('channelFunctionTriggerCaption', () => {
@@ -28,5 +28,20 @@ describe('ChannelFunctionTriggers', () => {
       });
       expect(humanized).toEqual(expectedText);
     });
+  });
+
+  it('handles missing channel data and empty or malformed container slots', () => {
+    expect(reactionTriggerCaption({owningChannel: null, trigger: {on_change: {}}})).toBe('When the condition is met');
+    const channel = {functionId: ChannelFunction.CONTAINER, config: {levelSensors: [null, {}, {fillLevel: 10}]}};
+    expect(findTriggerDefinition(channel, {on_change_to: {eq: 'on', name: 'invalid_sensor_state'}})).toBeUndefined();
+    expect(() =>
+      reactionTriggerCaption({
+        owningChannel: {
+          functionId: ChannelFunction.CONTAINER,
+          config: {levelSensors: [null, {}, {fillLevel: 10}]},
+        },
+        trigger: {on_change_to: {gt: 10}},
+      })
+    ).not.toThrow();
   });
 });

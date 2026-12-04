@@ -21,6 +21,10 @@ class HiddenReadOnlyConfigFieldsUserConfigTranslator extends UserConfigTranslato
         foreach (array_filter($fields, fn($f) => str_ends_with($f, 'ChannelNo')) as $channelNoParameter) {
             $fields[] = substr($channelNoParameter, 0, -2) . 'Id';
         }
+        if (in_array('sensors.channelNo', $fields, true) || in_array('sensors.channelId', $fields, true)) {
+            $fields[] = 'levelSensors';
+            $fields[] = 'levelSensorChannelIds';
+        }
         return $fields;
     }
 

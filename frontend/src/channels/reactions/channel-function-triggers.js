@@ -739,7 +739,7 @@ const ChannelFunctionTriggers = {
           if (channel.config.fillLevelReportingInFullRange) {
             return undefined;
           } else {
-            return uniq([0, ...(channel.config.levelSensors || []).map((def) => +def.fillLevel)]).sort((a, b) => a - b);
+            return uniq([0, ...(channel.config?.levelSensors || []).map((def) => Number(def?.fillLevel)).filter(Number.isFinite)]).sort((a, b) => a - b);
           }
         },
         labelI18n: () => 'When the fill level will be', // i18n
@@ -777,12 +777,12 @@ const ChannelFunctionTriggers = {
     {
       caption: () => 'When the sensors state becomes invalid', // i18n
       def: () => ({on_change_to: {eq: 'on', name: 'invalid_sensor_state'}}),
-      canBeSetForChannel: (channel) => channel.config.levelSensors?.length > 0,
+      canBeSetForChannel: (channel) => (channel.config?.levelSensors || []).some((sensor) => Number.isInteger(sensor?.channelId) && sensor.channelId > 0),
     },
     {
       caption: () => 'When the sensors state becomes valid', // i18n
       def: () => ({on_change_to: {eq: 'off', name: 'invalid_sensor_state'}}),
-      canBeSetForChannel: (channel) => channel.config.levelSensors?.length > 0,
+      canBeSetForChannel: (channel) => (channel.config?.levelSensors || []).some((sensor) => Number.isInteger(sensor?.channelId) && sensor.channelId > 0),
     },
     {
       caption: () => 'When the sound alarm starts', // i18n
@@ -914,6 +914,9 @@ ChannelFunctionTriggers[ChannelFunction.SEPTIC_TANK] = ChannelFunctionTriggers[C
 ChannelFunctionTriggers[ChannelFunction.WATER_TANK] = ChannelFunctionTriggers[ChannelFunction.CONTAINER];
 
 export function getTriggerDefinitionsForChannel(channel) {
+  if (!channel?.functionId) {
+    return [];
+  }
   const reactions = [...(ChannelFunctionTriggers[channel.functionId] || []), ...REACTIONS]
     .filter((trigger) => !trigger.canBeSetForChannel || trigger.canBeSetForChannel(channel))
     .filter((trigger) => !trigger.captions || trigger.captions[channel.functionId]);
@@ -940,10 +943,16 @@ export function getTriggerDefinitionsForChannel(channel) {
 }
 
 export function findTriggerDefinition(channel, trigger) {
+  if (!channel || !trigger || typeof trigger !== 'object') {
+    return undefined;
+  }
   return getTriggerDefinitionsForChannel(channel).find((t) => (t.test ? t.test(trigger) : isEqual(t.def(), trigger)));
 }
 
 export function reactionTriggerCaption(reaction) {
+  if (!reaction?.owningChannel || !reaction.trigger || typeof reaction.trigger !== 'object') {
+    return i18n.global.t('When the condition is met');
+  }
   const triggerDef = findTriggerDefinition(reaction.owningChannel, reaction.trigger);
   if (triggerDef) {
     if ([ReactionConditionThreshold, ReactionConditionElectricitymeter].includes(triggerDef.component)) {

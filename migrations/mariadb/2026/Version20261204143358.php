@@ -21,7 +21,7 @@ use App\Enums\ChannelFunction;
 use App\Migrations\NoWayBackMigration;
 
 /**
- * Convert HVAC *channelNo to *channelId references.
+ * Convert HVAC and container sensor channel numbers to channel IDs.
  */
 class Version20261204143358 extends NoWayBackMigration {
     private const FIELDS = [
@@ -30,6 +30,11 @@ class Version20261204143358 extends NoWayBackMigration {
     ];
 
     public function migrate() {
+        $this->migrateHvacReferences();
+        $this->migrateContainerSensors();
+    }
+
+    private function migrateHvacReferences(): void {
         $lastId = 0;
         $fncs = implode(',', [
             ChannelFunction::HVAC_THERMOSTAT,
@@ -77,6 +82,63 @@ class Version20261204143358 extends NoWayBackMigration {
                         $this->log('Skipping malformed HVAC properties.', ['channelId' => $lastId]);
                     }
                     $properties = self::convertProperties($channel['properties']);
+                    if ($properties !== $channel['properties']) {
+                        $changes['properties'] = $properties;
+                    }
+                }
+                if ($changes) {
+                    $assignments = array_map(fn($column) => $column . '=:' . $column, array_keys($changes));
+                    $this->addSql(
+                        'UPDATE supla_dev_channel SET ' . implode(',', $assignments) . ' WHERE id=:id',
+                        array_merge($changes, ['id' => $lastId])
+                    );
+                }
+            }
+        } while (count($channels) === 100);
+    }
+
+    private function migrateContainerSensors(): void {
+        $lastId = 0;
+        $functions = implode(',', [ChannelFunction::CONTAINER, ChannelFunction::SEPTIC_TANK, ChannelFunction::WATER_TANK]);
+        do {
+            $channels = $this->getConnection()->fetchAllAssociative(
+                'SELECT id, iodevice_id, user_id, user_config, properties FROM supla_dev_channel '
+                . "WHERE id > ? AND func IN ($functions) ORDER BY id LIMIT 100",
+                [$lastId]
+            );
+            foreach ($channels as $channel) {
+                $lastId = (int)$channel['id'];
+                $changes = [];
+                if ($channel['user_config'] !== null) {
+                    if (!(json_decode($channel['user_config']) instanceof \stdClass)) {
+                        $this->log('Skipping malformed container user_config.', ['channelId' => $lastId]);
+                    }
+                    $config = self::convertContainerConfig(
+                        $channel['user_config'],
+                        (int)$channel['iodevice_id'],
+                        (int)$channel['user_id'],
+                        function (int $deviceId, int $userId, int $number): ?int {
+                            $ids = $this->getConnection()->fetchFirstColumn(
+                                'SELECT id FROM supla_dev_channel WHERE iodevice_id=? AND user_id=? AND channel_number=?',
+                                [$deviceId, $userId, $number]
+                            );
+                            return count($ids) === 1 ? (int)$ids[0] : null;
+                        },
+                        function (string $reason, $value, int $slot) use ($lastId): void {
+                            $this->log('Invalid historical container reference.', [
+                                'channelId' => $lastId, 'slot' => $slot, 'number' => $value, 'reason' => $reason,
+                            ]);
+                        }
+                    );
+                    if ($config !== $channel['user_config']) {
+                        $changes['user_config'] = $config;
+                    }
+                }
+                if ($channel['properties'] !== null) {
+                    if (!(json_decode($channel['properties']) instanceof \stdClass)) {
+                        $this->log('Skipping malformed container properties.', ['channelId' => $lastId]);
+                    }
+                    $properties = self::convertContainerProperties($channel['properties']);
                     if ($properties !== $channel['properties']) {
                         $changes['properties'] = $properties;
                     }
@@ -140,5 +202,76 @@ class Version20261204143358 extends NoWayBackMigration {
             unset($name);
         }
         return $changed ? json_encode($properties, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR) : $json;
+    }
+
+    public static function convertContainerConfig(
+        string $json,
+        int $deviceId,
+        int $accountId,
+        callable $resolveNumber,
+        ?callable $reportReferenceIssue = null,
+    ): string {
+        $config = json_decode($json);
+        if (!$config instanceof \stdClass || !isset($config->sensors) || !is_array($config->sensors)) {
+            return $json;
+        }
+
+        $changed = false;
+        foreach ($config->sensors as $index => $sensor) {
+            if (!$sensor instanceof \stdClass || !property_exists($sensor, 'channelNo')) {
+                continue;
+            }
+
+            $number = $sensor->channelNo;
+            $hasCanonicalValue = property_exists($sensor, 'channelId');
+            $isValidNumber = is_int($number) && $number >= 0 && $number < 128;
+            if (!$hasCanonicalValue) {
+                if ($number !== null && !$isValidNumber && $reportReferenceIssue !== null) {
+                    $reportReferenceIssue('invalid_number', $number, $index);
+                }
+                $channelId = $number === null || !$isValidNumber
+                    ? null
+                    : $resolveNumber($deviceId, $accountId, $number);
+                if ($isValidNumber && (!is_int($channelId) || $channelId <= 0) && $reportReferenceIssue !== null) {
+                    $reportReferenceIssue(
+                        $channelId === null ? 'unresolved_number' : 'invalid_resolver_output',
+                        $number,
+                        $index
+                    );
+                }
+                $sensor->channelId = is_int($channelId) && $channelId > 0 ? $channelId : null;
+            }
+            unset($sensor->channelNo);
+            $changed = true;
+        }
+
+        return $changed
+            ? json_encode($config, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR)
+            : $json;
+    }
+
+    public static function convertContainerProperties(string $json): string {
+        $properties = json_decode($json);
+        if (!$properties instanceof \stdClass) {
+            return $json;
+        }
+
+        $changed = false;
+        foreach (['hiddenConfigFields', 'readOnlyConfigFields'] as $key) {
+            if (!isset($properties->$key) || !is_array($properties->$key)) {
+                continue;
+            }
+            foreach ($properties->$key as &$name) {
+                if ($name === 'sensors.channelNo') {
+                    $name = 'sensors.channelId';
+                    $changed = true;
+                }
+            }
+            unset($name);
+        }
+
+        return $changed
+            ? json_encode($properties, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR)
+            : $json;
     }
 }
