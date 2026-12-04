@@ -27,12 +27,14 @@
       <dd>{{ $t('Master thermostat') }}</dd>
       <dt>
         <channels-id-dropdown
-          v-model="channel.config.masterThermostatChannelId"
+          :value="channel.config.masterThermostatChannelId"
           :params="`type=HVAC&deviceIds=${channel.iodeviceId}&skipIds=${channel.id}`"
+          :filter="(ch) => isReferenceCandidate(ch, 'masterThermostatChannelId')"
           :disabled="!canChangeSetting('masterThermostatChannelId')"
           choose-prompt-i18n="Function disabled"
           @channel-changed="(c) => (masterThermostat = c)"
           @input="
+            channel.config.masterThermostatChannelId = $event;
             masterThermostatChannelIdJustChanged = true;
             $emit('change');
           "
@@ -56,12 +58,15 @@
           <dd>{{ $t('Main thermometer') }}</dd>
           <dt>
             <channels-id-dropdown
-              v-model="channel.config.mainThermometerChannelId"
+              :value="channel.config.mainThermometerChannelId"
               :params="`function=THERMOMETER,HUMIDITYANDTEMPERATURE&deviceIds=${channel.iodeviceId}`"
-              :filter="(ch) => ch.id !== channel.config.auxThermometerChannelId"
+              :filter="(ch) => ch.id !== channel.config.auxThermometerChannelId && isReferenceCandidate(ch, 'mainThermometerChannelId')"
               :hide-none="true"
               :disabled="!canChangeSetting('mainThermometerChannelId')"
-              @input="$emit('change')"
+              @input="
+                channel.config.mainThermometerChannelId = $event;
+                $emit('change');
+              "
             ></channels-id-dropdown>
             <SameDifferentThanMasterThermostat
               :channel="channel"
@@ -75,11 +80,14 @@
           <dd>{{ $t('Aux thermometer') }}</dd>
           <dt>
             <channels-id-dropdown
-              v-model="channel.config.auxThermometerChannelId"
+              :value="channel.config.auxThermometerChannelId"
               :params="`function=THERMOMETER,HUMIDITYANDTEMPERATURE&deviceIds=${channel.iodeviceId}`"
-              :filter="(ch) => ch.id !== channel.config.mainThermometerChannelId"
+              :filter="(ch) => ch.id !== channel.config.mainThermometerChannelId && isReferenceCandidate(ch, 'auxThermometerChannelId')"
               :disabled="!canChangeSetting('auxThermometerChannelId')"
-              @input="auxThermometerChanged()"
+              @input="
+                channel.config.auxThermometerChannelId = $event;
+                auxThermometerChanged();
+              "
             ></channels-id-dropdown>
             <SameDifferentThanMasterThermostat
               :channel="channel"
@@ -98,10 +106,13 @@
                 <!-- i18n:['auxThermometerType_WATER', 'auxThermometerType_GENERIC_HEATER', 'auxThermometerType_GENERIC_COOLER'] -->
                 <SimpleDropdown
                   v-slot="{value}"
-                  v-model="channel.config.auxThermometerType"
+                  :value="channel.config.auxThermometerType"
                   :disabled="!canChangeSetting('auxThermometerType')"
                   :options="['DISABLED', 'FLOOR', 'WATER', 'GENERIC_HEATER', 'GENERIC_COOLER']"
-                  @input="$emit('change')"
+                  @input="
+                    channel.config.auxThermometerType = $event;
+                    $emit('change');
+                  "
                 >
                   {{ $t(`auxThermometerType_${value}`) }}
                 </SimpleDropdown>
@@ -189,10 +200,13 @@
               <!-- i18n:['temperatureControlType_ROOM_TEMPERATURE', 'temperatureControlType_AUX_HEATER_COOLER_TEMPERATURE'] -->
               <SimpleDropdown
                 v-slot="{value}"
-                v-model="channel.config.temperatureControlType"
+                :value="channel.config.temperatureControlType"
                 :disabled="!canChangeSetting('temperatureControlType')"
                 :options="['ROOM_TEMPERATURE', 'AUX_HEATER_COOLER_TEMPERATURE']"
-                @input="$emit('change')"
+                @input="
+                  channel.config.temperatureControlType = $event;
+                  $emit('change');
+                "
               >
                 {{ $t(`temperatureControlType_${value}`) }}
               </SimpleDropdown>
@@ -265,11 +279,15 @@
           <dd>{{ $t('External sensor disabling the thermostat') }}</dd>
           <dt>
             <channels-id-dropdown
-              v-model="channel.config.binarySensorChannelId"
+              :value="channel.config.binarySensorChannelId"
               :params="`type=SENSORNO&deviceIds=${channel.iodeviceId}`"
+              :filter="(ch) => isReferenceCandidate(ch, 'binarySensorChannelId')"
               :disabled="!canChangeSetting('binarySensorChannelId')"
               choose-prompt-i18n="Function disabled"
-              @input="$emit('change')"
+              @input="
+                channel.config.binarySensorChannelId = $event;
+                $emit('change');
+              "
             ></channels-id-dropdown>
             <SameDifferentThanMasterThermostat
               :channel="channel"
@@ -283,11 +301,15 @@
           <dd>{{ $t('Pump switch') }}</dd>
           <dt>
             <channels-id-dropdown
-              v-model="channel.config.pumpSwitchChannelId"
+              :value="channel.config.pumpSwitchChannelId"
               :params="`function=PUMPSWITCH&deviceIds=${channel.iodeviceId}`"
+              :filter="(ch) => isReferenceCandidate(ch, 'pumpSwitchChannelId')"
               choose-prompt-i18n="Function disabled"
               :disabled="!canChangeSetting('pumpSwitchChannelId')"
-              @input="$emit('change')"
+              @input="
+                channel.config.pumpSwitchChannelId = $event;
+                $emit('change');
+              "
             ></channels-id-dropdown>
             <SameDifferentThanMasterThermostat
               :channel="channel"
@@ -301,11 +323,15 @@
           <dd>{{ $t('Heat or cold source switch') }}</dd>
           <dt>
             <channels-id-dropdown
-              v-model="channel.config.heatOrColdSourceSwitchChannelId"
+              :value="channel.config.heatOrColdSourceSwitchChannelId"
               :params="`function=HEATORCOLDSOURCESWITCH&deviceIds=${channel.iodeviceId}`"
+              :filter="(ch) => isReferenceCandidate(ch, 'heatOrColdSourceSwitchChannelId')"
               choose-prompt-i18n="Function disabled"
               :disabled="!canChangeSetting('heatOrColdSourceSwitchChannelId')"
-              @input="$emit('change')"
+              @input="
+                channel.config.heatOrColdSourceSwitchChannelId = $event;
+                $emit('change');
+              "
             ></channels-id-dropdown>
             <SameDifferentThanMasterThermostat
               :channel="channel"
@@ -326,10 +352,13 @@
               <!-- i18n:['thermostatAlgorithm_PID'] -->
               <SimpleDropdown
                 v-slot="{value}"
-                v-model="channel.config.usedAlgorithm"
+                :value="channel.config.usedAlgorithm"
                 :disabled="!canChangeSetting('usedAlgorithm')"
                 :options="channel.config.availableAlgorithms"
-                @input="$emit('change')"
+                @input="
+                  channel.config.usedAlgorithm = $event;
+                  $emit('change');
+                "
               >
                 {{ $t(`thermostatAlgorithm_${value}`) }}
               </SimpleDropdown>
@@ -464,10 +493,13 @@
             <!-- i18n:['localUILock_UNLOCKED', 'localUILock_FULL', 'localUILock_TEMPERATURE'] -->
             <SimpleDropdown
               v-slot="{value}"
-              v-model="localUILockMode"
+              :value="localUILockMode"
               :disabled="!canChangeSetting('localUILock')"
               :options="localUILockingCapabilities"
-              @input="$emit('change')"
+              @input="
+                localUILockMode = $event;
+                $emit('change');
+              "
             >
               {{ $t(`localUILock_${value}`) }}
             </SimpleDropdown>
@@ -519,8 +551,11 @@
   import AccordionItem from '@/common/gui/accordion/accordion-item.vue';
   import Toggler from '@/common/gui/toggler.vue';
   import SimpleDropdown from '@/common/gui/simple-dropdown.vue';
+  import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
 
   export default {
+    compatConfig: {MODE: 3},
+    emits: ['change'],
     components: {
       SimpleDropdown,
       Toggler,
@@ -643,6 +678,9 @@
       },
     },
     methods: {
+      isReferenceCandidate(candidate, role) {
+        return isHvacReferenceCandidate(this.channel, candidate, role);
+      },
       changeSubfunction(subfunction) {
         this.channel.config.subfunction = subfunction;
         if (this.channel.config.outputValueOnError) {

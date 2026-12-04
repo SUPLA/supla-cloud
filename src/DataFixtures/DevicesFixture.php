@@ -239,7 +239,7 @@ class DevicesFixture extends SuplaFixture {
         );
         $sampleQuarters2 = array_map('intval', str_split(str_replace('4', '1', implode('', $sampleQuarters1))));
         $hvac = $this->createDevice('HVAC-Monster', $location, [
-            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+            [ChannelType::THERMOMETER, ChannelFunction::THERMOMETER],
             [ChannelType::HUMIDITYANDTEMPSENSOR, ChannelFunction::HUMIDITYANDTEMPERATURE],
             [
                 ChannelType::HVAC,
@@ -263,8 +263,8 @@ class DevicesFixture extends SuplaFixture {
                     ]),
                     'userConfig' => json_encode([
                         'subfunction' => 'HEAT',
-                        'mainThermometerChannelNo' => 1,
-                        'auxThermometerChannelNo' => null,
+                        'mainThermometerChannelId' => null,
+                        'auxThermometerChannelId' => null,
                         'usedAlgorithm' => 'ON_OFF_SETPOINT_MIDDLE',
                         'temperatureControlType' => 'ROOM_TEMPERATURE',
                         'temperatures' => [
@@ -316,8 +316,8 @@ class DevicesFixture extends SuplaFixture {
                         'localUILockingCapabilities' => ['TEMPERATURE'],
                     ]),
                     'userConfig' => json_encode([
-                        'mainThermometerChannelNo' => 0,
-                        'auxThermometerChannelNo' => 1,
+                        'mainThermometerChannelId' => null,
+                        'auxThermometerChannelId' => null,
                         'auxThermometerType' => 'FLOOR',
                         'temperatureControlType' => 'NOT_SUPPORTED',
                         'antiFreezeAndOverheatProtectionEnabled' => true,
@@ -371,9 +371,9 @@ class DevicesFixture extends SuplaFixture {
                             'autoOffsetMax' => 2000,
                         ],
                         'readOnlyConfigFields' => [
-                            //"mainThermometerChannelNo",
-                            //"auxThermometerChannelNo",
-                            "binarySensorChannelNo",
+                            //"mainThermometerChannelId",
+                            //"auxThermometerChannelId",
+                            "binarySensorChannelId",
                             //"auxThermometerType",
                             //"antiFreezeAndOverheatProtectionEnabled",
                             "usedAlgorithm",
@@ -383,15 +383,15 @@ class DevicesFixture extends SuplaFixture {
                             "subfunction",
                             //"auxMinMaxSetpointEnabled",
                             //"useSeparateHeatCoolOutputs",
-                            //"masterThermostatChannelNo",
-                            //"heatOrColdSourceSwitchChannelNo",
-                            //"pumpSwitchChannelNo",
+                            //"masterThermostatChannelId",
+                            //"heatOrColdSourceSwitchChannelId",
+                            //"pumpSwitchChannelId",
                             //"temperatureSetpointChangeSwitchesToManualMode",
                         ],
                         'hiddenConfigFields' => [
-                            //"mainThermometerChannelNo",
-//                            "auxThermometerChannelNo",
-                            //"binarySensorChannelNo",
+                            //"mainThermometerChannelId",
+//                            "auxThermometerChannelId",
+                            //"binarySensorChannelId",
                             //"auxThermometerType",
                             "antiFreezeAndOverheatProtectionEnabled",
                             //"usedAlgorithm",
@@ -401,9 +401,9 @@ class DevicesFixture extends SuplaFixture {
                             //"subfunction",
                             //"auxMinMaxSetpointEnabled",
                             //"useSeparateHeatCoolOutputs",
-                            //"masterThermostatChannelNo",
-                            //"heatOrColdSourceSwitchChannelNo",
-                            "pumpSwitchChannelNo",
+                            //"masterThermostatChannelId",
+                            //"heatOrColdSourceSwitchChannelId",
+                            "pumpSwitchChannelId",
                             //"temperatureSetpointChangeSwitchesToManualMode",
                         ],
                         'readOnlyTemperatureConfigFields' => [
@@ -434,9 +434,9 @@ class DevicesFixture extends SuplaFixture {
                         ],
                     ]),
                     'userConfig' => json_encode([
-                        'mainThermometerChannelNo' => null,
-                        'auxThermometerChannelNo' => null,
-                        'binarySensorChannelNo' => 5,
+                        'mainThermometerChannelId' => null,
+                        'auxThermometerChannelId' => null,
+                        'binarySensorChannelId' => null,
                         'usedAlgorithm' => 'ON_OFF_SETPOINT_AT_MOST',
                         'antiFreezeAndOverheatProtectionEnabled' => true,
                         'temperatures' => [
@@ -461,10 +461,15 @@ class DevicesFixture extends SuplaFixture {
             [ChannelType::SENSORNO, ChannelFunction::HOTELCARDSENSOR, ['subDeviceId' => 1]],
             [ChannelType::SENSORNO, ChannelFunction::NONE],
             [ChannelType::THERMOSTATHEATPOLHOMEPLUS, ChannelFunction::THERMOSTATHEATPOLHOMEPLUS],
-            [ChannelType::RELAY2XG5LA1A, ChannelFunction::PUMPSWITCH],
-            [ChannelType::RELAY2XG5LA1A, ChannelFunction::HEATORCOLDSOURCESWITCH],
-            [ChannelType::RELAY2XG5LA1A, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::HEATORCOLDSOURCESWITCH],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
         ], '');
+        $channels = $hvac->getChannels();
+        $channels[2]->setUserConfigValue('mainThermometerChannelId', $channels[1]->getId());
+        $channels[3]->setUserConfigValue('mainThermometerChannelId', $channels[0]->getId());
+        $channels[3]->setUserConfigValue('auxThermometerChannelId', $channels[1]->getId());
+        $channels[4]->setUserConfigValue('binarySensorChannelId', $channels[5]->getId());
         AnyFieldSetter::set($hvac, [
             'userConfig' => json_encode([
                 'statusLed' => 'OFF_WHEN_CONNECTED',
@@ -620,8 +625,8 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
             [
@@ -630,8 +635,8 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
             [
@@ -640,8 +645,8 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
             [
@@ -650,11 +655,16 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
         ]);
+        $channels = $device->getChannels();
+        foreach ([10, 11, 12, 13] as $channelNumber) {
+            $channels[$channelNumber]->setUserConfigValue('mainThermometerChannelId', $channels[8]->getId());
+            $channels[$channelNumber]->setUserConfigValue('auxThermometerChannelId', $channels[9]->getId());
+        }
         AnyFieldSetter::set($device, [
             'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION
                 | IoDeviceFlags::BLOCK_ADDING_CHANNELS_AFTER_DELETION

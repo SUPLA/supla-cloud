@@ -8,6 +8,8 @@ use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use App\Model\Schedule\ScheduleManager;
 use App\Model\UserConfigTranslator\ActionTriggerParamsTranslator;
+use App\Model\UserConfigTranslator\HiddenReadOnlyConfigFieldsUserConfigTranslator;
+use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use App\Repository\IODeviceChannelRepository;
 use App\Utils\ArrayUtils;
@@ -38,7 +40,8 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         ScheduleManager $scheduleManager,
         ChannelGroupDependencies $channelGroupDependencies,
         IODeviceChannelRepository $channelRepository,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        private HiddenReadOnlyConfigFieldsUserConfigTranslator $protectedFields
     ) {
         parent::__construct($entityManager, $channelParamConfigTranslator, $actionTriggerParamsTranslator);
         $this->scheduleManager = $scheduleManager;
@@ -62,6 +65,9 @@ class ChannelDependencies extends ActionableSubjectDependencies {
 
     public function getItemsThatDependOnLocation(IODeviceChannel $channel): array {
         $dependentChannels = $this->findDependentChannelsRecursive($channel, [
+            'mainThermometerChannelId',
+            'binarySensorChannelId',
+            'masterThermostatChannelId',
             'auxThermometerChannelId',
             'pumpSwitchChannelId',
             'heatOrColdSourceSwitchChannelId',
@@ -77,7 +83,10 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         if ($channel->getType()->getId() === ChannelType::HVAC || $channel->getFunction()->getId() === ChannelFunction::ACTION_TRIGGER) {
             return ['channels' => []];
         }
-        $deps = $this->getItemsThatDependOnLocation($channel);
+        $deps = ['channels' => $this->findDependentChannelsRecursive($channel, [
+            'auxThermometerChannelId', 'pumpSwitchChannelId', 'heatOrColdSourceSwitchChannelId',
+            'floodSensorChannelIds', 'levelSensorChannelIds',
+        ])];
         $deps['channels'] = array_values(array_filter(
             $deps['channels'],
             fn(IODeviceChannel $ch) => $ch->getFunction()->getId() !== ChannelFunction::ACTION_TRIGGER
@@ -111,7 +120,7 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         return array_values($removeMap);
     }
 
-    public function clearDependencies(IODeviceChannel $channel, bool $isBeingDeleted = false): void {
+    public function clearDependencies(IODeviceChannel $channel, bool $isBeingDeleted = false, ?ChannelFunction $newFunction = null): void {
         if ($isBeingDeleted) {
             $this->channelParamConfigTranslator->clearConfigForDeletion($channel);
         } else {
@@ -145,8 +154,24 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         foreach ($this->findDependentChannels($channel) as $depChannel) {
             $config = $this->channelParamConfigTranslator->getConfig($depChannel);
             foreach ($config as $key => $value) {
+                if (!$isBeingDeleted && $value === $channel->getId() && in_array($key, HvacReferenceCompatibility::ROLES, true)) {
+                    $this->protectedFields->setConfig($depChannel, [$key => null]);
+                }
+                if (
+                    $newFunction && in_array($key, HvacReferenceCompatibility::ROLES, true)
+                    && HvacReferenceCompatibility::compatible($channel, $key, $newFunction)
+                ) {
+                    continue;
+                }
                 if (str_ends_with($key, 'ChannelId') && $value === $channel->getId()) {
-                    $this->channelParamConfigTranslator->setConfig($depChannel, [$key => null]);
+                    if (in_array($key, HvacReferenceCompatibility::ROLES, true)) {
+                        $depChannel->setUserConfigValue($key, null);
+                        if ($key === 'auxThermometerChannelId') {
+                            $depChannel->setUserConfigValue('auxThermometerType', 'NOT_SET');
+                        }
+                    } else {
+                        $this->channelParamConfigTranslator->setConfig($depChannel, [$key => null]);
+                    }
                     $this->entityManager->persist($depChannel);
                 }
                 if (str_ends_with($key, 'ChannelIds') && is_array($value) && in_array($channel->getId(), $value, true)) {
