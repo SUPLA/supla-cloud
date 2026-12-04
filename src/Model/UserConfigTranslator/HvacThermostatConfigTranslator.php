@@ -459,18 +459,18 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
     private function getTemperatureConstraint(
         HasUserConfig $subject,
         string $minOrMax,
-        string $constaintName = '',
+        string $constraintName = '',
         float $default = 0
     ): float {
         $constraints = $subject->getProperties()['temperatures'] ?? [];
-        if (!$constaintName) {
+        if (!$constraintName) {
             $constraintName = $this->getDefaultTemperatureConstraintName($subject);
         }
         $minOrMax = ucfirst($minOrMax);
         if (array_key_exists("{$constraintName}{$minOrMax}", $constraints)) {
             return $constraints["{$constraintName}{$minOrMax}"] / 100;
         } else {
-            return $default ?: ($minOrMax === 'max' ? 20 : 0);
+            return $default ?: ($minOrMax === 'Max' ? 20 : 0);
         }
     }
 
