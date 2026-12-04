@@ -215,7 +215,7 @@ authorization parameters plus `decision=approve`, `username`, and either
 retained for AD owner discovery and binds the verified identity when token
 evidence is used. The broker resolves the account owner through Autodiscover, resolves the
 public client's target-local mapped id through Autodiscover, and verifies
-`oauthAuthorizationApiVersion: 1` before forwarding. The request is sent only
+an `oauthAuthorizationApiVersion` of at least `1` before forwarding. The request is sent only
 through `TargetSuplaCloudRequestForwarder` after
 `TrustedPeerDestinationSelector` accepts the AD-derived trusted peer. Browser
 parameters, token suffixes, and caller-supplied trust flags cannot select a
@@ -260,8 +260,8 @@ The result status has stable machine-readable semantics for broker callers:
 
 | `getStatus()` | Meaning | Retry guidance |
 | --- | --- | --- |
-| `supported` | A valid integer field equals `1`; `getApiVersion()` is `1`. | No probe needed again for this operation. |
-| `unsupported_authorization_api` | A successful server-info response omitted the field, or advertised a different integer contract version. | Permanent for this target build; return update-required and do not retry in a loop. |
+| `supported` | A valid integer field is at least the required version (`1`); `getApiVersion()` is the advertised version. | No probe needed again for this operation. |
+| `unsupported_authorization_api` | A successful server-info response omitted the field, or advertised an older integer contract version. | Permanent for this target build; return update-required and do not retry in a loop. |
 | `target_unavailable` | Network/timeout/redirect rejection, non-200 server-info (including 5xx), malformed response value, or capability otherwise unknown. | Transient; retry only with a bounded attempt count and modest backoff. Do not issue repetitive probes. |
 
 Autodiscover resolution happens before the checker by design. If AD is

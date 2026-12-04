@@ -57,6 +57,29 @@ class OauthAuthorizationCapabilityCheckerTest extends TestCase {
         $this->assertNull($capability->getApiVersion());
     }
 
+    public function testSupportedWhenTargetAdvertisesNewerVersion(): void {
+        $version = OAuthAuthorizationApi::VERSION + 1;
+        $forwarder = $this->createMock(TargetSuplaCloudRequestForwarder::class);
+        $forwarder->method('getInfo')->willReturn(['oauthAuthorizationApiVersion' => $version]);
+
+        $capability = (new OAuthAuthorizationCapabilityChecker($forwarder))
+            ->check(TargetSuplaCloud::trustedPeer('https://target.cloud'));
+
+        $this->assertSame(OAuthAuthorizationCapability::SUPPORTED, $capability->getStatus());
+        $this->assertSame($version, $capability->getApiVersion());
+    }
+
+    public function testUnsupportedWhenTargetAdvertisesOlderVersion(): void {
+        $forwarder = $this->createMock(TargetSuplaCloudRequestForwarder::class);
+        $forwarder->method('getInfo')->willReturn(['oauthAuthorizationApiVersion' => OAuthAuthorizationApi::VERSION - 1]);
+
+        $capability = (new OAuthAuthorizationCapabilityChecker($forwarder))
+            ->check(TargetSuplaCloud::trustedPeer('https://target.cloud'));
+
+        $this->assertSame(OAuthAuthorizationCapability::UNSUPPORTED, $capability->getStatus());
+        $this->assertNull($capability->getApiVersion());
+    }
+
     public function testMalformedCapabilityValueIsUnavailableRatherThanUnsupported(): void {
         $forwarder = $this->createMock(TargetSuplaCloudRequestForwarder::class);
         $forwarder->method('getInfo')

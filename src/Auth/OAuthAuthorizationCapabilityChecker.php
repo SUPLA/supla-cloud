@@ -49,11 +49,10 @@ final class OAuthAuthorizationCapabilityChecker {
             // either support or permanent absence; treat it as unknown.
             return OAuthAuthorizationCapability::targetUnavailable();
         }
-        if ($version === OAuthAuthorizationApi::VERSION) {
-            return OAuthAuthorizationCapability::supported(OAuthAuthorizationApi::VERSION);
+        if ($version >= OAuthAuthorizationApi::VERSION) {
+            return OAuthAuthorizationCapability::supported($version);
         }
-        // A valid integer version other than this contract version is
-        // permanent incompatibility for this request contract.
+        // An older integer version does not support the required contract.
         return OAuthAuthorizationCapability::unsupported();
     }
 }
