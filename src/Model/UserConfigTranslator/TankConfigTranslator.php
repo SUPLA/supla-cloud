@@ -14,23 +14,6 @@ class TankConfigTranslator extends UserConfigTranslator {
 
     public function getConfig(HasUserConfig $subject): array {
         $levelSensors = $this->getSensorSlots($subject);
-        foreach ($levelSensors as &$sensor) {
-            if (is_array($sensor)) {
-                if (!array_key_exists('channelId', $sensor) && array_key_exists('channelNo', $sensor)) {
-                    $channelNo = $sensor['channelNo'];
-                    if (is_int($channelNo) && $channelNo >= 0 && $channelNo <= 127) {
-                        $channel = $this->channelNoToChannel($subject, $channelNo);
-                        $sensor['channelId'] = $channel?->getId();
-                        if ($channel !== null) {
-                            unset($sensor['channelNo']);
-                        }
-                    } else {
-                        $sensor['channelId'] = null;
-                    }
-                }
-            }
-        }
-        unset($sensor);
         return [
             'levelSensors' => $levelSensors,
             'levelSensorChannelIds' => array_map(
@@ -107,7 +90,6 @@ class TankConfigTranslator extends UserConfigTranslator {
                             'Only active binary sensor functions can be chosen for tank sensors.',
                             'levelSensors'
                         );
-                        unset($lvlConfig['channelNo']);
                     }
                     Assertion::keyExists($lvlConfig, 'fillLevel', null, 'levelSensors');
                     $slotsToValidate[] = $lvlConfig;

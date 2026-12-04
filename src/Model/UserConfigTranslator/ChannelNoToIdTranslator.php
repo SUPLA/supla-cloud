@@ -6,13 +6,6 @@ use App\Entity\Main\IODeviceChannel;
 use Assert\Assertion;
 
 trait ChannelNoToIdTranslator {
-    protected function channelNoToChannel(IODeviceChannel $channel, int $channelNo): ?IODeviceChannel {
-        return $channel->getIoDevice()
-            ->getChannels()
-            ->filter(fn(IODeviceChannel $ch) => $ch->getChannelNumber() === $channelNo)
-            ->first() ?: null;
-    }
-
     protected function channelIdToChannelFromDevice(IODeviceChannel $channel, int $channelId): IODeviceChannel {
         $channelWithId = $channel->getIoDevice()
             ->getChannels()

@@ -59,12 +59,24 @@ class TankConfigTranslatorIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(15, $config['alarmBelowLevel']);
         $this->assertEquals(false, $config['muteAlarmSoundWithoutAdditionalAuth']);
         $this->assertEquals(false, $config['fillLevelReportingInFullRange']);
+        $this->assertSame([
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 75],
+            ['channelId' => $device->getChannels()[2]->getId(), 'fillLevel' => 95],
+            ['channelId' => $device->getChannels()[3]->getId(), 'fillLevel' => 25],
+            ['channelId' => $device->getChannels()[4]->getId(), 'fillLevel' => 15],
+        ], $config['levelSensors']);
+        $this->assertSame([
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 20],
+        ], $device->getChannels()[22]->getUserConfigValue('sensors'));
     }
 
     public function testTranslatingLevelSensors() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
-        $tank->setUserConfigValue('sensors', [['channelNo' => 1, 'fillLevel' => 10], ['channelNo' => 3, 'fillLevel' => 55]]);
+        $tank->setUserConfigValue('sensors', [
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10],
+            ['channelId' => $device->getChannels()[3]->getId(), 'fillLevel' => 55],
+        ]);
         $config = $this->translator->getConfig($tank);
         $this->assertArrayHasKey('levelSensorChannelIds', $config);
         $this->assertArrayHasKey('levelSensors', $config);
@@ -78,7 +90,10 @@ class TankConfigTranslatorIntegrationTest extends IntegrationTestCase {
     public function testPreservingLevelSensorSlotOrder() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
-        $tank->setUserConfigValue('sensors', [['channelNo' => 1, 'fillLevel' => 55], ['channelNo' => 3, 'fillLevel' => 10]]);
+        $tank->setUserConfigValue('sensors', [
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 55],
+            ['channelId' => $device->getChannels()[3]->getId(), 'fillLevel' => 10],
+        ]);
         $config = $this->translator->getConfig($tank);
         $this->assertEquals([$device->getChannels()[1]->getId(), $device->getChannels()[3]->getId()], $config['levelSensorChannelIds']);
         $this->assertEquals(
@@ -106,28 +121,17 @@ class TankConfigTranslatorIntegrationTest extends IntegrationTestCase {
         $this->assertSame([$device->getChannels()[3]->getId(), null, null], $config['levelSensorChannelIds']);
     }
 
-    /** @dataProvider invalidLegacyChannelNumbers */
-    public function testInvalidLegacyChannelNumberDoesNotResolveOrLoseItsSlot($channelNo) {
+    public function testHistoricalChannelNumberIsNotResolvedByTranslator() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
-        $slot = ['channelNo' => $channelNo, 'fillLevel' => 10, 'diagnostic' => 'legacy'];
+        $slot = ['channelNo' => 1, 'fillLevel' => 10, 'diagnostic' => 'legacy'];
         $tank->setUserConfigValue('sensors', [$slot]);
 
         $config = $this->translator->getConfig($tank);
 
-        $this->assertSame([array_merge($slot, ['channelId' => null])], $config['levelSensors']);
+        $this->assertSame([$slot], $config['levelSensors']);
         $this->assertSame([null], $config['levelSensorChannelIds']);
         $this->assertSame([$slot], $tank->getUserConfigValue('sensors'));
-    }
-
-    public static function invalidLegacyChannelNumbers() {
-        return [
-            [null],
-            ['0'],
-            [-1],
-            [128],
-            [1.5],
-        ];
     }
 
     public function testSavingUnchangedMissingChannelIdDoesNotBreakTankEditing() {

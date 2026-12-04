@@ -715,12 +715,6 @@ class DevicesFixture extends SuplaFixture {
                         'warningBelowLevel' => 25,
                         'alarmBelowLevel' => 15,
                         'muteAlarmSoundWithoutAdditionalAuth' => false,
-                        'sensors' => [
-                            ['channelNo' => 1, 'fillLevel' => 75],
-                            ['channelNo' => 2, 'fillLevel' => 95],
-                            ['channelNo' => 3, 'fillLevel' => 25],
-                            ['channelNo' => 4, 'fillLevel' => 15],
-                        ],
                     ]),
                     'flags' => Flags::HAS_EXTENDED_CHANNEL_STATE,
                 ],
@@ -766,15 +760,21 @@ class DevicesFixture extends SuplaFixture {
                         'warningBelowLevel' => 40,
                         'alarmBelowLevel' => 33,
                         'muteAlarmSoundWithoutAdditionalAuth' => false,
-                        'sensors' => [
-                            ['channelNo' => 1, 'fillLevel' => 20],
-                        ],
                     ]),
                     'flags' => Flags::TANK_FILL_LEVEL_REPORTING_IN_FULL_RANGE,
                 ],
             ],
         ]);
         $channels = $device->getChannels();
+        $channels[0]->setUserConfigValue('sensors', [
+            ['channelId' => $channels[1]->getId(), 'fillLevel' => 75],
+            ['channelId' => $channels[2]->getId(), 'fillLevel' => 95],
+            ['channelId' => $channels[3]->getId(), 'fillLevel' => 25],
+            ['channelId' => $channels[4]->getId(), 'fillLevel' => 15],
+        ]);
+        $channels[22]->setUserConfigValue('sensors', [
+            ['channelId' => $channels[1]->getId(), 'fillLevel' => 20],
+        ]);
         $channels[11]->setUserConfigValue('floodSensorChannelIds', [
             $channels[12]->getId(), $channels[13]->getId(), $channels[14]->getId(),
         ]);

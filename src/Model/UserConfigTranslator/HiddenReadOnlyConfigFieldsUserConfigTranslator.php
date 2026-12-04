@@ -12,16 +12,13 @@ class HiddenReadOnlyConfigFieldsUserConfigTranslator extends UserConfigTranslato
 
     public function getConfig(HasUserConfig $subject): array {
         return [
-            'readOnlyConfigFields' => $this->addChannelIdsToChannelNoParametersNames($subject->getProperty('readOnlyConfigFields', [])),
-            'hiddenConfigFields' => $this->addChannelIdsToChannelNoParametersNames($subject->getProperty('hiddenConfigFields', [])),
+            'readOnlyConfigFields' => $this->addTankSensorApiFields($subject->getProperty('readOnlyConfigFields', [])),
+            'hiddenConfigFields' => $this->addTankSensorApiFields($subject->getProperty('hiddenConfigFields', [])),
         ];
     }
 
-    private function addChannelIdsToChannelNoParametersNames(array $fields) {
-        foreach (array_filter($fields, fn($f) => str_ends_with($f, 'ChannelNo')) as $channelNoParameter) {
-            $fields[] = substr($channelNoParameter, 0, -2) . 'Id';
-        }
-        if (in_array('sensors.channelNo', $fields, true) || in_array('sensors.channelId', $fields, true)) {
+    private function addTankSensorApiFields(array $fields): array {
+        if (in_array('sensors.channelId', $fields, true)) {
             $fields[] = 'levelSensors';
             $fields[] = 'levelSensorChannelIds';
         }
