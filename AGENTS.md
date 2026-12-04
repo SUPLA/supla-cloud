@@ -16,7 +16,6 @@
 - Frontend e2e: `cd frontend && npm run test:e2e:ci`.
 - Frontend dev server: `cd frontend && npm run dev` on `http://localhost:25787`, proxied to backend on `127.0.0.1:8008`.
 - Frontend build: `composer run webpack` or `cd frontend && npm run build`; the build clears `public/dist` first.
-- Static analysis: `vendor/bin/phpstan analyse -c phpstan.dist.neon`.
 
 ## Workflow Notes
 
