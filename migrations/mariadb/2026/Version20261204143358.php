@@ -21,7 +21,7 @@ use App\Enums\ChannelFunction;
 use App\Migrations\NoWayBackMigration;
 
 /**
- * Convert HVAC and container sensor channel numbers to channel IDs.
+ * Convert HVAC, container and valve sensor channel numbers to channel IDs.
  */
 class Version20261204143358 extends NoWayBackMigration {
     private const FIELDS = [
@@ -32,6 +32,7 @@ class Version20261204143358 extends NoWayBackMigration {
     public function migrate() {
         $this->migrateHvacReferences();
         $this->migrateContainerSensors();
+        $this->migrateValveSensors();
     }
 
     private function migrateHvacReferences(): void {
@@ -152,6 +153,118 @@ class Version20261204143358 extends NoWayBackMigration {
                 }
             }
         } while (count($channels) === 100);
+    }
+
+    private function migrateValveSensors(): void {
+        $lastId = 0;
+        do {
+            $channels = $this->getConnection()->fetchAllAssociative(
+                'SELECT id, iodevice_id, user_id, user_config, properties FROM supla_dev_channel '
+                . 'WHERE id > ? AND func = ? ORDER BY id LIMIT 100',
+                [$lastId, ChannelFunction::VALVEOPENCLOSE]
+            );
+            foreach ($channels as $channel) {
+                $lastId = (int)$channel['id'];
+                $changes = [];
+                if ($channel['user_config'] !== null) {
+                    if (!(json_decode($channel['user_config']) instanceof \stdClass)) {
+                        $this->log('Skipping malformed valve user_config.', ['channelId' => $lastId]);
+                    }
+                    $config = self::convertValveConfig(
+                        $channel['user_config'],
+                        function (int $number) use ($channel): ?int {
+                            $ids = $this->getConnection()->fetchFirstColumn(
+                                'SELECT id FROM supla_dev_channel WHERE iodevice_id=? AND user_id=? AND channel_number=?',
+                                [$channel['iodevice_id'], $channel['user_id'], $number]
+                            );
+                            return count($ids) === 1 ? (int)$ids[0] : null;
+                        },
+                        function (string $reason, $value, int $slot) use ($lastId): void {
+                            $this->log('Invalid historical valve reference.', [
+                                'channelId' => $lastId, 'slot' => $slot, 'number' => $value, 'reason' => $reason,
+                            ]);
+                        }
+                    );
+                    if ($config !== $channel['user_config']) {
+                        $changes['user_config'] = $config;
+                    }
+                }
+                if ($channel['properties'] !== null) {
+                    if (!(json_decode($channel['properties']) instanceof \stdClass)) {
+                        $this->log('Skipping malformed valve properties.', ['channelId' => $lastId]);
+                    }
+                    $properties = self::convertValveProperties($channel['properties']);
+                    if ($properties !== $channel['properties']) {
+                        $changes['properties'] = $properties;
+                    }
+                }
+                if ($changes) {
+                    $assignments = array_map(fn($column) => $column . '=:' . $column, array_keys($changes));
+                    $this->addSql(
+                        'UPDATE supla_dev_channel SET ' . implode(',', $assignments) . ' WHERE id=:id',
+                        array_merge($changes, ['id' => $lastId])
+                    );
+                }
+            }
+        } while (count($channels) === 100);
+    }
+
+    public static function convertValveConfig(string $json, callable $resolveNumber, ?callable $reportIssue = null): string {
+        $config = json_decode($json);
+        if (!$config instanceof \stdClass || !property_exists($config, 'sensorChannelNumbers')) {
+            return $json;
+        }
+
+        if (!property_exists($config, 'floodSensorChannelIds')) {
+            $numbers = $config->sensorChannelNumbers;
+            if (is_array($numbers)) {
+                $config->floodSensorChannelIds = [];
+                foreach ($numbers as $slot => $number) {
+                    if ($number === null) {
+                        $config->floodSensorChannelIds[] = null;
+                        continue;
+                    }
+                    if (!is_int($number) || $number < 0 || $number > 127) {
+                        $reportIssue && $reportIssue('invalid_number', $number, $slot);
+                        $config->floodSensorChannelIds[] = null;
+                        continue;
+                    }
+                    $channelId = $resolveNumber($number);
+                    if (!is_int($channelId) || $channelId <= 0) {
+                        $reportIssue && $reportIssue('unresolved_number', $number, $slot);
+                        $channelId = null;
+                    }
+                    $config->floodSensorChannelIds[] = $channelId;
+                }
+            } else {
+                $reportIssue && $reportIssue('malformed_sensor_list', $numbers, -1);
+                $config->floodSensorChannelIds = [];
+            }
+        }
+        unset($config->sensorChannelNumbers);
+
+        return json_encode($config, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+    }
+
+    public static function convertValveProperties(string $json): string {
+        $properties = json_decode($json);
+        if (!$properties instanceof \stdClass) {
+            return $json;
+        }
+        $changed = false;
+        foreach (['hiddenConfigFields', 'readOnlyConfigFields'] as $key) {
+            if (!isset($properties->$key) || !is_array($properties->$key)) {
+                continue;
+            }
+            foreach ($properties->$key as &$name) {
+                if ($name === 'sensorChannelNumbers') {
+                    $name = 'floodSensorChannelIds';
+                    $changed = true;
+                }
+            }
+            unset($name);
+        }
+        return $changed ? json_encode($properties, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR) : $json;
     }
 
     public static function convertConfig(string $json, int $channelId, callable $resolveNumber, ?callable $reportInvalid = null): string {

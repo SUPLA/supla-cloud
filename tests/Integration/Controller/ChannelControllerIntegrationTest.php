@@ -2035,9 +2035,78 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
         $valve = $this->freshEntity($valve);
         $config = $channelParamConfigTranslator->getConfig($valve);
-        $this->assertCount(1, $config['floodSensorChannelIds']);
-        $this->assertEquals([$device->getChannels()[12]->getId()], $config['floodSensorChannelIds']);
-        $this->assertCount(1, $valve->getUserConfigValue('sensorChannelNumbers'));
+        $this->assertSame([
+            $device->getChannels()[12]->getId(),
+            null,
+            null,
+        ], $config['floodSensorChannelIds']);
+        $this->assertSame($config['floodSensorChannelIds'], $valve->getUserConfigValue('floodSensorChannelIds'));
+    }
+
+    public function testValveCleanupRespectsProtectedReferenceFields() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $references = [
+            $device->getChannels()[12]->getId(),
+            $device->getChannels()[20]->getId(),
+            $device->getChannels()[21]->getId(),
+        ];
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator->setConfig($valve, ['floodSensorChannelIds' => $references]);
+        $properties = [
+            'hiddenConfigFields' => ['floodSensorChannelIds'],
+            'readOnlyConfigFields' => ['floodSensorChannelIds'],
+            'otherMetadata' => ['keep' => true],
+        ];
+        EntityUtils::setField($valve, 'properties', json_encode($properties));
+        $this->flush();
+
+        $dependencies = self::$container->get(\App\Model\Dependencies\ChannelDependencies::class);
+        try {
+            $dependencies->clearDependencies($device->getChannels()[20], true);
+            self::fail('Cleanup must respect protected reference fields.');
+        } catch (\Assert\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('You cannot change the following config keys: floodSensorChannelIds', $exception->getMessage());
+        }
+
+        $this->assertSame($references, $valve->getUserConfigValue('floodSensorChannelIds'));
+        $this->assertSame($properties, $valve->getProperties());
+    }
+
+    public function testValveApiAllowsRemovingButNotReAddingLegacyNonFloodReferences() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $legacyId = $device->getChannels()[4]->getId();
+        $floodId = $device->getChannels()[12]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [$legacyId, null, $floodId]);
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient();
+        $url = '/api/channels/' . $valve->getId();
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$floodId]]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame([$floodId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$floodId, $legacyId]]]);
+        $this->assertStatusCode(400, $client->getResponse());
+        $this->assertSame([$floodId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+    }
+
+    public function testChangingValveReferencesUsesRuntimeUpdateWhenSupported() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        $this->persist($valve);
+        $floodId = $device->getChannels()[12]->getId();
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$floodId]],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame([$floodId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+        $this->assertSuplaCommandNotExecuted('USER-RECONNECT:1');
     }
 
     public function testCanChangeValveAndSensorsLocationsIndependently() {

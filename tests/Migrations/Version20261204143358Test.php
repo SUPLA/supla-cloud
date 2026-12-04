@@ -172,6 +172,47 @@ class Version20261204143358Test extends TestCase {
         $this->assertSame('{"unrelated":{}}', Version20261204143358::convertContainerConfig('{"unrelated":{}}', 1, 2, $resolver));
     }
 
+    public function testValveExistingCanonicalValuesIncludingExplicitNullWin(): void {
+        $issues = [];
+        $converted = Version20261204143358::convertValveConfig(
+            '{"sensorChannelNumbers":[0,null,4,-1,"5"],"floodSensorChannelIds":null,"other":{"empty":{}}}',
+            fn(int $number) => $number === 0 ? 100 : null,
+            function (string $reason, $value, int $slot) use (&$issues): void {
+                $issues[] = [$reason, $value, $slot];
+            }
+        );
+        $this->assertSame('{"floodSensorChannelIds":null,"other":{"empty":{}}}', $converted);
+        $this->assertSame([], $issues);
+    }
+
+    public function testValveConvertsZeroAndPreservesNullSlotsAndUnrelatedValues(): void {
+        $issues = [];
+        $converted = Version20261204143358::convertValveConfig(
+            '{"sensorChannelNumbers":[0,null,4,-1,"5"],"unrelated":{"decimal":1.0,"empty":{}}}',
+            fn(int $number) => $number === 0 ? 51 : null,
+            function (string $reason, $value, int $slot) use (&$issues): void {
+                $issues[] = [$reason, $value, $slot];
+            }
+        );
+        $this->assertSame('{"unrelated":{"decimal":1.0,"empty":{}},"floodSensorChannelIds":[51,null,null,null,null]}', $converted);
+        $this->assertSame([
+            ['unresolved_number', 4, 2],
+            ['invalid_number', -1, 3],
+            ['invalid_number', '5', 4],
+        ], $issues);
+    }
+
+    public function testValveRenamesMetadataAndLeavesMalformedJsonUnchanged(): void {
+        $this->assertSame(
+            '{"hiddenConfigFields":["floodSensorChannelIds","other"],"readOnlyConfigFields":["floodSensorChannelIds"]}',
+            Version20261204143358::convertValveProperties(
+                '{"hiddenConfigFields":["sensorChannelNumbers","other"],"readOnlyConfigFields":["sensorChannelNumbers"]}'
+            )
+        );
+        $this->assertSame('{broken', Version20261204143358::convertValveConfig('{broken', fn() => null));
+        $this->assertSame('{broken', Version20261204143358::convertValveProperties('{broken'));
+    }
+
     public function testConvertsContainerProtectedFieldsAndPreservesMalformedData(): void {
         $json = '{"hiddenConfigFields":["sensors.channelNo","unrelated",null,{}],'
             . '"readOnlyConfigFields":["sensors.channelNo"],"other":{"empty":{},"number":1.0}}';

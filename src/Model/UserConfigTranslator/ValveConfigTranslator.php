@@ -16,10 +16,7 @@ class ValveConfigTranslator extends UserConfigTranslator {
         $config = [];
         if ($subject instanceof IODeviceChannel) {
             if (ChannelFlags::FLOOD_SENSORS_SUPPORTED()->isSupported($subject->getFlags())) {
-                $config['floodSensorChannelIds'] = array_values(array_filter(array_map(
-                    fn(int $id) => $this->channelNoToChannel($subject, $id)?->getId(),
-                    $subject->getUserConfigValue('sensorChannelNumbers', [])
-                )));
+                $config['floodSensorChannelIds'] = $subject->getUserConfigValue('floodSensorChannelIds', []);
             }
             if ($subject->getUserConfigValue('closeValveOnFloodType')) {
                 $config['closeValveOnFloodType'] = $subject->getUserConfigValue('closeValveOnFloodType');
@@ -36,19 +33,35 @@ class ValveConfigTranslator extends UserConfigTranslator {
                 'Flood sesnors not supported in this channel.'
             );
             Assertion::isArray($config['floodSensorChannelIds'], null, 'sensorChannelIds');
-            Assertion::allInteger($config['floodSensorChannelIds'], null, 'sensorChannelIds');
-            $sensors = array_map(fn(int $id) => $this->channelIdToChannelFromDevice($subject, $id), $config['floodSensorChannelIds']);
-            Assertion::allEq(
-                array_map(fn(IODeviceChannel $channel) => $channel->getType()->getId(), $sensors),
-                ChannelType::SENSORNO,
-                'Only binary sensors can be chosen for valve sensors.',
-                'floodSensorChannelIds'
-            );
-            Assertion::maxCount($sensors, 20, 'Valve supports up to 20 sensors.'); // i18n
-            $subject->setUserConfigValue(
-                'sensorChannelNumbers',
-                array_map(fn(IODeviceChannel $channel) => $channel->getChannelNumber(), $sensors),
-            );
+            Assertion::true(array_is_list($config['floodSensorChannelIds']), 'Expected a list.', 'floodSensorChannelIds');
+            Assertion::maxCount($config['floodSensorChannelIds'], 20, 'Valve supports up to 20 sensors.'); // i18n
+            $storedIds = $subject->getUserConfigValue('floodSensorChannelIds', []);
+            $remainingStored = is_array($storedIds) ? array_count_values(array_filter($storedIds, 'is_int')) : [];
+            foreach ($config['floodSensorChannelIds'] as $id) {
+                if ($id === null) {
+                    continue;
+                }
+                Assertion::integer($id, null, 'floodSensorChannelIds');
+                // Existing invalid references may be retained or shifted, but never newly introduced.
+                if (($remainingStored[$id] ?? 0) > 0) {
+                    --$remainingStored[$id];
+                    continue;
+                }
+                $sensor = $this->channelIdToChannelFromDevice($subject, $id);
+                Assertion::same(
+                    $sensor->getType()->getId(),
+                    ChannelType::SENSORNO,
+                    'Only flood sensors can be chosen for valve sensors.',
+                    'floodSensorChannelIds'
+                );
+                Assertion::same(
+                    $sensor->getFunction()->getId(),
+                    ChannelFunction::FLOOD_SENSOR,
+                    'Only flood sensors can be chosen for valve sensors.',
+                    'floodSensorChannelIds'
+                );
+            }
+            $subject->setUserConfigValue('floodSensorChannelIds', $config['floodSensorChannelIds']);
         }
         if ($config['closeValveOnFloodType'] ?? false) {
             Assertion::keyExists($this->getConfig($subject), 'closeValveOnFloodType', 'Cannot set close type for this channel.');

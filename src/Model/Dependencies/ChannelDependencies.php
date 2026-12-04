@@ -181,7 +181,13 @@ class ChannelDependencies extends ActionableSubjectDependencies {
                     $this->entityManager->persist($depChannel);
                 }
                 if (str_ends_with($key, 'ChannelIds') && is_array($value) && in_array($channel->getId(), $value, true)) {
-                    if ($key === 'levelSensorChannelIds') {
+                    if ($key === 'floodSensorChannelIds') {
+                        $this->protectedFields->setConfig($depChannel, [$key => []]);
+                        $depChannel->setUserConfigValue(
+                            $key,
+                            array_map(fn($channelId) => $channelId === $channel->getId() ? null : $channelId, $value)
+                        );
+                    } elseif ($key === 'levelSensorChannelIds') {
                         $this->protectedFields->setConfig($depChannel, [$key => [], 'levelSensors' => [], 'sensors' => []]);
                         $sensors = $depChannel->getUserConfigValue('sensors', []);
                         foreach ($sensors as &$sensor) {

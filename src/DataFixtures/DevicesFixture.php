@@ -740,7 +740,6 @@ class DevicesFixture extends SuplaFixture {
                 ChannelFunction::VALVEOPENCLOSE,
                 [
                     'userConfig' => json_encode([
-                        'sensorChannelNumbers' => [12, 13, 14],
                         'closeValveOnFloodType' => 'ALWAYS',
                     ]),
                     'flags' => Flags::FLOOD_SENSORS_SUPPORTED | Flags::VALVE_MOTOR_ALARM_SUPPORTED,
@@ -774,6 +773,10 @@ class DevicesFixture extends SuplaFixture {
                     'flags' => Flags::TANK_FILL_LEVEL_REPORTING_IN_FULL_RANGE,
                 ],
             ],
+        ]);
+        $channels = $device->getChannels();
+        $channels[11]->setUserConfigValue('floodSensorChannelIds', [
+            $channels[12]->getId(), $channels[13]->getId(), $channels[14]->getId(),
         ]);
         $this->entityManager->persist(AnyFieldSetter::set(new SubDevice(), [
             'id' => 23,
