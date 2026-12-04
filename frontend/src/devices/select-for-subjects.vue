@@ -6,6 +6,7 @@
 
 <script>
   import TomSelect from 'tom-select';
+  import {escape} from 'lodash';
   import 'tom-select/dist/css/tom-select.bootstrap4.min.css';
 
   export default {
@@ -43,6 +44,7 @@
       return {
         chosenId: undefined,
         dropdown: undefined,
+        dropdownContentKey: undefined,
       };
     },
     watch: {
@@ -51,14 +53,23 @@
       },
       value() {
         if (this.dropdown) {
+          const ids = this.multiple ? (this.value || []).map((option) => option.id) : this.value?.id ? [this.value.id] : [];
+          const availableIds = ids.filter((id) => this.dropdown.options[id]).map(String);
+          if (availableIds.join(',') === this.dropdown.items.join(',')) return;
           if (this.multiple) {
-            this.dropdown.setValue((this.value || []).map((v) => v.id));
+            this.dropdown.setValue(ids, true);
           } else {
-            this.dropdown.setValue(this.value?.id || undefined);
+            this.dropdown.setValue(ids[0] || undefined, true);
           }
         }
       },
       '$i18n.locale'() {
+        this.syncDropdown();
+      },
+      optionGroups() {
+        this.syncDropdown();
+      },
+      disabled() {
         this.syncDropdown();
       },
     },
@@ -79,6 +90,7 @@
             labelField: 'fullCaption',
             searchField: 'searchText',
             optgroupField: 'group',
+            lockOptgroupOrder: true,
             hideSelected: !this.doNotHideSelected,
             maxItems: this.multiple ? null : 1,
             maxOptions: this.maxOptions,
@@ -124,34 +136,51 @@
       },
       syncDropdown() {
         if (this.dropdown) {
+          const options = (this.options || []).map((option) => {
+            const prepared = {...option, fullCaption: this.caption(option)};
+            prepared.searchText = this.searchText(prepared);
+            return prepared;
+          });
+          const groups = this.optionGroups.map(({id, labelI18n}) => [id, this.$t(labelI18n)]);
+          const placeholder = this.$t(this.choosePromptI18n);
+          const contentKey = JSON.stringify([
+            options.map((option) => [option.id, option.group, option.fullCaption, option.searchText, this.optionHtml(option, escape)]),
+            groups,
+            placeholder,
+            this.noneOption,
+            this.disabled,
+            this.$t('None'),
+          ]);
+          if (contentKey === this.dropdownContentKey) return;
+          this.dropdownContentKey = contentKey;
           this.dropdown.clear(true);
           this.dropdown.clearOptions();
           this.dropdown.clearOptionGroups();
-          this.optionGroups.forEach(({id, labelI18n}) => this.dropdown.addOptionGroup(id, {label: this.$t(labelI18n)}));
-          this.dropdown.settings.placeholder = this.$t(this.choosePromptI18n);
+          groups.forEach(([id, label]) => this.dropdown.addOptionGroup(id, {label}));
+          this.dropdown.settings.placeholder = placeholder;
           this.dropdown.inputState();
-          if (this.options && this.options.length) {
+          if (options.length) {
             this.dropdown.enable();
             if (this.noneOption) {
               this.dropdown.addOption({id: 0, caption: this.$t('None')});
             }
-            this.options.forEach((o) => {
-              const optionToAdd = {...o, fullCaption: this.caption(o)};
-              optionToAdd.searchText = this.searchText(optionToAdd);
-              this.dropdown.addOption(optionToAdd);
-            });
+            options.forEach((option) => this.dropdown.addOption(option));
             if (this.multiple) {
-              this.dropdown.setValue((this.value || []).map((v) => v.id));
+              this.dropdown.setValue(
+                (this.value || []).map((v) => v.id),
+                true
+              );
             } else {
-              this.dropdown.setValue(this.value?.id || undefined);
+              this.dropdown.setValue(this.value?.id || undefined, true);
             }
           } else {
             this.dropdown.disable();
-            this.dropdown.setValue(this.multiple ? [] : undefined);
+            this.dropdown.setValue(this.multiple ? [] : undefined, true);
           }
           if (this.disabled) {
             this.dropdown.disable();
           }
+          this.dropdown.refreshOptions(false);
         }
       },
     },

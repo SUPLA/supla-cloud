@@ -71,10 +71,7 @@
         }
         const channels = this.channels.filter(filter);
         this.$emit('update', channels);
-        return channels.map((channel) => {
-          channel.fullCaption = this.channelCaption(channel);
-          return channel;
-        });
+        return channels.map((channel) => ({...channel, fullCaption: this.channelCaption(channel)}));
       },
       chosenChannel: {
         get() {
