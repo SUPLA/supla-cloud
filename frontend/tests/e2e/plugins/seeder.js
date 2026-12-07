@@ -20,29 +20,35 @@ export default (on, config) => {
       return new Promise((resolve, reject) => {
         connection.query(`DROP SCHEMA IF EXISTS ${database}; CREATE SCHEMA ${database}; USE ${database};`, async (error) => {
           if (error) {
+            connection.end();
             reject(error);
           } else {
-            const additionalFixtures = fixtures ? (Array.isArray(fixtures) ? fixtures : [fixtures]) : [];
-            const fixtureFiles = ['schema.sql', '00_required.sql', ...additionalFixtures];
-            for (const fileToImport of fixtureFiles) {
-              const fullPath = path.resolve(`./tests/e2e/plugins/data/${fileToImport}`);
-              const sqlContent = fs.readFileSync(fullPath, 'utf8');
-              const sqlFixed = sqlContent
-                .toString()
-                .replace(/DELIMITER ;?;/gm, '')
-                .replace(/;;/gm, ';');
-              await new Promise((resolveQuery, rejectQuery) => {
-                connection.query(sqlFixed, (error) => {
-                  if (error) {
-                    rejectQuery(error);
-                  } else {
-                    resolveQuery();
-                  }
+            try {
+              const additionalFixtures = fixtures ? (Array.isArray(fixtures) ? fixtures : [fixtures]) : [];
+              const fixtureFiles = ['schema.sql', '00_required.sql', ...additionalFixtures];
+              for (const fileToImport of fixtureFiles) {
+                const fullPath = path.resolve(`./tests/e2e/plugins/data/${fileToImport}`);
+                const sqlContent = fs.readFileSync(fullPath, 'utf8');
+                const sqlFixed = sqlContent
+                  .toString()
+                  .replace(/^[ \t]*DELIMITER[ \t]*;{1,2}[ \t]*$/gm, '')
+                  .replace(/;;/gm, ';');
+                await new Promise((resolveQuery, rejectQuery) => {
+                  connection.query(sqlFixed, (error) => {
+                    if (error) {
+                      rejectQuery(error);
+                    } else {
+                      resolveQuery();
+                    }
+                  });
                 });
-              });
+              }
+              resolve(true);
+            } catch (error) {
+              reject(error);
+            } finally {
+              connection.end();
             }
-            connection.end();
-            resolve(true);
           }
         });
       });

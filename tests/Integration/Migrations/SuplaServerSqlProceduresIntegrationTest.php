@@ -29,7 +29,6 @@ class SuplaServerSqlProceduresIntegrationTest extends IntegrationTestCase {
     use UserFixtures;
 
     protected function initializeDatabaseForTests() {
-        $this->initializeDatabaseWithMigrations();
         $user = $this->createConfirmedUser();
         $this->createDeviceFull($user->getLocations()[0]);
     }
