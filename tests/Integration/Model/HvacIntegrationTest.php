@@ -276,7 +276,6 @@ class HvacIntegrationTest extends IntegrationTestCase {
                 $remote->getChannels()[0]->getId(),
                 $this->freshEntity($this->hvacChannel)->getUserConfigValue('mainThermometerChannelId')
             );
-            $this->assertEquals(0, $this->getEntityManager()->getConnection()->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl'));
         }
     }
 

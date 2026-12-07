@@ -35,6 +35,7 @@ use App\Model\ChannelActionExecutor\ChannelActionExecutor;
 use App\Model\ChannelStateGetter\ChannelStateGetter;
 use App\Model\Dependencies\ChannelDependencies;
 use App\Model\Schedule\ScheduleManager;
+use App\Model\SupLan\SupLanAclConfigurationSynchronizer;
 use App\Model\Transactional;
 use App\Model\UserConfigTranslator\HiddenReadOnlyConfigFieldsUserConfigTranslator;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
@@ -323,6 +324,7 @@ class ChannelController extends RestController {
         IODeviceChannel $channel,
         ChannelDependencies $channelDependencies,
         SubjectConfigTranslator $paramConfigTranslator,
+        SupLanAclConfigurationSynchronizer $supLanAclSynchronizer,
         LocationRepository $locationRepository,
         UserIconRepository $userIconRepository
     ) {
@@ -334,10 +336,12 @@ class ChannelController extends RestController {
                 $channel,
                 $channelDependencies,
                 $paramConfigTranslator,
+                $supLanAclSynchronizer,
                 $locationRepository,
                 $userIconRepository
             ) {
                 $em->refresh($channel, LockMode::PESSIMISTIC_WRITE);
+                $previousConfig = $channel->getUserConfig();
                 $newFunction = false;
                 $functionHasBeenChanged = false;
                 $newConfigToSet = $requestData['config'] ?? [];
@@ -492,6 +496,7 @@ class ChannelController extends RestController {
                     $actionTrigger->setCaption($caption);
                     $em->persist($actionTrigger);
                 }
+                $supLanAclSynchronizer->synchronize($channel, $previousConfig, $newConfigToSet, $functionHasBeenChanged);
                 return $channel;
             });
             return $result instanceof IODeviceChannel

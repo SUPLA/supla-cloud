@@ -14,6 +14,7 @@ use App\Utils\NumberUtils;
 use Assert\Assert;
 use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Annotations as OA;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -416,6 +417,14 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
             return $this->channelIdToChannelFromDevice($subject, $channelId);
         }
         $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
+        if ($this->entityManager->getConnection()->isTransactionActive()) {
+            $this->entityManager->refresh($candidate, LockMode::PESSIMISTIC_WRITE);
+            $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
+            $this->entityManager->refresh($candidate->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
+            if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
+                $this->entityManager->refresh($subject->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
+            }
+        }
         if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
             if (!$this->authorizationChecker->isGranted(AccessIdSecurityVoter::PERMISSION_NAME, $candidate)) {
                 throw new AccessDeniedException();

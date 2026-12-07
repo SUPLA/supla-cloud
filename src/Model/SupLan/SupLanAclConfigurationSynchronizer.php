@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Model\SupLan;
+
+use App\Entity\Main\IODeviceChannel;
+use App\Entity\Main\SupLanAcl;
+use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
+use LogicException;
+
+class SupLanAclConfigurationSynchronizer {
+    private const MAIN_THERMOMETER = 'mainThermometerChannelId';
+
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private HvacThermostatConfigTranslator $hvacTranslator
+    ) {
+    }
+
+    public function synchronize(IODeviceChannel $channel, array $previousConfig, array $changes, bool $functionChanged): void {
+        if (!$this->entityManager->getConnection()->isTransactionActive()) {
+            throw new LogicException('SupLAN configuration synchronization requires a transaction and account lock.');
+        }
+        $key = self::MAIN_THERMOMETER;
+        if (
+            !$functionChanged && (!array_key_exists($key, $changes)
+            || ($previousConfig[$key] ?? null) === $channel->getUserConfigValue($key))
+        ) {
+            return;
+        }
+        if (!$functionChanged && !$this->hvacTranslator->supports($channel)) {
+            return;
+        }
+
+        $connection = $this->entityManager->getConnection();
+        $entryId = $connection->fetchOne(
+            'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? FOR UPDATE',
+            [$channel->getId(), $key]
+        );
+        $entry = $entryId === false ? null : $this->entityManager->find(SupLanAcl::class, $entryId, LockMode::PESSIMISTIC_WRITE);
+        $source = null;
+        $sourceId = !$functionChanged && $this->hvacTranslator->supports($channel) ? $channel->getUserConfigValue($key) : null;
+        if ($sourceId) {
+            $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($channel->getUser(), $sourceId);
+            if ($candidate->getIoDevice()->getId() !== $channel->getIoDevice()->getId()) {
+                $source = $candidate;
+            }
+        }
+        if (
+            $entry && $source
+            && $entry->getSourceChannel()->getId() === $source->getId()
+            && $entry->getSourceDevice()->getId() === $source->getIoDevice()->getId()
+            && $entry->getDestinationDevice()->getId() === $channel->getIoDevice()->getId()
+        ) {
+            return;
+        }
+
+        $pairs = [];
+        if ($entry) {
+            $oldSource = $entry->getSourceDevice()->getId();
+            $oldDestination = $entry->getDestinationDevice()->getId();
+            $pairs["$oldSource:$oldDestination"] = [$oldSource, $oldDestination, false];
+            $this->entityManager->remove($entry);
+            // Doctrine inserts before deletes; release the unique configuration slot first.
+            $this->entityManager->flush();
+        }
+        if ($source) {
+            $sourceDevice = $source->getIoDevice()->getId();
+            $destinationDevice = $channel->getIoDevice()->getId();
+            $pairs["$sourceDevice:$destinationDevice"] = [$sourceDevice, $destinationDevice, true];
+            $this->entityManager->persist(SupLanAcl::configurationRead($source, $channel, $key));
+        }
+        if (!$pairs) {
+            return;
+        }
+        $this->entityManager->flush();
+        uasort($pairs, fn(array $a, array $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        foreach ($pairs as [$sourceDevice, $destinationDevice, $create]) {
+            $connection->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, ?)',
+                [$channel->getUser()->getId(), $sourceDevice, $destinationDevice, (int)$create]
+            );
+        }
+    }
+}

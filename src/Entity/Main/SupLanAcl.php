@@ -12,6 +12,7 @@ namespace App\Entity\Main;
 
 use App\Enums\SupLanAclOrigin;
 use App\Enums\SupLanAclStatus;
+use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -96,5 +97,34 @@ class SupLanAcl {
 
     public function getStatus(): SupLanAclStatus {
         return new SupLanAclStatus($this->status);
+    }
+
+    public static function configurationRead(IODeviceChannel $source, IODeviceChannel $destination, string $configurationKey): self {
+        $entry = new self();
+        $entry->user = $destination->getUser();
+        $entry->sourceDevice = $source->getIoDevice();
+        $entry->sourceChannel = $source;
+        $entry->destinationDevice = $destination->getIoDevice();
+        $entry->origin = SupLanAclOrigin::CONFIGURATION;
+        $entry->configurationChannel = $destination;
+        $entry->configurationKey = $configurationKey;
+        $entry->permissions = 1;
+        $entry->status = SupLanAclStatus::ACCEPTED;
+        $entry->sourceType = $source->getType()->getId();
+        $entry->sourceFunction = $source->getFunction()->getId();
+        $entry->createdAt = new DateTime();
+        return $entry;
+    }
+
+    public function getSourceChannel(): IODeviceChannel {
+        return $this->sourceChannel;
+    }
+
+    public function getSourceDevice(): IODevice {
+        return $this->sourceDevice;
+    }
+
+    public function getDestinationDevice(): IODevice {
+        return $this->destinationDevice;
     }
 }
