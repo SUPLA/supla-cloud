@@ -17,6 +17,7 @@
 
 namespace App\Model;
 
+use App\Entity\Main\User;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -34,5 +35,15 @@ trait Transactional {
         $result = $this->entityManager->wrapInTransaction($function);
         $this->suplaServer->flushPostponedCommands();
         return $result;
+    }
+
+    public function transactionWithAccountLock(User $user, callable $function) {
+        return $this->transactional(function (EntityManagerInterface $em) use ($user, $function) {
+            $lockedId = $em->getConnection()->fetchOne('SELECT id FROM supla_user WHERE id = ? FOR UPDATE', [$user->getId()]);
+            if ($lockedId === false) {
+                throw new \RuntimeException('Cannot lock a missing account.');
+            }
+            return $function($em);
+        });
     }
 }

@@ -1622,9 +1622,11 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $client->apiRequestV3('PUT', '/api/channels/' . $gateChannel->getId(), [
             'config' => array_replace($initialConfig, ['relayTimeMs' => 999]),
             'configBefore' => $initialConfig,
+            'caption' => 'Updated together with configuration',
         ]);
         $this->assertStatusCode(200, $client->getResponse());
         $gateChannel = $this->freshEntity($gateChannel);
+        $this->assertSame('Updated together with configuration', $gateChannel->getCaption());
         $this->assertEquals(
             [
                 'relayTimeMs' => 999,
@@ -1633,6 +1635,45 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             ],
             array_intersect_key($channelParamConfigTranslator->getConfig($gateChannel), $initialConfig)
         );
+    }
+
+    public function testConfigComparisonRefreshesChannelLoadedBeforeTransaction() {
+        $device = $this->createDevice($this->getEntityManager()->find(Location::class, $this->location->getId()), [
+            [ChannelType::THERMOMETER, ChannelFunction::THERMOMETER],
+        ]);
+        $channel = $device->getChannels()[0];
+        $channel->setUserConfigValue('temperatureAdjustment', 1000);
+        $this->flush();
+        $channelId = $channel->getId();
+        $client = $this->createAuthenticatedClient();
+        $client->disableReboot();
+        $dispatcher = self::$container->get('event_dispatcher');
+        $called = false;
+        $listener = function (\Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent $event) use ($channelId, &$called) {
+            foreach ($event->getArguments() as $argument) {
+                if ($argument instanceof IODeviceChannel && $argument->getId() === $channelId) {
+                    $this->assertSame(1000, $argument->getUserConfigValue('temperatureAdjustment'));
+                    $this->getEntityManager()->getConnection()->executeStatement(
+                        'UPDATE supla_dev_channel SET user_config = ? WHERE id = ?',
+                        ['{"temperatureAdjustment":1200}', $channelId]
+                    );
+                    $called = true;
+                }
+            }
+        };
+        $dispatcher->addListener(\Symfony\Component\HttpKernel\KernelEvents::CONTROLLER_ARGUMENTS, $listener);
+        try {
+            $client->apiRequestV3('PUT', '/api/channels/' . $channelId, [
+                'config' => ['temperatureAdjustment' => 13],
+                'configBefore' => ['temperatureAdjustment' => 10],
+            ]);
+        } finally {
+            $dispatcher->removeListener(\Symfony\Component\HttpKernel\KernelEvents::CONTROLLER_ARGUMENTS, $listener);
+        }
+        $this->assertTrue($called);
+        $this->assertStatusCode(409, $client->getResponse());
+        $content = json_decode($client->getResponse()->getContent(), true);
+        $this->assertEquals(12, $content['details']['config']['temperatureAdjustment']);
     }
 
     public function testCannotChangeLocationOfPairedChannelWithoutConfirmation() {

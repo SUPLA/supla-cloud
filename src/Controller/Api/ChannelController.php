@@ -48,6 +48,7 @@ use App\Supla\SuplaServerAware;
 use App\Utils\ArrayUtils;
 use Assert\Assertion;
 use Assert\InvalidArgumentException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use FOS\RestBundle\Controller\Annotations as Rest;
@@ -327,117 +328,113 @@ class ChannelController extends RestController {
     ) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             $requestData = $request->request->all();
-            $newFunction = false;
-            $functionHasBeenChanged = false;
-            $newConfigToSet = $requestData['config'] ?? [];
-            $changesConfirmed = ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)
-                ? !filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)
-                : $request->get('confirm');
-            if (ApiVersions::V3()->isRequestedEqualOrGreaterThan($request) && isset($requestData['config'])) {
-                Assertion::isArray($requestData['config'], null, 'config');
-                $currentConfig = json_decode(json_encode($paramConfigTranslator->getPublicConfig($channel)), true);
-                if (!$changesConfirmed || isset($requestData['configBefore'])) {
-                    Assertion::keyExists($requestData, 'configBefore', 'You need to provide a configuration that has been fetched.');
-                    Assertion::isArray($requestData['configBefore'], null, 'configBefore');
-                    $configBefore = $requestData['configBefore'];
-                } else {
-                    $configBefore = $currentConfig;
-                }
-                $newConfigToSet = ArrayUtils::mergeConfigs($configBefore, $newConfigToSet, $currentConfig);
-            }
-            if (isset($requestData['functionId'])) {
-                $function = ChannelFunction::fromString($requestData['functionId']);
-                $functionHasBeenChanged = $function->getId() !== $channel->getFunction()->getId();
-                if ($functionHasBeenChanged) {
-                    $newFunction = $function;
-                    Assertion::inArray(
-                        $newFunction->getId(),
-                        array_merge([ChannelFunction::NONE], EntityUtils::mapToIds(ChannelFunction::forChannel($channel))),
-                        'Invalid function for channel.' // i18n
-                    );
-                    Assertion::false($channel->isVirtual(), 'Cannot change virtual channel function.');
-                    if (!$changesConfirmed) {
-                        $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
-                        $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
-                        if (array_filter($visibleDependencies)) {
-                            $view = $this->view(
-                                ['conflictOn' => 'function', 'dependencies' => $visibleDependencies],
-                                Response::HTTP_CONFLICT
-                            );
-                            $this->setSerializationGroups(
-                                $view,
-                                $request,
-                                ['scene', 'reaction.owningChannel'],
-                                ['scene', 'reaction.owningChannel']
-                            );
-                            return $view;
-                        }
-                    }
-                    $cannotChangeMsg = 'Cannot change the channel function right now.'; // i18n
-                    Assertion::true($this->suplaServer->userAction('BEFORE-CHANNEL-FUNCTION-CHANGE', $channel->getId()), $cannotChangeMsg);
-                }
-            }
-            if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
-                $channelToReadConfig = new IODeviceChannel();
-                EntityUtils::setField($channelToReadConfig, 'id', $channel->getId());
-                EntityUtils::setField($channelToReadConfig, 'type', $channel->getType()->getId());
-                $functionId = $newFunction ? $newFunction->getId() : $channel->getFunction()->getId();
-                EntityUtils::setField($channelToReadConfig, 'function', $functionId);
-                $channelToReadConfig->setParam1($requestData['param1'] ?? 0);
-                $channelToReadConfig->setParam2($requestData['param2'] ?? 0);
-                $channelToReadConfig->setParam3($requestData['param3'] ?? 0);
-                $channelToReadConfig->setParam4($requestData['param4'] ?? 0);
-                $channelToReadConfig->setTextParam1($requestData['textParam1'] ?? null);
-                $channelToReadConfig->setTextParam2($requestData['textParam2'] ?? null);
-                $channelToReadConfig->setTextParam3($requestData['textParam3'] ?? null);
-                $newConfigToSet = $paramConfigTranslator->getConfig($channelToReadConfig);
-            }
-            $newLocation = false;
-            if (isset($requestData['inheritedLocation']) && $requestData['inheritedLocation']) {
-                if (!$channel->hasInheritedLocation()) {
-                    $newLocation = null;
-                }
-            } elseif (isset($requestData['locationId'])) {
-                Assertion::integer($requestData['locationId']);
-                if ($channel->hasInheritedLocation() || $channel->getLocation()->getId() !== $requestData['locationId']) {
-                    $location = $locationRepository->findForUser($channel->getUser(), $requestData['locationId']);
-                    $newLocation = $location;
-                }
-            }
-            if ($newLocation !== false && !$changesConfirmed) {
-                $dependencies = $channelDependencies->getItemsThatDependOnLocation($channel);
-                $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
-                if (array_filter($visibleDependencies)) {
-                    return $this->view(['conflictOn' => 'location', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
-                }
-            }
-            $hiddenChanged = isset($requestData['hidden']) && $requestData['hidden'] !== $channel->getHidden();
-            if ($hiddenChanged && !$changesConfirmed) {
-                $dependencies = $channelDependencies->getItemsThatDependOnVisibility($channel);
-                $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
-                if (array_filter($visibleDependencies)) {
-                    return $this->view(['conflictOn' => 'hidden', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
-                }
-            }
-            if (isset($requestData['caption'])) {
-                Assertion::string($requestData['caption']);
-                Assertion::maxLength($requestData['caption'], 100, 'Caption is too long.'); // i18n
-                $channel->setCaption($requestData['caption']);
-            }
-            /** @var IODeviceChannel $channel */
-            $channel = $this->transactional(function (EntityManagerInterface $em) use (
-                $userIconRepository,
-                $requestData,
-                $newFunction,
-                $newConfigToSet,
-                $paramConfigTranslator,
-                $channelDependencies,
+            $result = $this->transactionWithAccountLock($channel->getUser(), function (EntityManagerInterface $em) use (
                 $request,
+                $requestData,
                 $channel,
-                $functionHasBeenChanged,
-                $newLocation,
-                $hiddenChanged
+                $channelDependencies,
+                $paramConfigTranslator,
+                $locationRepository,
+                $userIconRepository
             ) {
+                $em->refresh($channel, LockMode::PESSIMISTIC_WRITE);
+                $newFunction = false;
+                $functionHasBeenChanged = false;
+                $newConfigToSet = $requestData['config'] ?? [];
+                $changesConfirmed = ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)
+                    ? !filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)
+                    : $request->get('confirm');
+                if (ApiVersions::V3()->isRequestedEqualOrGreaterThan($request) && isset($requestData['config'])) {
+                    Assertion::isArray($requestData['config'], null, 'config');
+                    $currentConfig = json_decode(json_encode($paramConfigTranslator->getPublicConfig($channel)), true);
+                    if (!$changesConfirmed || isset($requestData['configBefore'])) {
+                        Assertion::keyExists($requestData, 'configBefore', 'You need to provide a configuration that has been fetched.');
+                        Assertion::isArray($requestData['configBefore'], null, 'configBefore');
+                        $configBefore = $requestData['configBefore'];
+                    } else {
+                        $configBefore = $currentConfig;
+                    }
+                    $newConfigToSet = ArrayUtils::mergeConfigs($configBefore, $newConfigToSet, $currentConfig);
+                }
+                if (isset($requestData['functionId'])) {
+                    $function = ChannelFunction::fromString($requestData['functionId']);
+                    $functionHasBeenChanged = $function->getId() !== $channel->getFunction()->getId();
+                    if ($functionHasBeenChanged) {
+                        $newFunction = $function;
+                        Assertion::inArray(
+                            $newFunction->getId(),
+                            array_merge([ChannelFunction::NONE], EntityUtils::mapToIds(ChannelFunction::forChannel($channel))),
+                            'Invalid function for channel.' // i18n
+                        );
+                        Assertion::false($channel->isVirtual(), 'Cannot change virtual channel function.');
+                        if (!$changesConfirmed) {
+                            $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
+                            $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
+                            if (array_filter($visibleDependencies)) {
+                                $view = $this->view(
+                                    ['conflictOn' => 'function', 'dependencies' => $visibleDependencies],
+                                    Response::HTTP_CONFLICT
+                                );
+                                $this->setSerializationGroups(
+                                    $view,
+                                    $request,
+                                    ['scene', 'reaction.owningChannel'],
+                                    ['scene', 'reaction.owningChannel']
+                                );
+                                return $view;
+                            }
+                        }
+                        $cannotChangeMsg = 'Cannot change the channel function right now.'; // i18n
+                        Assertion::true($this->suplaServer->userAction('BEFORE-CHANNEL-FUNCTION-CHANGE', $channel->getId()), $cannotChangeMsg);
+                    }
+                }
+                if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
+                    $channelToReadConfig = new IODeviceChannel();
+                    EntityUtils::setField($channelToReadConfig, 'id', $channel->getId());
+                    EntityUtils::setField($channelToReadConfig, 'type', $channel->getType()->getId());
+                    $functionId = $newFunction ? $newFunction->getId() : $channel->getFunction()->getId();
+                    EntityUtils::setField($channelToReadConfig, 'function', $functionId);
+                    $channelToReadConfig->setParam1($requestData['param1'] ?? 0);
+                    $channelToReadConfig->setParam2($requestData['param2'] ?? 0);
+                    $channelToReadConfig->setParam3($requestData['param3'] ?? 0);
+                    $channelToReadConfig->setParam4($requestData['param4'] ?? 0);
+                    $channelToReadConfig->setTextParam1($requestData['textParam1'] ?? null);
+                    $channelToReadConfig->setTextParam2($requestData['textParam2'] ?? null);
+                    $channelToReadConfig->setTextParam3($requestData['textParam3'] ?? null);
+                    $newConfigToSet = $paramConfigTranslator->getConfig($channelToReadConfig);
+                }
+                $newLocation = false;
+                if (isset($requestData['inheritedLocation']) && $requestData['inheritedLocation']) {
+                    if (!$channel->hasInheritedLocation()) {
+                        $newLocation = null;
+                    }
+                } elseif (isset($requestData['locationId'])) {
+                    Assertion::integer($requestData['locationId']);
+                    if ($channel->hasInheritedLocation() || $channel->getLocation()->getId() !== $requestData['locationId']) {
+                        $location = $locationRepository->findForUser($channel->getUser(), $requestData['locationId']);
+                        $newLocation = $location;
+                    }
+                }
+                if ($newLocation !== false && !$changesConfirmed) {
+                    $dependencies = $channelDependencies->getItemsThatDependOnLocation($channel);
+                    $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
+                    if (array_filter($visibleDependencies)) {
+                        return $this->view(['conflictOn' => 'location', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
+                    }
+                }
+                $hiddenChanged = isset($requestData['hidden']) && $requestData['hidden'] !== $channel->getHidden();
+                if ($hiddenChanged && !$changesConfirmed) {
+                    $dependencies = $channelDependencies->getItemsThatDependOnVisibility($channel);
+                    $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
+                    if (array_filter($visibleDependencies)) {
+                        return $this->view(['conflictOn' => 'hidden', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
+                    }
+                }
+                if (isset($requestData['caption'])) {
+                    Assertion::string($requestData['caption']);
+                    Assertion::maxLength($requestData['caption'], 100, 'Caption is too long.'); // i18n
+                    $channel->setCaption($requestData['caption']);
+                }
                 if ($newFunction) {
                     $paramConfigTranslator->clearConfig($channel);
                     try {
@@ -497,7 +494,9 @@ class ChannelController extends RestController {
                 }
                 return $channel;
             });
-            return $this->getChannelAction($request, $channel->clearRelationsCount());
+            return $result instanceof IODeviceChannel
+                ? $this->getChannelAction($request, $result->clearRelationsCount())
+                : $result;
         } else {
             $actionParams = json_decode($request->getContent(), true);
             $this->channelActionExecutor->executeAction($channel, ChannelFunctionAction::SET_RGBW_PARAMETERS(), $actionParams);
