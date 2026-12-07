@@ -59,8 +59,9 @@
           <dt>
             <channels-id-dropdown
               :value="channel.config.mainThermometerChannelId"
-              :params="`function=THERMOMETER,HUMIDITYANDTEMPERATURE&deviceIds=${channel.iodeviceId}`"
+              params="function=THERMOMETER,HUMIDITYANDTEMPERATURE"
               :filter="(ch) => ch.id !== channel.config.auxThermometerChannelId && isReferenceCandidate(ch, 'mainThermometerChannelId')"
+              :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
               :hide-none="true"
               :disabled="!canChangeSetting('mainThermometerChannelId')"
               @input="
@@ -552,6 +553,8 @@
   import Toggler from '@/common/gui/toggler.vue';
   import SimpleDropdown from '@/common/gui/simple-dropdown.vue';
   import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
+  import {mapState} from 'pinia';
+  import {useDevicesStore} from '@/stores/devices-store';
 
   export default {
     compatConfig: {MODE: 3},
@@ -575,6 +578,7 @@
       };
     },
     computed: {
+      ...mapState(useDevicesStore, {devices: 'all'}),
       defaultTemperatureConstraintName() {
         return this.channel.config?.defaultTemperatureConstraintName || 'room';
       },
@@ -679,7 +683,7 @@
     },
     methods: {
       isReferenceCandidate(candidate, role) {
-        return isHvacReferenceCandidate(this.channel, candidate, role);
+        return isHvacReferenceCandidate(this.channel, candidate, role, this.devices);
       },
       changeSubfunction(subfunction) {
         this.channel.config.subfunction = subfunction;

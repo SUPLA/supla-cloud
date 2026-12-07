@@ -332,6 +332,7 @@ class IODevice implements HasLocation, HasRelationsCount {
             'enterConfigurationModeAvailable' => IoDeviceFlags::ENTER_CONFIGURATION_MODE_AVAILABLE()->isOn($this->flags),
             'remoteRestartAvailable' => IoDeviceFlags::REMOTE_RESTART_AVAILABLE()->isOn($this->flags),
             'syncDoneSupported' => IoDeviceFlags::SYNC_DONE_SUPPORTED()->isOn($this->flags),
+            'suplanSupported' => IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($this->flags),
         ];
     }
 

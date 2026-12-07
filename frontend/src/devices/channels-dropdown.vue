@@ -25,7 +25,7 @@
 
   export default {
     components: {SelectForSubjects},
-    props: ['params', 'value', 'hiddenChannels', 'hideNone', 'filter', 'choosePromptI18n', 'disabled'],
+    props: ['params', 'value', 'hiddenChannels', 'hideNone', 'filter', 'choosePromptI18n', 'disabled', 'sort'],
     mounted() {
       this.subDevicesStore.fetchAll();
     },
@@ -70,6 +70,7 @@
           filter = (channel) => !hiddenIds.includes(channel.id) && filterOriginal(channel);
         }
         const channels = this.channels.filter(filter);
+        if (this.sort) channels.sort(this.sort);
         this.$emit('update', channels);
         return channels.map((channel) => ({...channel, fullCaption: this.channelCaption(channel)}));
       },

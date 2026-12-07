@@ -2,10 +2,13 @@
 
 namespace App\Model\UserConfigTranslator;
 
+use App\Auth\Voter\AccessIdSecurityVoter;
 use App\Entity\HasUserConfig;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction as CF;
+use App\Enums\IoDeviceFlags;
 use App\Exception\ApiExceptionWithDetails;
+use App\Model\ApiVersions;
 use App\Utils\JsonArrayObject;
 use App\Utils\NumberUtils;
 use Assert\Assert;
@@ -13,6 +16,9 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Annotations as OA;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
  * @OA\Schema(schema="ChannelConfigHvacThermostatSchedule", description="Weekly schedule for thermostats.",
@@ -76,7 +82,11 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
 
     private EntityManagerInterface $entityManager;
 
-    public function __construct(EntityManagerInterface $entityManager) {
+    public function __construct(
+        EntityManagerInterface $entityManager,
+        private RequestStack $requestStack,
+        private AuthorizationCheckerInterface $authorizationChecker
+    ) {
         $this->entityManager = $entityManager;
     }
 
@@ -158,7 +168,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
             $mainThermometerChannelId = $config['mainThermometerChannelId'];
             if ($mainThermometerChannelId) {
                 Assertion::integer($mainThermometerChannelId);
-                $thermometer = $this->channelIdToChannelFromDevice($subject, $mainThermometerChannelId);
+                $thermometer = $this->mainThermometer($subject, $mainThermometerChannelId);
                 Assertion::true(HvacReferenceCompatibility::compatible($thermometer, 'mainThermometerChannelId'));
                 Assertion::notEq(
                     $thermometer->getId(),
@@ -398,6 +408,25 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
                 $subject->setUserConfigValue('localUILock', []);
             }
         }
+    }
+
+    private function mainThermometer(IODeviceChannel $subject, int $channelId): IODeviceChannel {
+        $request = $this->requestStack->getCurrentRequest();
+        if (!$request || !ApiVersions::V3()->isRequestedEqualOrGreaterThan($request)) {
+            return $this->channelIdToChannelFromDevice($subject, $channelId);
+        }
+        $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
+        if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
+            if (!$this->authorizationChecker->isGranted(AccessIdSecurityVoter::PERMISSION_NAME, $candidate)) {
+                throw new AccessDeniedException();
+            }
+            Assertion::false($candidate->isVirtual());
+            Assertion::false($candidate->getIoDevice()->isVirtual());
+            Assertion::false($subject->getIoDevice()->isVirtual());
+            Assertion::true(IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($candidate->getIoDevice()->getFlagsInt()));
+            Assertion::true(IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($subject->getIoDevice()->getFlagsInt()));
+        }
+        return $candidate;
     }
 
     private function adjustTemperature(int $temperature): float {

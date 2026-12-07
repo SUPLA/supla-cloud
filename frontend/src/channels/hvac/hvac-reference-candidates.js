@@ -19,9 +19,21 @@ const binaryFunctions = [
   'GAS_SENSOR',
 ];
 
-export function isHvacReferenceCandidate(destination, candidate, role) {
-  if (!candidate || candidate.id === destination.id || candidate.iodeviceId !== destination.iodeviceId) {
+export function isHvacReferenceCandidate(destination, candidate, role, devices = {}) {
+  if (!candidate || candidate.id === destination.id) {
     return false;
+  }
+  if (candidate.iodeviceId !== destination.iodeviceId) {
+    if (
+      role !== 'mainThermometerChannelId' ||
+      !devices[destination.iodeviceId]?.flags?.suplanSupported ||
+      !devices[candidate.iodeviceId]?.flags?.suplanSupported ||
+      devices[destination.iodeviceId]?.isVirtual ||
+      devices[candidate.iodeviceId]?.isVirtual ||
+      candidate.isVirtual
+    ) {
+      return false;
+    }
   }
   const type = candidate.type?.name;
   const fn = candidate.function?.name;

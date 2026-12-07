@@ -248,6 +248,50 @@ class HvacIntegrationTest extends IntegrationTestCase {
         ));
     }
 
+    /** @dataProvider remoteMainThermometerCases */
+    public function testRemoteMainThermometer(string $case, int $expectedStatus) {
+        $location = $case === 'otherAccount'
+            ? $this->createLocation($this->createConfirmedUser('another@example.com'))
+            : $this->createLocation($this->user);
+        $type = $case === 'incompatible' ? ChannelType::RELAY : ChannelType::THERMOMETER;
+        $function = $case === 'incompatible' ? ChannelFunction::POWERSWITCH : ChannelFunction::THERMOMETER;
+        $remote = $this->createDevice($location, [[$type, $function]]);
+        EntityUtils::setField($this->device, 'flags', $case === 'destinationUnsupported' ? 0 : IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', $case === 'sourceUnsupported' ? 0 : IoDeviceFlags::SUPLAN_SUPPORTED);
+        if ($case === 'virtual') {
+            EntityUtils::setField($remote->getChannels()[0], 'isVirtual', true);
+        }
+        $this->flush();
+        $before = self::$container->get(SubjectConfigTranslator::class)->getConfig($this->hvacChannel);
+        $client = $this->createAuthenticatedClient($this->user);
+        $payload = ['config' => ['mainThermometerChannelId' => $remote->getChannels()[0]->getId()], 'configBefore' => $before];
+        if ($case === 'oldApi') {
+            $client->apiRequestV24('PUT', '/api/channels/' . $this->hvacChannel->getId(), $payload);
+        } else {
+            $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), $payload);
+        }
+        $this->assertStatusCode($expectedStatus, $client->getResponse());
+        if ($expectedStatus === 200) {
+            $this->assertSame(
+                $remote->getChannels()[0]->getId(),
+                $this->freshEntity($this->hvacChannel)->getUserConfigValue('mainThermometerChannelId')
+            );
+            $this->assertEquals(0, $this->getEntityManager()->getConnection()->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl'));
+        }
+    }
+
+    public static function remoteMainThermometerCases(): array {
+        return [
+            ['supported', 200],
+            ['sourceUnsupported', 400],
+            ['destinationUnsupported', 400],
+            ['otherAccount', 404],
+            ['incompatible', 400],
+            ['virtual', 400],
+            ['oldApi', 400],
+        ];
+    }
+
     /** @depends testSettingMainThermometer */
     public function testSendingFullConfigButChangingMainThermometerOnly() {
         SuplaServerMock::reset();

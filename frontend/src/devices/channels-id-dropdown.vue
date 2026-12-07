@@ -6,6 +6,7 @@
     :choose-prompt-i18n="choosePromptI18n"
     :disabled="disabled"
     :filter="filter"
+    :sort="sort"
     @update="availableChannelsChanged"
     @input="channelChanged"
   ></channels-dropdown>
@@ -23,7 +24,7 @@
 
   export default {
     components: {ChannelsDropdown},
-    props: ['value', 'params', 'hideNone', 'choosePromptI18n', 'disabled', 'filter'],
+    props: ['value', 'params', 'hideNone', 'choosePromptI18n', 'disabled', 'filter', 'sort'],
     data() {
       return {
         channel: undefined,

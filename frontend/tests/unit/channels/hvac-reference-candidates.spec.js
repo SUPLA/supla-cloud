@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
 import {mount} from '@vue/test-utils';
 import HvacParams from '@/channels/params/channel-params-hvac-thermostat.vue';
+import {createPinia} from 'pinia';
 
 describe('local HVAC reference candidates', () => {
   const destination = {id: 10, iodeviceId: 2};
@@ -17,9 +18,17 @@ describe('local HVAC reference candidates', () => {
     expect(isHvacReferenceCandidate(destination, channel(11, 'SENSORNO', 'SMOKE_SENSOR'), 'binarySensorChannelId')).toBe(true);
     expect(isHvacReferenceCandidate(destination, channel(10, 'HVAC', 'HVAC_THERMOSTAT'), 'masterThermostatChannelId')).toBe(false);
   });
+
+  it('allows only supported remote main thermometers', () => {
+    const remote = channel(11, 'THERMOMETER', 'THERMOMETER', 3);
+    const devices = {2: {flags: {suplanSupported: true}}, 3: {flags: {suplanSupported: true}}};
+    expect(isHvacReferenceCandidate(destination, remote, 'mainThermometerChannelId', devices)).toBe(true);
+    expect(isHvacReferenceCandidate(destination, remote, 'auxThermometerChannelId', devices)).toBe(false);
+    expect(isHvacReferenceCandidate(destination, remote, 'mainThermometerChannelId', {2: devices[2]})).toBe(false);
+  });
 });
 
-it('keeps the six selectors local and applies the role filter when editing', async () => {
+it('allows remote candidates only in the main thermometer selector', async () => {
   const channel = {
     id: 10,
     iodeviceId: 2,
@@ -39,6 +48,7 @@ it('keeps the six selectors local and applies the role filter when editing', asy
   const wrapper = mount(HvacParams, {
     props: {channel},
     global: {
+      plugins: [createPinia()],
       stubs: {
         ChannelsIdDropdown: {name: 'ChannelsIdDropdown', props: ['value', 'params', 'filter'], template: '<div />'},
         AccordionRoot: {template: '<div><slot /></div>'},
@@ -52,7 +62,7 @@ it('keeps the six selectors local and applies the role filter when editing', asy
   });
   const selectors = wrapper.findAllComponents({name: 'ChannelsIdDropdown'});
   expect(selectors).toHaveLength(6);
-  expect(selectors.every((selector) => selector.props('params').includes('deviceIds=2'))).toBe(true);
+  expect(selectors.filter((selector) => !selector.props('params').includes('deviceIds=2'))).toHaveLength(1);
   const main = selectors[1];
   expect(main.props('filter')({id: 20, iodeviceId: 2, type: {name: 'THERMOMETERDS18B20'}, function: {name: 'THERMOMETER'}})).toBe(false);
   await main.vm.$emit('input', 42);
