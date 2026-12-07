@@ -162,6 +162,12 @@ class IODevice implements HasLocation, HasRelationsCount {
      */
     private $flags = 0;
 
+    /** @ORM\Column(name="suplan_root_epoch", type="integer", nullable=true, options={"unsigned"=true}) */
+    private $suplanRootEpoch;
+
+    /** @ORM\Column(name="suplan_accepted_channels", type="binary", length=512, nullable=true) */
+    private $suplanAcceptedChannels;
+
     /**
      * @ORM\Column(name="manufacturer_id", type="smallint", nullable=true)
      * @Groups({"basic"})
