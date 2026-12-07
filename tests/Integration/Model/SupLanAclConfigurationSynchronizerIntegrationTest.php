@@ -2,15 +2,28 @@
 
 namespace App\Tests\Integration\Model;
 
+use App\Controller\Api\ChannelController;
 use App\DataFixtures\DevicesFixture;
 use App\Entity\EntityUtils;
+use App\Entity\Main\SupLanAcl;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use App\Enums\IoDeviceFlags;
+use App\EventListener\ApiExceptionHandler;
+use App\Model\Dependencies\ChannelDependencies;
+use App\Model\SupLan\SupLanAclConfigurationSynchronizer;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
+use App\Repository\LocationRepository;
+use App\Repository\UserIconRepository;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
+use Psr\Log\NullLogger;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestCase {
     use SuplaApiHelper;
@@ -131,6 +144,103 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
             'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
             [$this->hvacChannel->getId()]
         ));
+    }
+
+    public function testRemovalUsesCurrentAclAfterOlderRepeatableReadSnapshot() {
+        $location = $this->createLocation($this->user);
+        $first = $this->createDevice($location, [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        $second = $this->createDevice($location, [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        foreach ([$this->device, $first, $second] as $device) {
+            EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        }
+        $this->flush();
+        $connection = $this->getEntityManager()->getConnection();
+        foreach ([$first, $second] as $source) {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+                [pack('N', $source->getChannels()[0]->getId()), $source->getId()]
+            );
+        }
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
+            'config' => ['mainThermometerChannelId' => $first->getChannels()[0]->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+
+        $em = $this->getEntityManager();
+        $connection = $em->getConnection();
+        $other = DriverManager::getConnection($connection->getParams());
+        $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $connection->beginTransaction();
+        try {
+            $aclId = $connection->fetchOne(
+                'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+                [$this->hvacChannel->getId()]
+            );
+            $cachedEntry = $em->find(SupLanAcl::class, $aclId);
+            $this->assertEquals($first->getId(), $cachedEntry->getSourceDevice()->getId());
+
+            $other->beginTransaction();
+            try {
+                $other->fetchOne('SELECT id FROM supla_user WHERE id = ? FOR UPDATE', [$this->user->getId()]);
+                $other->executeStatement(
+                    'UPDATE supla_suplan_acl SET source_device_id = ?, source_channel_id = ? WHERE id = ?',
+                    [$second->getId(), $second->getChannels()[0]->getId(), $aclId]
+                );
+                $other->executeStatement(
+                    "UPDATE supla_dev_channel SET user_config = JSON_SET(user_config, '$.mainThermometerChannelId', ?) WHERE id = ?",
+                    [$second->getChannels()[0]->getId(), $this->hvacChannel->getId()]
+                );
+                $other->executeStatement('CALL supla_suplan_project(?, ?, ?, 0)', [$this->user->getId(), $first->getId(), $this->device->getId()]);
+                $other->executeStatement('CALL supla_suplan_project(?, ?, ?, 1)', [$this->user->getId(), $second->getId(), $this->device->getId()]);
+                $other->commit();
+            } catch (\Throwable $e) {
+                $other->rollBack();
+                throw $e;
+            }
+
+            // A plain read still sees the old version even after the other transaction commits.
+            $this->assertEquals($first->getId(), $connection->fetchOne('SELECT source_device_id FROM supla_suplan_acl WHERE id = ?', [$aclId]));
+            $channel = $em->find(\App\Entity\Main\IODeviceChannel::class, $this->hvacChannel->getId());
+            try {
+                self::$container->get(ChannelController::class)->putChannelAction(
+                    Request::create('/api/channels/' . $channel->getId() . '?version=3', 'PUT', [
+                        'config' => ['mainThermometerChannelId' => null],
+                    ]),
+                    $channel,
+                    self::$container->get(ChannelDependencies::class),
+                    self::$container->get(SubjectConfigTranslator::class),
+                    self::$container->get(SupLanAclConfigurationSynchronizer::class),
+                    self::$container->get(LocationRepository::class),
+                    self::$container->get(UserIconRepository::class)
+                );
+                $this->fail('A stale locking read must result in a conflict.');
+            } catch (DriverException $e) {
+                $event = new ExceptionEvent(
+                    $this->createMock(HttpKernelInterface::class),
+                    Request::create('/api/channels/' . $channel->getId()),
+                    HttpKernelInterface::MAIN_REQUEST,
+                    $e
+                );
+                (new ApiExceptionHandler(false, new NullLogger(), 'prod'))->onException($event);
+                $this->assertSame(409, $event->getResponse()->getStatusCode());
+            }
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+        }
+        $this->assertEquals($second->getChannels()[0]->getId(), $other->fetchOne(
+            'SELECT source_channel_id FROM supla_suplan_acl WHERE id = ?',
+            [$aclId]
+        ));
+        $config = json_decode($other->fetchOne('SELECT user_config FROM supla_dev_channel WHERE id = ?', [$this->hvacChannel->getId()]), true);
+        $this->assertEquals($second->getChannels()[0]->getId(), $config['mainThermometerChannelId']);
+        $this->assertSame("\x01" . pack('N', $second->getChannels()[0]->getId()) . "\x01", $other->fetchOne(
+            'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$second->getId(), $this->device->getId()]
+        ));
+        $other->close();
     }
 
     public function testProjectionFailureRollsBackConfigAndAcl() {
