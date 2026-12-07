@@ -128,15 +128,16 @@ class SupLanAcl {
         return $this->destinationDevice;
     }
 
-    public function revalidateThermometerSource(IODeviceChannel $source): bool {
-        if (
-            $this->permissions !== 1 || ($this->origin === SupLanAclOrigin::CONFIGURATION
-            && $this->configurationKey !== 'mainThermometerChannelId')
-        ) {
-            return false;
-        }
+    public function getConfigurationKey(): ?string {
+        return $this->configurationKey;
+    }
+
+    public function getPermissions(): int {
+        return $this->permissions;
+    }
+
+    public function updateSource(IODeviceChannel $source): void {
         $this->sourceType = $source->getType()->getId();
         $this->sourceFunction = $source->getFunction()->getId();
-        return true;
     }
 }

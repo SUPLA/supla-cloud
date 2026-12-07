@@ -23,13 +23,16 @@
         {{ $t('The thermostat will not work if the main thermometer is not set.') }}
       </div>
     </transition-expand>
-    <dl v-if="channel.config.masterThermostatAvailable && canDisplaySetting('masterThermostatChannelId')">
+    <dl
+      v-if="(channel.config.masterThermostatAvailable || devices[channel.iodeviceId]?.flags?.suplanSupported) && canDisplaySetting('masterThermostatChannelId')"
+    >
       <dd>{{ $t('Master thermostat') }}</dd>
       <dt>
         <channels-id-dropdown
           :value="channel.config.masterThermostatChannelId"
-          :params="`type=HVAC&deviceIds=${channel.iodeviceId}&skipIds=${channel.id}`"
+          :params="`type=HVAC&skipIds=${channel.id}`"
           :filter="(ch) => isReferenceCandidate(ch, 'masterThermostatChannelId')"
+          :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
           :disabled="!canChangeSetting('masterThermostatChannelId')"
           choose-prompt-i18n="Function disabled"
           @channel-changed="(c) => (masterThermostat = c)"
@@ -82,8 +85,9 @@
           <dt>
             <channels-id-dropdown
               :value="channel.config.auxThermometerChannelId"
-              :params="`function=THERMOMETER,HUMIDITYANDTEMPERATURE&deviceIds=${channel.iodeviceId}`"
+              params="function=THERMOMETER,HUMIDITYANDTEMPERATURE"
               :filter="(ch) => ch.id !== channel.config.mainThermometerChannelId && isReferenceCandidate(ch, 'auxThermometerChannelId')"
+              :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
               :disabled="!canChangeSetting('auxThermometerChannelId')"
               @input="
                 channel.config.auxThermometerChannelId = $event;
@@ -281,8 +285,9 @@
           <dt>
             <channels-id-dropdown
               :value="channel.config.binarySensorChannelId"
-              :params="`type=SENSORNO&deviceIds=${channel.iodeviceId}`"
+              params="type=SENSORNO"
               :filter="(ch) => isReferenceCandidate(ch, 'binarySensorChannelId')"
+              :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
               :disabled="!canChangeSetting('binarySensorChannelId')"
               choose-prompt-i18n="Function disabled"
               @input="

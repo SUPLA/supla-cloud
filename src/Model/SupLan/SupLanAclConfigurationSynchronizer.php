@@ -4,14 +4,17 @@ namespace App\Model\SupLan;
 
 use App\Entity\Main\IODeviceChannel;
 use App\Entity\Main\SupLanAcl;
-use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
+use App\Enums\SupLanAclOrigin;
 use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
+use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 
 class SupLanAclConfigurationSynchronizer {
-    private const MAIN_THERMOMETER = 'mainThermometerChannelId';
+    private const READ_REFERENCES = [
+        'mainThermometerChannelId', 'auxThermometerChannelId', 'binarySensorChannelId', 'masterThermostatChannelId',
+    ];
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -23,7 +26,18 @@ class SupLanAclConfigurationSynchronizer {
         if (!$this->entityManager->getConnection()->isTransactionActive()) {
             throw new LogicException('SupLAN configuration synchronization requires a transaction and account lock.');
         }
-        $key = self::MAIN_THERMOMETER;
+        foreach (self::READ_REFERENCES as $key) {
+            $this->synchronizeReference($channel, $previousConfig, $changes, $functionChanged, $key);
+        }
+    }
+
+    private function synchronizeReference(
+        IODeviceChannel $channel,
+        array $previousConfig,
+        array $changes,
+        bool $functionChanged,
+        string $key
+    ): void {
         if (
             !$functionChanged && (!array_key_exists($key, $changes)
             || ($previousConfig[$key] ?? null) === $channel->getUserConfigValue($key))
@@ -39,6 +53,7 @@ class SupLanAclConfigurationSynchronizer {
             'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? FOR UPDATE',
             [$channel->getId(), $key]
         );
+        /** @var SupLanAcl $entry */
         $entry = $entryId === false ? null : $this->entityManager->find(SupLanAcl::class, $entryId, LockMode::PESSIMISTIC_WRITE);
         $source = null;
         $sourceId = !$functionChanged && $this->hvacTranslator->supports($channel) ? $channel->getUserConfigValue($key) : null;
@@ -85,6 +100,7 @@ class SupLanAclConfigurationSynchronizer {
         }
     }
     public function sourceFunctionChanged(IODeviceChannel $source): void {
+        /** @var SupLanAcl[] $entries */
         $entries = $this->entityManager->createQueryBuilder()
             ->select('a')
             ->from(SupLanAcl::class, 'a')
@@ -103,11 +119,16 @@ class SupLanAclConfigurationSynchronizer {
             $sourceId = $entry->getSourceDevice()->getId();
             $destinationId = $entry->getDestinationDevice()->getId();
             $pairs["$sourceId:$destinationId"] = [$sourceId, $destinationId];
-            if (
-                !HvacReferenceCompatibility::compatible($source, 'mainThermometerChannelId')
-                || !$entry->revalidateThermometerSource($source)
-            ) {
-                $this->entityManager->remove($entry);
+            if ($entry->getOrigin()->getValue() === SupLanAclOrigin::CONFIGURATION) {
+                $key = $entry->getConfigurationKey();
+                if (
+                    $entry->getPermissions() !== 1 || !in_array($key, self::READ_REFERENCES, true)
+                    || !HvacReferenceCompatibility::compatible($source, $key)
+                ) {
+                    $this->entityManager->remove($entry);
+                } else {
+                    $entry->updateSource($source);
+                }
             }
         }
         $this->entityManager->flush();

@@ -25,7 +25,7 @@ export function isHvacReferenceCandidate(destination, candidate, role, devices =
   }
   if (candidate.iodeviceId !== destination.iodeviceId) {
     if (
-      role !== 'mainThermometerChannelId' ||
+      !['mainThermometerChannelId', 'auxThermometerChannelId', 'binarySensorChannelId', 'masterThermostatChannelId'].includes(role) ||
       !devices[destination.iodeviceId]?.flags?.suplanSupported ||
       !devices[candidate.iodeviceId]?.flags?.suplanSupported ||
       devices[destination.iodeviceId]?.isVirtual ||

@@ -169,7 +169,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
             $mainThermometerChannelId = $config['mainThermometerChannelId'];
             if ($mainThermometerChannelId) {
                 Assertion::integer($mainThermometerChannelId);
-                $thermometer = $this->mainThermometer($subject, $mainThermometerChannelId);
+                $thermometer = $this->readReference($subject, $mainThermometerChannelId);
                 Assertion::true(HvacReferenceCompatibility::compatible($thermometer, 'mainThermometerChannelId'));
                 Assertion::notEq(
                     $thermometer->getId(),
@@ -184,7 +184,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
         if (array_key_exists('auxThermometerChannelId', $config)) {
             if ($config['auxThermometerChannelId']) {
                 Assertion::numeric($config['auxThermometerChannelId']);
-                $thermometer = $this->channelIdToChannelFromDevice($subject, $config['auxThermometerChannelId']);
+                $thermometer = $this->readReference($subject, (int)$config['auxThermometerChannelId']);
                 Assertion::true(HvacReferenceCompatibility::compatible($thermometer, 'auxThermometerChannelId'));
                 $mainThermometerChannelId = $subject->getUserConfigValue('mainThermometerChannelId');
                 if ($mainThermometerChannelId) {
@@ -208,7 +208,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
         if (array_key_exists('binarySensorChannelId', $config)) {
             if ($config['binarySensorChannelId']) {
                 Assertion::numeric($config['binarySensorChannelId']);
-                $sensor = $this->channelIdToChannelFromDevice($subject, $config['binarySensorChannelId']);
+                $sensor = $this->readReference($subject, (int)$config['binarySensorChannelId']);
                 Assertion::notEq($subject->getId(), $sensor->getId());
                 Assertion::true(HvacReferenceCompatibility::compatible($sensor, 'binarySensorChannelId'));
                 $subject->setUserConfigValue('binarySensorChannelId', $sensor->getId());
@@ -219,7 +219,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
         if (array_key_exists('masterThermostatChannelId', $config)) {
             if ($config['masterThermostatChannelId']) {
                 Assertion::numeric($config['masterThermostatChannelId']);
-                $masterThermostat = $this->channelIdToChannelFromDevice($subject, $config['masterThermostatChannelId']);
+                $masterThermostat = $this->readReference($subject, (int)$config['masterThermostatChannelId']);
                 Assertion::notEq($subject->getId(), $masterThermostat->getId());
                 Assertion::true(HvacReferenceCompatibility::compatible($masterThermostat, 'masterThermostatChannelId'));
                 Assertion::null(
@@ -411,7 +411,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
         }
     }
 
-    private function mainThermometer(IODeviceChannel $subject, int $channelId): IODeviceChannel {
+    private function readReference(IODeviceChannel $subject, int $channelId): IODeviceChannel {
         $request = $this->requestStack->getCurrentRequest();
         if (!$request || !ApiVersions::V3()->isRequestedEqualOrGreaterThan($request)) {
             return $this->channelIdToChannelFromDevice($subject, $channelId);
@@ -593,9 +593,22 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
     }
 
     private function findSlaveThermostats(IODeviceChannel $channel): Collection {
-        return $channel->getIoDevice()
-            ->getChannels()
-            ->filter(fn(IODeviceChannel $ch) => $ch->getUserConfigValue('masterThermostatChannelId') === $channel->getId());
+        $query = $this->entityManager->createQueryBuilder()
+            ->select('c')
+            ->from(IODeviceChannel::class, 'c')
+            ->where('c.user = :user AND c.id != :channelId')
+            ->setParameter('user', $channel->getUser())
+            ->setParameter('channelId', $channel->getId())
+            ->getQuery();
+        if ($this->entityManager->getConnection()->isTransactionActive()) {
+            $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
+            $query->setHint(\Doctrine\ORM\Query::HINT_REFRESH, true);
+        }
+        $channels = $query->getResult();
+        return new \Doctrine\Common\Collections\ArrayCollection(array_values(array_filter(
+            $channels,
+            fn(IODeviceChannel $ch) => $ch->getUserConfigValue('masterThermostatChannelId') === $channel->getId()
+        )));
     }
 
     private function isHeatingModeAvailable(IODeviceChannel $subject) {

@@ -41,6 +41,119 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $this->hvacChannel = $this->device->getChannels()[2];
     }
 
+    /** @dataProvider remoteHvacReadRoles */
+    public function testRemoteReferenceCreatesAnIndependentConfigurationRead(string $key, int $type, int $function) {
+        $source = $this->createDevice($this->createLocation($this->user), [[$type, $function]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($source, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $sourceChannelId = $source->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
+            'config' => [$key => $sourceChannelId],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $entry = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT * FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$this->hvacChannel->getId(), $key]
+        );
+        $this->assertEquals($sourceChannelId, $entry['source_channel_id']);
+        $this->assertEquals(1, $entry['permissions']);
+    }
+
+    public static function remoteHvacReadRoles(): array {
+        return [
+            ['auxThermometerChannelId', ChannelType::THERMOMETER, ChannelFunction::THERMOMETER],
+            ['binarySensorChannelId', ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR],
+            ['masterThermostatChannelId', ChannelType::HVAC, ChannelFunction::HVAC_THERMOSTAT],
+        ];
+    }
+
+    /** @dataProvider invalidRemoteMasterCases */
+    public function testRemoteMasterCannotCreateAChain(string $case) {
+        $masterDevice = $this->createDevice($this->createLocation($this->user), [[ChannelType::HVAC, ChannelFunction::HVAC_THERMOSTAT]]);
+        $otherDevice = $this->createDevice($this->createLocation($this->user), [[ChannelType::HVAC, ChannelFunction::HVAC_THERMOSTAT]]);
+        foreach ([$this->device, $masterDevice, $otherDevice] as $device) {
+            EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        }
+        $this->flush();
+        $master = $masterDevice->getChannels()[0];
+        $other = $otherDevice->getChannels()[0];
+        if ($case === 'master-has-master') {
+            $master->setUserConfigValue('masterThermostatChannelId', $other->getId());
+        } else {
+            $other->setUserConfigValue('masterThermostatChannelId', $this->hvacChannel->getId());
+        }
+        $this->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
+            'config' => ['masterThermostatChannelId' => $master->getId()],
+        ]);
+        $this->assertGreaterThanOrEqual(400, $client->getResponse()->getStatusCode());
+        $this->assertLessThan(500, $client->getResponse()->getStatusCode());
+    }
+
+    public static function invalidRemoteMasterCases(): array {
+        return [['master-has-master'], ['subject-has-slave']];
+    }
+
+    public function testSourceFunctionChangeDoesNotDeleteIndependentManualEntry() {
+        $source = $this->createDevice($this->createLocation($this->user), [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($source, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $sourceChannelId = $source->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), ['config' => ['binarySensorChannelId' => $sourceChannelId]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                 source_type, source_function, created_at)
+             SELECT user_id, source_device_id, source_channel_id, destination_device_id, 2, 1, 2,
+                 source_type, source_function, created_at FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$this->hvacChannel->getId()]
+        );
+        $manualId = $connection->lastInsertId();
+        $client->apiRequestV3('PUT', "/api/channels/$sourceChannelId", ['functionId' => 'BINARY_SENSOR']);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?', [$manualId]));
+    }
+
+    public function testRemovingOneRemoteAuxReferenceKeepsTheOtherReadWithoutChangingProjection() {
+        $source = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($source, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $sourceChannelId = $source->getChannels()[0]->getId();
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $sourceChannelId), $source->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $channels = [$this->hvacChannel, $this->device->getChannels()[3]];
+        foreach ($channels as $channel) {
+            $client->apiRequestV3('PUT', '/api/channels/' . $channel->getId(), ['config' => ['auxThermometerChannelId' => $sourceChannelId]]);
+            $this->assertStatusCode(200, $client->getResponse());
+        }
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$source->getId(), $this->device->getId()]
+        );
+        $client->apiRequestV3('PUT', '/api/channels/' . $channels[0]->getId(), ['config' => ['auxThermometerChannelId' => null]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertEquals(1, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE source_channel_id = ? AND configuration_key = ?',
+            [$sourceChannelId, 'auxThermometerChannelId']
+        ));
+        $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame($peer['canonical_acl'], $after['canonical_acl']);
+        $this->assertEquals($peer['acl_revision'], $after['acl_revision']);
+        $this->assertEquals($peer['change_revision'], $after['change_revision']);
+    }
+
     public function testRemoteThermometerAclLifecyclePreservesIndependentRead() {
         $location = $this->createLocation($this->user);
         $first = $this->createDevice($location, [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
