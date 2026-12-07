@@ -5,6 +5,7 @@ namespace App\Model\SupLan;
 use App\Entity\Main\IODeviceChannel;
 use App\Entity\Main\SupLanAcl;
 use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
+use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
@@ -82,5 +83,47 @@ class SupLanAclConfigurationSynchronizer {
                 [$channel->getUser()->getId(), $sourceDevice, $destinationDevice, (int)$create]
             );
         }
+    }
+    public function sourceFunctionChanged(IODeviceChannel $source): void {
+        $entries = $this->entityManager->createQueryBuilder()
+            ->select('a')
+            ->from(SupLanAcl::class, 'a')
+            ->where('a.user = :user AND a.sourceChannel = :source')
+            ->orderBy('a.sourceDevice')
+            ->addOrderBy('a.destinationDevice')
+            ->addOrderBy('a.id')
+            ->setParameter('user', $source->getUser())
+            ->setParameter('source', $source)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(\Doctrine\ORM\Query::HINT_REFRESH, true)
+            ->getResult();
+        $pairs = [];
+        foreach ($entries as $entry) {
+            $sourceId = $entry->getSourceDevice()->getId();
+            $destinationId = $entry->getDestinationDevice()->getId();
+            $pairs["$sourceId:$destinationId"] = [$sourceId, $destinationId];
+            if (
+                !HvacReferenceCompatibility::compatible($source, 'mainThermometerChannelId')
+                || !$entry->revalidateThermometerSource($source)
+            ) {
+                $this->entityManager->remove($entry);
+            }
+        }
+        $this->entityManager->flush();
+        foreach ($pairs as [$sourceId, $destinationId]) {
+            $this->entityManager->getConnection()->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, 0)',
+                [$source->getUser()->getId(), $sourceId, $destinationId]
+            );
+        }
+    }
+
+    public function channelDeleted(int $userId, int $channelId): void {
+        $this->entityManager->getConnection()->executeStatement('CALL supla_suplan_resource_cleanup(?, ?)', [$userId, $channelId]);
+    }
+
+    public function deviceDeleted(int $userId, int $deviceId): void {
+        $this->entityManager->getConnection()->executeStatement('CALL supla_suplan_cleanup(?, ?)', [$userId, $deviceId]);
     }
 }

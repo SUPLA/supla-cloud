@@ -146,6 +146,131 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         ));
     }
 
+    /** @dataProvider sourceInvalidationCases */
+    public function testSourceInvalidationClearsRemoteReferenceAndProjection(string $operation) {
+        $source = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($source, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED | IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION);
+        $this->flush();
+        $sourceId = $source->getId();
+        $channelId = $source->getChannels()[0]->getId();
+        $destinationId = $this->device->getId();
+        $hvacId = $this->hvacChannel->getId();
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $channelId), $sourceId]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', "/api/channels/$hvacId", ['config' => ['mainThermometerChannelId' => $channelId]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection = $this->getEntityManager()->getConnection();
+        $this->assertSame("\x01" . pack('N', $channelId) . "\x01", $connection->fetchOne(
+            'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceId, $destinationId]
+        ));
+        $connection->executeStatement(
+            'UPDATE supla_suplan_peer_state SET provisioned_root_epoch = 7, provisioned_peer_generation = 1
+             WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceId, $destinationId]
+        );
+        if ($operation === 'function') {
+            $client->apiRequestV3('PUT', "/api/channels/$channelId", ['functionId' => 'NONE']);
+            $this->assertStatusCode(200, $client->getResponse());
+        } elseif ($operation === 'channel') {
+            $client->apiRequestV3('DELETE', "/api/channels/$channelId");
+            $this->assertStatusCode(204, $client->getResponse());
+        } else {
+            $client->apiRequestV3('DELETE', "/api/iodevices/$sourceId");
+            $this->assertStatusCode(204, $client->getResponse());
+        }
+        $connection = $this->getEntityManager()->getConnection();
+        $config = json_decode($connection->fetchOne('SELECT user_config FROM supla_dev_channel WHERE id = ?', [$hvacId]), true);
+        $this->assertNull($config['mainThermometerChannelId']);
+        $this->assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?', [$hvacId]));
+        $peer = $connection->fetchAssociative(
+            'SELECT canonical_acl, dirty, source_removed FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceId, $destinationId]
+        );
+        $this->assertSame('', $peer['canonical_acl']);
+        $this->assertEquals(1, $peer['dirty']);
+        $this->assertEquals($operation === 'device' ? 1 : 0, $peer['source_removed']);
+    }
+
+    public static function sourceInvalidationCases(): array {
+        return [['function'], ['channel'], ['device']];
+    }
+
+    public function testRemoteDependenciesAreFoundWithoutAnAclEntry() {
+        $source = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        $this->flush();
+        $sourceChannel = $source->getChannels()[0];
+        $this->hvacChannel->setUserConfigValue('mainThermometerChannelId', $sourceChannel->getId());
+        $this->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $sourceChannel->getId() . '?safe=1', ['functionId' => 'NONE']);
+        $this->assertStatusCode(409, $client->getResponse());
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertContains($this->hvacChannel->getId(), array_column($response['dependencies']['channels'], 'id'));
+        $client->apiRequestV3('PUT', '/api/channels/' . $sourceChannel->getId(), ['functionId' => 'NONE']);
+        $this->assertStatusCode(200, $client->getResponse());
+        $config = json_decode($this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT user_config FROM supla_dev_channel WHERE id = ?',
+            [$this->hvacChannel->getId()]
+        ), true);
+        $this->assertNull($config['mainThermometerChannelId']);
+    }
+
+    /** @dataProvider sourceInvalidationCases */
+    public function testSourceInvalidationRollsBackWhenProjectionFails(string $operation) {
+        $source = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($source, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED | IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION);
+        $this->flush();
+        $sourceId = $source->getId();
+        $channelId = $source->getChannels()[0]->getId();
+        $hvacId = $this->hvacChannel->getId();
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $channelId), $sourceId]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', "/api/channels/$hvacId", ['config' => ['mainThermometerChannelId' => $channelId]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_suplan_peer_state SET peer_generation = 4294967295, acl_revision = 4294967295
+             WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceId, $this->device->getId()]
+        );
+        if ($operation === 'function') {
+            $client->apiRequestV3('PUT', "/api/channels/$channelId", ['functionId' => 'NONE']);
+        } elseif ($operation === 'channel') {
+            $client->apiRequestV3('DELETE', "/api/channels/$channelId");
+        } else {
+            $client->apiRequestV3('DELETE', "/api/iodevices/$sourceId");
+        }
+        $this->assertStatusCode(500, $client->getResponse());
+        $connection = $this->getEntityManager()->getConnection();
+        $this->assertEquals(ChannelFunction::THERMOMETER, $connection->fetchOne('SELECT func FROM supla_dev_channel WHERE id = ?', [$channelId]));
+        $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_iodevice WHERE id = ?', [$sourceId]));
+        $config = json_decode($connection->fetchOne('SELECT user_config FROM supla_dev_channel WHERE id = ?', [$hvacId]), true);
+        $this->assertEquals($channelId, $config['mainThermometerChannelId']);
+        $this->assertEquals($channelId, $connection->fetchOne(
+            'SELECT source_channel_id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$hvacId]
+        ));
+        $this->assertSame("\x01" . pack('N', $channelId) . "\x01", $connection->fetchOne(
+            'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceId, $this->device->getId()]
+        ));
+        $connection->executeStatement(
+            'UPDATE supla_suplan_peer_state SET peer_generation = 1, acl_revision = 1
+             WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceId, $this->device->getId()]
+        );
+    }
+
     public function testRemovalUsesCurrentAclAfterOlderRepeatableReadSnapshot() {
         $location = $this->createLocation($this->user);
         $first = $this->createDevice($location, [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);

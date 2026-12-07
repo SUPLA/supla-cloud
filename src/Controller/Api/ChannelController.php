@@ -497,6 +497,9 @@ class ChannelController extends RestController {
                     $em->persist($actionTrigger);
                 }
                 $supLanAclSynchronizer->synchronize($channel, $previousConfig, $newConfigToSet, $functionHasBeenChanged);
+                if ($functionHasBeenChanged) {
+                    $supLanAclSynchronizer->sourceFunctionChanged($channel);
+                }
                 return $channel;
             });
             return $result instanceof IODeviceChannel
@@ -655,43 +658,51 @@ class ChannelController extends RestController {
         IODeviceChannel $channel,
         Request $request,
         ChannelDependencies $channelDependencies,
-        HiddenReadOnlyConfigFieldsUserConfigTranslator $hiddenConfigTranslator
+        HiddenReadOnlyConfigFieldsUserConfigTranslator $hiddenConfigTranslator,
+        SupLanAclConfigurationSynchronizer $supLanAclSynchronizer
     ) {
         $this->entityManager->detach($channel);
         $channel = $this->entityManager->find(IODeviceChannel::class, $channel->getId());
-        if (!$channel->isDeletable()) {
-            throw new ApiException('Cannot delete this channel.', Response::HTTP_FORBIDDEN);
-        }
-        if (filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)) {
-            $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
-            $channelsToRemoveWith = $channelDependencies->getChannelsToRemoveWith($channel);
-            foreach ($channelsToRemoveWith as $channelToRemove) {
-                $dependencies = array_merge_recursive($dependencies, $channelDependencies->getItemsThatDependOnFunction($channelToRemove));
+        $result = $this->transactionWithAccountLock($channel->getUser(), function (EntityManagerInterface $em) use (
+            $channelDependencies,
+            $channel,
+            $hiddenConfigTranslator,
+            $supLanAclSynchronizer,
+            $request
+        ) {
+            $em->refresh($channel, LockMode::PESSIMISTIC_WRITE);
+            if (!$channel->isDeletable()) {
+                throw new ApiException('Cannot delete this channel.', Response::HTTP_FORBIDDEN);
             }
-            $dependencies = array_map(fn(array $deps) => EntityUtils::uniqueByIds($deps), $dependencies);
-            if ($dependencies['channels'] ?? []) {
-                $removedIds = EntityUtils::mapToIds($channelsToRemoveWith);
-                $dependencies['channels'] = array_values(array_filter(
-                    $dependencies['channels'],
-                    fn(IODeviceChannel $ch) => !in_array($ch->getId(), $removedIds)
-                ));
+            if (filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)) {
+                $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
+                $channelsToRemoveWith = $channelDependencies->getChannelsToRemoveWith($channel);
+                foreach ($channelsToRemoveWith as $channelToRemove) {
+                    $dependencies = array_merge_recursive($dependencies, $channelDependencies->getItemsThatDependOnFunction($channelToRemove));
+                }
+                $dependencies = array_map(fn(array $deps) => EntityUtils::uniqueByIds($deps), $dependencies);
+                if ($dependencies['channels'] ?? []) {
+                    $removedIds = EntityUtils::mapToIds($channelsToRemoveWith);
+                    $dependencies['channels'] = array_values(array_filter(
+                        $dependencies['channels'],
+                        fn(IODeviceChannel $ch) => !in_array($ch->getId(), $removedIds)
+                    ));
+                }
+                if (count(array_filter($dependencies)) || $channelsToRemoveWith) {
+                    $view = $this->view([
+                        'conflictOn' => 'deletion',
+                        'dependencies' => $dependencies,
+                        'channelsToRemove' => $channelsToRemoveWith,
+                    ], Response::HTTP_CONFLICT);
+                    $this->setSerializationGroups(
+                        $view,
+                        $request,
+                        ['scene', 'reaction.owningChannel'],
+                        ['scene', 'reaction.owningChannel']
+                    );
+                    return $view;
+                }
             }
-            if (count(array_filter($dependencies)) || $channelsToRemoveWith) {
-                $view = $this->view([
-                    'conflictOn' => 'deletion',
-                    'dependencies' => $dependencies,
-                    'channelsToRemove' => $channelsToRemoveWith,
-                ], Response::HTTP_CONFLICT);
-                $this->setSerializationGroups(
-                    $view,
-                    $request,
-                    ['scene', 'reaction.owningChannel'],
-                    ['scene', 'reaction.owningChannel']
-                );
-                return $view;
-            }
-        }
-        $this->transactional(function (EntityManagerInterface $em) use ($channelDependencies, $channel, $hiddenConfigTranslator) {
             $channelsToRemoveWith = $channelDependencies->getChannelsToRemoveWith($channel);
             $idsToRemove = EntityUtils::mapToIds($channelsToRemoveWith);
             $idsToRemove[] = $channel->getId();
@@ -715,9 +726,13 @@ class ChannelController extends RestController {
             $em->remove($channel);
             $device->onChannelRemoved();
             $em->persist($device);
+            $em->flush();
+            foreach ($idsToRemove as $removedId) {
+                $supLanAclSynchronizer->channelDeleted($channel->getUser()->getId(), $removedId);
+            }
             $this->suplaServer->userAction('ON-CHANNEL-DELETED', [$device->getId(), $channelId]);
         });
-        return new Response('', Response::HTTP_NO_CONTENT);
+        return $result ?? new Response('', Response::HTTP_NO_CONTENT);
     }
 
     /**

@@ -127,4 +127,16 @@ class SupLanAcl {
     public function getDestinationDevice(): IODevice {
         return $this->destinationDevice;
     }
+
+    public function revalidateThermometerSource(IODeviceChannel $source): bool {
+        if (
+            $this->permissions !== 1 || ($this->origin === SupLanAclOrigin::CONFIGURATION
+            && $this->configurationKey !== 'mainThermometerChannelId')
+        ) {
+            return false;
+        }
+        $this->sourceType = $source->getType()->getId();
+        $this->sourceFunction = $source->getFunction()->getId();
+        return true;
+    }
 }

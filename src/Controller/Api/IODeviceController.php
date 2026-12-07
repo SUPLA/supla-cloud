@@ -28,6 +28,7 @@ use App\Message\Emails\ConfirmDeviceUnlockEmailNotification;
 use App\Model\ApiVersions;
 use App\Model\Dependencies\ChannelDependencies;
 use App\Model\Dependencies\IODeviceDependencies;
+use App\Model\SupLan\SupLanAclConfigurationSynchronizer;
 use App\Model\Transactional;
 use App\Model\UserConfigTranslator\HiddenReadOnlyConfigFieldsUserConfigTranslator;
 use App\Model\UserConfigTranslator\IODeviceConfigTranslator;
@@ -39,6 +40,7 @@ use App\Supla\SuplaServerAware;
 use App\Utils\ArrayUtils;
 use Assert\Assert;
 use Assert\Assertion;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
 use OpenApi\Annotations as OA;
@@ -477,27 +479,38 @@ class IODeviceController extends RestController {
         Request $request,
         IODeviceDependencies $deviceDependencies,
         ChannelDependencies $channelDependencies,
-        HiddenReadOnlyConfigFieldsUserConfigTranslator $hiddenConfigTranslator
+        HiddenReadOnlyConfigFieldsUserConfigTranslator $hiddenConfigTranslator,
+        SupLanAclConfigurationSynchronizer $supLanAclSynchronizer
     ) {
         $deviceId = $ioDevice->getId();
-        if (filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)) {
-            $dependencies = $deviceDependencies->getItemsThatDependOnEnabled($ioDevice);
-            $dependencies = $deviceDependencies->onlyDependenciesVisibleToUser($dependencies);
-            $dependencies = $deviceDependencies->onlyDependenciesFromOtherDevices($dependencies, $ioDevice);
-            if (count(array_filter($dependencies))) {
-                $view = $this->view(['conflictOn' => 'deletion', 'dependencies' => $dependencies], Response::HTTP_CONFLICT);
-                $this->setSerializationGroups(
-                    $view,
-                    $request,
-                    ['scene', 'reaction.owningChannel'],
-                    ['scene', 'reaction.owningChannel']
-                );
-                return $view;
+        $result = $this->transactionWithAccountLock($ioDevice->getUser(), function (EntityManagerInterface $em) use (
+            $hiddenConfigTranslator,
+            $channelDependencies,
+            $deviceDependencies,
+            $ioDevice,
+            $supLanAclSynchronizer,
+            $deviceId,
+            $request
+        ) {
+            $em->refresh($ioDevice, LockMode::PESSIMISTIC_WRITE);
+            if (filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)) {
+                $dependencies = $deviceDependencies->getItemsThatDependOnEnabled($ioDevice);
+                $dependencies = $deviceDependencies->onlyDependenciesVisibleToUser($dependencies);
+                $dependencies = $deviceDependencies->onlyDependenciesFromOtherDevices($dependencies, $ioDevice);
+                if (count(array_filter($dependencies))) {
+                    $view = $this->view(['conflictOn' => 'deletion', 'dependencies' => $dependencies], Response::HTTP_CONFLICT);
+                    $this->setSerializationGroups(
+                        $view,
+                        $request,
+                        ['scene', 'reaction.owningChannel'],
+                        ['scene', 'reaction.owningChannel']
+                    );
+                    return $view;
+                }
             }
-        }
-        $cannotDeleteMsg = 'Cannot delete this I/O Device right now.'; // i18n
-        Assertion::true($this->suplaServer->userAction('BEFORE-DEVICE-DELETE', $ioDevice->getId()), $cannotDeleteMsg);
-        $this->transactional(function (EntityManagerInterface $em) use ($hiddenConfigTranslator, $channelDependencies, $ioDevice) {
+            $cannotDeleteMsg = 'Cannot delete this I/O Device right now.'; // i18n
+            Assertion::true($this->suplaServer->userAction('BEFORE-DEVICE-DELETE', $ioDevice->getId()), $cannotDeleteMsg);
+            $userId = $ioDevice->getUser()->getId();
             $hiddenConfigTranslator->setIdsToIgnore(EntityUtils::mapToIds($ioDevice->getChannels()));
             foreach ($ioDevice->getChannels() as $channel) {
                 $channelDependencies->clearDependencies($channel, true);
@@ -506,7 +519,12 @@ class IODeviceController extends RestController {
                 $em->remove($channel);
             }
             $em->remove($ioDevice);
+            $em->flush();
+            $supLanAclSynchronizer->deviceDeleted($userId, $deviceId);
         });
+        if ($result) {
+            return $result;
+        }
         $this->suplaServer->reconnect();
         $this->suplaServer->userAction('ON-DEVICE-DELETED', $deviceId);
         return new Response('', Response::HTTP_NO_CONTENT);
