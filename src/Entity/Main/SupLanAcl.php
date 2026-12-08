@@ -99,21 +99,32 @@ class SupLanAcl {
         return new SupLanAclStatus($this->status);
     }
 
-    public static function configurationRead(IODeviceChannel $source, IODeviceChannel $destination, string $configurationKey): self {
+    public static function configurationRead(
+        IODeviceChannel $source,
+        IODevice $destinationDevice,
+        IODeviceChannel $configurationChannel,
+        string $configurationKey,
+        ?IODeviceChannel $bindingTargetChannel = null
+    ): self {
         $entry = new self();
-        $entry->user = $destination->getUser();
+        $entry->user = $configurationChannel->getUser();
         $entry->sourceDevice = $source->getIoDevice();
         $entry->sourceChannel = $source;
-        $entry->destinationDevice = $destination->getIoDevice();
+        $entry->destinationDevice = $destinationDevice;
         $entry->origin = SupLanAclOrigin::CONFIGURATION;
-        $entry->configurationChannel = $destination;
+        $entry->configurationChannel = $configurationChannel;
         $entry->configurationKey = $configurationKey;
+        $entry->bindingTargetChannel = $bindingTargetChannel;
         $entry->permissions = 1;
         $entry->status = SupLanAclStatus::ACCEPTED;
         $entry->sourceType = $source->getType()->getId();
         $entry->sourceFunction = $source->getFunction()->getId();
         $entry->createdAt = new DateTime();
         return $entry;
+    }
+
+    public function getBindingTargetChannel(): ?IODeviceChannel {
+        return $this->bindingTargetChannel;
     }
 
     public function getSourceChannel(): IODeviceChannel {

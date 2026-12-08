@@ -239,7 +239,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
         if (array_key_exists('pumpSwitchChannelId', $config)) {
             if ($config['pumpSwitchChannelId']) {
                 Assertion::numeric($config['pumpSwitchChannelId']);
-                $pump = $this->channelIdToChannelFromDevice($subject, $config['pumpSwitchChannelId']);
+                $pump = $this->readReference($subject, (int)$config['pumpSwitchChannelId']);
                 Assertion::true(HvacReferenceCompatibility::compatible($pump, 'pumpSwitchChannelId'));
                 $subject->setUserConfigValue('pumpSwitchChannelId', $pump->getId());
             } else {
@@ -249,7 +249,7 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
         if (array_key_exists('heatOrColdSourceSwitchChannelId', $config)) {
             if ($config['heatOrColdSourceSwitchChannelId']) {
                 Assertion::numeric($config['heatOrColdSourceSwitchChannelId']);
-                $hcsSwitch = $this->channelIdToChannelFromDevice($subject, $config['heatOrColdSourceSwitchChannelId']);
+                $hcsSwitch = $this->readReference($subject, (int)$config['heatOrColdSourceSwitchChannelId']);
                 Assertion::true(HvacReferenceCompatibility::compatible($hcsSwitch, 'heatOrColdSourceSwitchChannelId'));
                 $subject->setUserConfigValue('heatOrColdSourceSwitchChannelId', $hcsSwitch->getId());
             } else {

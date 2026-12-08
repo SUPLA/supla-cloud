@@ -32,7 +32,12 @@ trait Transactional {
     }
 
     public function transactional(callable $function) {
-        $result = $this->entityManager->wrapInTransaction($function);
+        try {
+            $result = $this->entityManager->wrapInTransaction($function);
+        } catch (\Throwable $e) {
+            $this->suplaServer->clearPostponedCommands();
+            throw $e;
+        }
         $this->suplaServer->flushPostponedCommands();
         return $result;
     }

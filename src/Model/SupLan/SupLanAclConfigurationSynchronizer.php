@@ -15,6 +15,7 @@ class SupLanAclConfigurationSynchronizer {
     private const READ_REFERENCES = [
         'mainThermometerChannelId', 'auxThermometerChannelId', 'binarySensorChannelId', 'masterThermostatChannelId',
     ];
+    private const OUTBOUND_READ_BINDINGS = ['pumpSwitchChannelId', 'heatOrColdSourceSwitchChannelId'];
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -26,8 +27,116 @@ class SupLanAclConfigurationSynchronizer {
         if (!$this->entityManager->getConnection()->isTransactionActive()) {
             throw new LogicException('SupLAN configuration synchronization requires a transaction and account lock.');
         }
+        $entriesToRemove = [];
+        $entriesToCreate = [];
+        $pairs = [];
         foreach (self::READ_REFERENCES as $key) {
-            $this->synchronizeReference($channel, $previousConfig, $changes, $functionChanged, $key);
+            $this->synchronizeReference(
+                $channel,
+                $previousConfig,
+                $changes,
+                $functionChanged,
+                $key,
+                $entriesToRemove,
+                $entriesToCreate,
+                $pairs
+            );
+        }
+        foreach (self::OUTBOUND_READ_BINDINGS as $key) {
+            $this->synchronizeBinding(
+                $channel,
+                $previousConfig,
+                $changes,
+                $functionChanged,
+                $key,
+                $entriesToRemove,
+                $entriesToCreate,
+                $pairs
+            );
+        }
+
+        foreach ($entriesToRemove as $entry) {
+            $this->entityManager->remove($entry);
+        }
+        if ($entriesToRemove) {
+            // Free unique configuration slots before inserting retargeted entries.
+            $this->entityManager->flush();
+        }
+        foreach ($entriesToCreate as $entry) {
+            $this->entityManager->persist($entry);
+        }
+        if ($entriesToCreate) {
+            $this->entityManager->flush();
+        }
+
+        uasort($pairs, fn(array $a, array $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        foreach ($pairs as [$sourceId, $destinationId, $create]) {
+            $this->entityManager->getConnection()->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, ?)',
+                [$channel->getUser()->getId(), $sourceId, $destinationId, (int)$create]
+            );
+        }
+    }
+
+    private function synchronizeBinding(
+        IODeviceChannel $channel,
+        array $previousConfig,
+        array $changes,
+        bool $functionChanged,
+        string $key,
+        array &$entriesToRemove,
+        array &$entriesToCreate,
+        array &$pairs
+    ): void {
+        if (
+            !$functionChanged && (!array_key_exists($key, $changes)
+                || ($previousConfig[$key] ?? null) === $channel->getUserConfigValue($key))
+        ) {
+            return;
+        }
+        $entryId = $this->entityManager->getConnection()->fetchOne(
+            'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? FOR UPDATE',
+            [$channel->getId(), $key]
+        );
+        /** @var SupLanAcl|null $entry */
+        $entry = $entryId === false ? null : $this->entityManager->find(SupLanAcl::class, $entryId, LockMode::PESSIMISTIC_WRITE);
+        $target = null;
+        $targetId = !$functionChanged && $this->hvacTranslator->supports($channel) ? $channel->getUserConfigValue($key) : null;
+        if ($targetId) {
+            $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($channel->getUser(), $targetId);
+            if (
+                $candidate->getIoDevice()->getId() !== $channel->getIoDevice()->getId()
+                && HvacReferenceCompatibility::compatible($candidate, $key)
+            ) {
+                $target = $candidate;
+            }
+        }
+        if (
+            $entry && $target
+            && $entry->getSourceChannel()->getId() === $channel->getId()
+            && $entry->getDestinationDevice()->getId() === $target->getIoDevice()->getId()
+            && $entry->getBindingTargetChannel()?->getId() === $target->getId()
+        ) {
+            return;
+        }
+
+        if ($entry) {
+            $sourceId = $entry->getSourceDevice()->getId();
+            $destinationId = $entry->getDestinationDevice()->getId();
+            $this->recordAffectedPair($pairs, $sourceId, $destinationId, false);
+            $entriesToRemove[] = $entry;
+        }
+        if ($target) {
+            $sourceId = $channel->getIoDevice()->getId();
+            $destinationId = $target->getIoDevice()->getId();
+            $this->recordAffectedPair($pairs, $sourceId, $destinationId, true);
+            $entriesToCreate[] = SupLanAcl::configurationRead(
+                source: $channel,
+                destinationDevice: $target->getIoDevice(),
+                configurationChannel: $channel,
+                configurationKey: $key,
+                bindingTargetChannel: $target
+            );
         }
     }
 
@@ -36,7 +145,10 @@ class SupLanAclConfigurationSynchronizer {
         array $previousConfig,
         array $changes,
         bool $functionChanged,
-        string $key
+        string $key,
+        array &$entriesToRemove,
+        array &$entriesToCreate,
+        array &$pairs
     ): void {
         if (
             !$functionChanged && (!array_key_exists($key, $changes)
@@ -48,8 +160,7 @@ class SupLanAclConfigurationSynchronizer {
             return;
         }
 
-        $connection = $this->entityManager->getConnection();
-        $entryId = $connection->fetchOne(
+        $entryId = $this->entityManager->getConnection()->fetchOne(
             'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? FOR UPDATE',
             [$channel->getId(), $key]
         );
@@ -72,39 +183,37 @@ class SupLanAclConfigurationSynchronizer {
             return;
         }
 
-        $pairs = [];
         if ($entry) {
             $oldSource = $entry->getSourceDevice()->getId();
             $oldDestination = $entry->getDestinationDevice()->getId();
-            $pairs["$oldSource:$oldDestination"] = [$oldSource, $oldDestination, false];
-            $this->entityManager->remove($entry);
-            // Doctrine inserts before deletes; release the unique configuration slot first.
-            $this->entityManager->flush();
+            $this->recordAffectedPair($pairs, $oldSource, $oldDestination, false);
+            $entriesToRemove[] = $entry;
         }
         if ($source) {
             $sourceDevice = $source->getIoDevice()->getId();
             $destinationDevice = $channel->getIoDevice()->getId();
-            $pairs["$sourceDevice:$destinationDevice"] = [$sourceDevice, $destinationDevice, true];
-            $this->entityManager->persist(SupLanAcl::configurationRead($source, $channel, $key));
-        }
-        if (!$pairs) {
-            return;
-        }
-        $this->entityManager->flush();
-        uasort($pairs, fn(array $a, array $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
-        foreach ($pairs as [$sourceDevice, $destinationDevice, $create]) {
-            $connection->executeStatement(
-                'CALL supla_suplan_project(?, ?, ?, ?)',
-                [$channel->getUser()->getId(), $sourceDevice, $destinationDevice, (int)$create]
+            $this->recordAffectedPair($pairs, $sourceDevice, $destinationDevice, true);
+            $entriesToCreate[] = SupLanAcl::configurationRead(
+                source: $source,
+                destinationDevice: $channel->getIoDevice(),
+                configurationChannel: $channel,
+                configurationKey: $key
             );
         }
     }
+
+    private function recordAffectedPair(array &$pairs, int $sourceId, int $destinationId, bool $create): void {
+        $key = "$sourceId:$destinationId";
+        $create = $create || ($pairs[$key][2] ?? false);
+        $pairs[$key] = [$sourceId, $destinationId, $create];
+    }
+
     public function sourceFunctionChanged(IODeviceChannel $source): void {
         /** @var SupLanAcl[] $entries */
         $entries = $this->entityManager->createQueryBuilder()
             ->select('a')
             ->from(SupLanAcl::class, 'a')
-            ->where('a.user = :user AND a.sourceChannel = :source')
+            ->where('a.user = :user AND (a.sourceChannel = :source OR a.bindingTargetChannel = :source)')
             ->orderBy('a.sourceDevice')
             ->addOrderBy('a.destinationDevice')
             ->addOrderBy('a.id')
@@ -121,6 +230,15 @@ class SupLanAclConfigurationSynchronizer {
             $pairs["$sourceId:$destinationId"] = [$sourceId, $destinationId];
             if ($entry->getOrigin()->getValue() === SupLanAclOrigin::CONFIGURATION) {
                 $key = $entry->getConfigurationKey();
+                if ($entry->getBindingTargetChannel()?->getId() === $source->getId()) {
+                    if (
+                        $entry->getPermissions() !== 1 || !in_array($key, self::OUTBOUND_READ_BINDINGS, true)
+                        || !HvacReferenceCompatibility::compatible($source, $key)
+                    ) {
+                        $this->entityManager->remove($entry);
+                    }
+                    continue;
+                }
                 if (
                     $entry->getPermissions() !== 1 || !in_array($key, self::READ_REFERENCES, true)
                     || !HvacReferenceCompatibility::compatible($source, $key)

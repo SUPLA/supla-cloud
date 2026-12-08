@@ -7,6 +7,7 @@ use App\DataFixtures\DevicesFixture;
 use App\Entity\EntityUtils;
 use App\Entity\Main\SupLanAcl;
 use App\Enums\ChannelFunction;
+use App\Enums\ChannelConfigChangeScope;
 use App\Enums\ChannelType;
 use App\Enums\IoDeviceFlags;
 use App\EventListener\ApiExceptionHandler;
@@ -17,24 +18,30 @@ use App\Repository\LocationRepository;
 use App\Repository\UserIconRepository;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
+use App\Tests\Integration\Traits\SuplaAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
+use App\Supla\SuplaServerMock;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
+use PHPUnit\Framework\Attributes\Small;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
+#[Small]
 class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestCase {
     use SuplaApiHelper;
     use ResponseAssertions;
+    use SuplaAssertions;
 
     private $user;
     private $device;
     private $hvacChannel;
 
-    protected function initializeDatabaseForTests() {
-        $this->user = $this->createConfirmedUser();
+    /** @before */
+    public function prepareHvacFixture() {
+        $this->user = $this->createConfirmedUser(bin2hex(random_bytes(8)) . '@supla.org');
         $location = $this->createLocation($this->user);
         $this->device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($location);
         $this->flush();
@@ -59,6 +66,667 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         );
         $this->assertEquals($sourceChannelId, $entry['source_channel_id']);
         $this->assertEquals(1, $entry['permissions']);
+    }
+
+    /** @dataProvider sourceFirstRelayReferences */
+    public function testHvacRelayReferenceCreatesExactSourceFirstBinding(string $key, int $function): void {
+        $target = $this->createDevice($this->createLocation($this->user), [
+            [ChannelType::RELAY, $function],
+            [ChannelType::RELAY, $function],
+        ]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => [$key => $relay->getId()],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $entry = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT * FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), $key]
+        );
+        $this->assertEquals($this->device->getId(), $entry['source_device_id']);
+        $this->assertEquals($hvac->getId(), $entry['source_channel_id']);
+        $this->assertEquals($target->getId(), $entry['destination_device_id']);
+        $this->assertEquals($relay->getId(), $entry['binding_target_channel_id']);
+        $this->assertEquals(1, $entry['permissions']);
+        $this->assertSame("\x01" . pack('N', $hvac->getId()) . "\x01", $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
+        ));
+    }
+
+    public static function sourceFirstRelayReferences(): array {
+        return [
+            ['pumpSwitchChannelId', ChannelFunction::PUMPSWITCH],
+            ['heatOrColdSourceSwitchChannelId', ChannelFunction::HEATORCOLDSOURCESWITCH],
+        ];
+    }
+
+    public function testDeletingExactRelayTargetAfterCascadePreservesIndependentRead(): void {
+        $target = $this->createDevice($this->createLocation($this->user), [
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+        ]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField(
+            $target,
+            'flags',
+            IoDeviceFlags::SUPLAN_SUPPORTED | IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION
+        );
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $relay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                 source_type, source_function, created_at)
+             SELECT user_id, source_device_id, source_channel_id, destination_device_id, 2, 1, 2,
+                 source_type, source_function, created_at FROM supla_suplan_acl
+             WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        );
+        $manualId = $connection->lastInsertId();
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
+        );
+
+        $client->apiRequestV3('DELETE', '/api/channels/' . $relay->getId());
+
+        $this->assertStatusCode(204, $client->getResponse());
+        $config = json_decode($connection->fetchOne(
+            'SELECT user_config FROM supla_dev_channel WHERE id = ?',
+            [$hvac->getId()]
+        ), true);
+        $this->assertNull($config['pumpSwitchChannelId']);
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+        $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?', [$manualId]));
+        $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame($peer['canonical_acl'], $after['canonical_acl']);
+        $this->assertEquals($peer['acl_revision'], $after['acl_revision']);
+        $this->assertEquals($peer['change_revision'], $after['change_revision']);
+    }
+
+    public function testRemovingBindingPublishesConfigWhenIndependentReadKeepsAclUnchanged(): void {
+        $target = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $relay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                 source_type, source_function, created_at)
+             SELECT user_id, source_device_id, source_channel_id, destination_device_id, 2, 1, 2,
+                 source_type, source_function, created_at FROM supla_suplan_acl
+             WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        );
+        $manualId = $connection->lastInsertId();
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
+        );
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement('CALL supla_suplan_changed_ack(?, ?, ?)', [
+                $this->user->getId(), $peer['id'], $peer['change_revision'],
+            ]);
+            $connection->commit();
+        } catch (\Throwable $e) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            throw $e;
+        }
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT dirty FROM supla_suplan_peer_state WHERE id = ?',
+            [$peer['id']]
+        ));
+        SuplaServerMock::reset();
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => null],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame($peer['canonical_acl'], $after['canonical_acl']);
+        $this->assertEquals($peer['acl_revision'], $after['acl_revision']);
+        $this->assertEquals($peer['change_revision'], $after['change_revision']);
+        $this->assertEquals(0, $after['dirty']);
+        $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?', [$manualId]));
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,6100,420,%d',
+            $this->user->getId(),
+            $this->device->getId(),
+            $hvac->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC,
+        ));
+    }
+
+    /** @dataProvider sourceFirstRelayReferences */
+    public function testShareDemandRequiresTheExactConfiguredRelay(string $key, int $function): void {
+        $target = $this->createDevice($this->createLocation($this->user), [
+            [ChannelType::RELAY, $function],
+            [ChannelType::RELAY, $function],
+        ]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $otherRelay = $target->getChannels()[1];
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => [$key => $relay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement('CALL supla_suplan_share_demand(?, ?, ?, ?)', [
+                $this->user->getId(), $target->getId(), $hvac->getId(), $otherRelay->getId(),
+            ]);
+            $this->fail('A different relay on the same destination device must not satisfy the binding.');
+        } catch (DriverException $e) {
+            $this->assertStringContainsString('No exact SupLAN binding', $e->getMessage());
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+        }
+
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement('CALL supla_suplan_share_demand(?, ?, ?, ?)', [
+                $this->user->getId(), $target->getId(), $hvac->getId(), $relay->getId(),
+            ]);
+            $connection->commit();
+        } catch (\Throwable $e) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            throw $e;
+        }
+        $this->assertSame(
+            "\x01" . pack('N', $hvac->getId()) . "\x01",
+            $connection->fetchOne(
+                'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+                [$this->device->getId(), $target->getId()]
+            )
+        );
+    }
+
+    public function testRetargetingBindingProjectsBothOldAndNewPairs(): void {
+        $oldTarget = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        $newTarget = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        foreach ([$this->device, $oldTarget, $newTarget] as $device) {
+            EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        }
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $sourceDeviceId = $this->device->getId();
+        $oldRelay = $oldTarget->getChannels()[0];
+        $newRelay = $newTarget->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $sourceDeviceId]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $oldRelay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                 source_type, source_function, created_at)
+             SELECT user_id, source_device_id, source_channel_id, destination_device_id, 2, 1, 2,
+                 source_type, source_function, created_at FROM supla_suplan_acl
+             WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        );
+        $oldPair = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$sourceDeviceId, $oldTarget->getId()]
+        );
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $newRelay->getId()],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $binding = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        );
+        $this->assertEquals($newRelay->getId(), $binding['binding_target_channel_id']);
+        $this->assertEquals($newTarget->getId(), $binding['destination_device_id']);
+        $oldAfter = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$oldPair['id']]);
+        $this->assertSame($oldPair['canonical_acl'], $oldAfter['canonical_acl']);
+        $this->assertEquals($oldPair['acl_revision'], $oldAfter['acl_revision']);
+        $this->assertEquals($oldPair['change_revision'], $oldAfter['change_revision']);
+        $this->assertSame(
+            "\x01" . pack('N', $hvac->getId()) . "\x01",
+            $connection->fetchOne(
+                'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+                [$sourceDeviceId, $newTarget->getId()]
+            )
+        );
+    }
+
+    public function testCrossedBindingRetargetProjectsOnlyFinalAclForEachPair(): void {
+        $pumpDevice = $this->createDevice(
+            $this->createLocation($this->user),
+            [
+                [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+                [ChannelType::RELAY, ChannelFunction::HEATORCOLDSOURCESWITCH],
+            ]
+        );
+        $sourceDevice = $this->device;
+        $hvac = $sourceDevice->getChannels()[2];
+        $hocsDevice = $this->createDevice(
+            $this->createLocation($this->user),
+            [
+                [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+                [ChannelType::RELAY, ChannelFunction::HEATORCOLDSOURCESWITCH],
+            ]
+        );
+        foreach ([$sourceDevice, $pumpDevice, $hocsDevice] as $device) {
+            EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        }
+        $this->flush();
+
+        $pump = $pumpDevice->getChannels()[0];
+        $pumpOnHocsDevice = $hocsDevice->getChannels()[0];
+        $hocs = $hocsDevice->getChannels()[1];
+        $hocsOnPumpDevice = $pumpDevice->getChannels()[1];
+        $sourceDeviceId = $sourceDevice->getId();
+        $pumpDeviceId = $pumpDevice->getId();
+        $hocsDeviceId = $hocsDevice->getId();
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $sourceDeviceId]
+        );
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => [
+                'pumpSwitchChannelId' => $pump->getId(),
+                'heatOrColdSourceSwitchChannelId' => $hocs->getId(),
+            ],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+
+        $peerStates = $connection->fetchAllAssociative(
+            'SELECT * FROM supla_suplan_peer_state
+             WHERE source_device_id = ? AND destination_device_id IN (?, ?)
+             ORDER BY destination_device_id',
+            [$sourceDeviceId, $pumpDeviceId, $hocsDeviceId]
+        );
+        $this->assertCount(2, $peerStates);
+        $connection->beginTransaction();
+        try {
+            foreach ($peerStates as $peer) {
+                $connection->executeStatement('CALL supla_suplan_changed_ack(?, ?, ?)', [
+                    $this->user->getId(),
+                    $peer['id'],
+                    $peer['change_revision'],
+                ]);
+            }
+            $connection->commit();
+        } catch (\Throwable $e) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            throw $e;
+        }
+        $before = [];
+        foreach (
+            $connection->fetchAllAssociative(
+                'SELECT * FROM supla_suplan_peer_state
+             WHERE source_device_id = ? AND destination_device_id IN (?, ?)
+             ORDER BY destination_device_id',
+                [$sourceDeviceId, $pumpDeviceId, $hocsDeviceId]
+            ) as $peer
+        ) {
+            $before[$peer['destination_device_id']] = $peer;
+            $this->assertSame('0', (string)$peer['dirty']);
+        }
+
+        SuplaServerMock::reset();
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => [
+                'pumpSwitchChannelId' => $pumpOnHocsDevice->getId(),
+                'heatOrColdSourceSwitchChannelId' => $hocsOnPumpDevice->getId(),
+            ],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $bindings = $connection->fetchAllAssociative(
+            'SELECT configuration_key, binding_target_channel_id, destination_device_id
+             FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key IN (?, ?)',
+            [$hvac->getId(), 'pumpSwitchChannelId', 'heatOrColdSourceSwitchChannelId']
+        );
+        $bindingsByKey = [];
+        foreach ($bindings as $binding) {
+            $bindingsByKey[$binding['configuration_key']] = $binding;
+        }
+        $this->assertSame((string)$pumpOnHocsDevice->getId(), (string)$bindingsByKey['pumpSwitchChannelId']['binding_target_channel_id']);
+        $this->assertSame((string)$hocsDeviceId, (string)$bindingsByKey['pumpSwitchChannelId']['destination_device_id']);
+        $this->assertSame((string)$hocsOnPumpDevice->getId(), (string)$bindingsByKey['heatOrColdSourceSwitchChannelId']['binding_target_channel_id']);
+        $this->assertSame((string)$pumpDeviceId, (string)$bindingsByKey['heatOrColdSourceSwitchChannelId']['destination_device_id']);
+
+        $after = $connection->fetchAllAssociative(
+            'SELECT * FROM supla_suplan_peer_state
+             WHERE source_device_id = ? AND destination_device_id IN (?, ?)
+             ORDER BY destination_device_id',
+            [$sourceDeviceId, $pumpDeviceId, $hocsDeviceId]
+        );
+        $this->assertCount(2, $after);
+        foreach ($after as $peer) {
+            $previous = $before[$peer['destination_device_id']];
+            foreach (['canonical_acl', 'peer_generation', 'acl_revision', 'change_revision', 'dirty'] as $field) {
+                $this->assertSame((string)$previous[$field], (string)$peer[$field], "$field changed for destination {$peer['destination_device_id']}.");
+            }
+        }
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,6100,420,%d',
+            $this->user->getId(),
+            $sourceDeviceId,
+            $hvac->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC,
+        ));
+    }
+
+    public function testDeletingTargetDeviceDrainsItsBindingPair(): void {
+        $target = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $relay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
+        );
+
+        $client->apiRequestV3('DELETE', '/api/iodevices/' . $target->getId());
+
+        $this->assertStatusCode(204, $client->getResponse());
+        $config = json_decode($connection->fetchOne(
+            'SELECT user_config FROM supla_dev_channel WHERE id = ?',
+            [$hvac->getId()]
+        ), true);
+        $this->assertNull($config['pumpSwitchChannelId']);
+        $this->assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM supla_iodevice WHERE id = ?', [$target->getId()]));
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+        $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame('', $after['canonical_acl']);
+        $this->assertEquals(1, $after['dirty']);
+        $this->assertEquals(1, $after['destination_removed']);
+    }
+
+    public function testTargetFunctionChangeDeletesBindingAndDoesNotRestoreIt(): void {
+        $target = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $relay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                 source_type, source_function, created_at)
+             SELECT user_id, source_device_id, source_channel_id, destination_device_id, 2, 1, 2,
+                 source_type, source_function, created_at FROM supla_suplan_acl
+             WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        );
+        $manualId = $connection->lastInsertId();
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
+        );
+        $client->apiRequestV3('PUT', '/api/channels/' . $relay->getId(), ['functionId' => ChannelFunction::NONE]);
+        $this->assertStatusCode(200, $client->getResponse());
+
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+        $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?', [$manualId]));
+        $config = json_decode($connection->fetchOne(
+            'SELECT user_config FROM supla_dev_channel WHERE id = ?',
+            [$hvac->getId()]
+        ), true);
+        $this->assertNull($config['pumpSwitchChannelId']);
+        $afterFunctionChange = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame($peer['canonical_acl'], $afterFunctionChange['canonical_acl']);
+        $this->assertEquals($peer['acl_revision'], $afterFunctionChange['acl_revision']);
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $relay->getId(), [
+            'functionId' => ChannelFunction::PUMPSWITCH,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, 0)',
+                [$this->user->getId(), $this->device->getId(), $target->getId()]
+            );
+            $connection->commit();
+        } catch (\Throwable $e) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            throw $e;
+        }
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+        $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?', [$manualId]));
+        $afterRestore = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame($peer['canonical_acl'], $afterRestore['canonical_acl']);
+        $this->assertEquals($peer['acl_revision'], $afterRestore['acl_revision']);
+    }
+
+    public function testUnrelatedCloudEditDoesNotAdoptRawJsonPumpTarget(): void {
+        $target = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relayId = $target->getChannels()[0]->getId();
+        $hvac->setUserConfigValue('pumpSwitchChannelId', $relayId);
+        $this->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $config = $configTranslator->getConfig($hvac);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => array_replace($config, ['minOnTimeS' => 60]),
+            'configBefore' => $config,
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertEquals($relayId, $this->freshEntity($hvac)->getUserConfigValue('pumpSwitchChannelId'));
+        $this->assertEquals(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+    }
+
+    public function testBindingRetargetProjectionFailureRollsBackConfigContributionAndPublication(): void {
+        $oldTarget = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        $newTarget = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        foreach ([$this->device, $oldTarget, $newTarget] as $device) {
+            EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        }
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $oldRelay = $oldTarget->getChannels()[0];
+        $newRelay = $newTarget->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $oldRelay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $oldPair = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $oldTarget->getId()]
+        );
+        $connection->executeStatement(
+            'UPDATE supla_suplan_peer_state SET peer_generation = 4294967295, acl_revision = 4294967295 WHERE id = ?',
+            [$oldPair['id']]
+        );
+        SuplaServerMock::reset();
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $newRelay->getId()],
+        ]);
+
+        $this->assertStatusCode(500, $client->getResponse());
+        $this->assertEquals($oldRelay->getId(), $connection->fetchOne(
+            "SELECT JSON_VALUE(user_config, '$.pumpSwitchChannelId') FROM supla_dev_channel WHERE id = ?",
+            [$hvac->getId()]
+        ));
+        $binding = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        );
+        $this->assertEquals($oldRelay->getId(), $binding['binding_target_channel_id']);
+        $this->assertEquals($oldTarget->getId(), $binding['destination_device_id']);
+        $this->assertSame(
+            "\x01" . pack('N', $hvac->getId()) . "\x01",
+            $connection->fetchOne('SELECT canonical_acl FROM supla_suplan_peer_state WHERE id = ?', [$oldPair['id']])
+        );
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? AND destination_device_id = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId', $newTarget->getId()]
+        ));
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $newTarget->getId()]
+        ));
+        $this->assertNoSuplaCommandsExecuted();
+    }
+
+    public function testDeletingRelayTargetWithoutIndependentReadDrainsHvacAcl(): void {
+        $target = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField(
+            $target,
+            'flags',
+            IoDeviceFlags::SUPLAN_SUPPORTED | IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION
+        );
+        $this->flush();
+        $hvac = $this->device->getChannels()[2];
+        $relay = $target->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N', $hvac->getId()), $this->device->getId()]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+            'config' => ['pumpSwitchChannelId' => $relay->getId()],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
+        );
+
+        $client->apiRequestV3('DELETE', '/api/channels/' . $relay->getId());
+
+        $this->assertStatusCode(204, $client->getResponse());
+        $config = json_decode($connection->fetchOne(
+            'SELECT user_config FROM supla_dev_channel WHERE id = ?',
+            [$hvac->getId()]
+        ), true);
+        $this->assertNull($config['pumpSwitchChannelId']);
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), 'pumpSwitchChannelId']
+        ));
+        $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame('', $after['canonical_acl']);
+        $this->assertEquals(1, $after['dirty']);
+        $this->assertGreaterThan($peer['change_revision'], $after['change_revision']);
     }
 
     public static function remoteHvacReadRoles(): array {

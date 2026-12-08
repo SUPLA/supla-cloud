@@ -303,13 +303,19 @@
             />
           </dt>
         </dl>
-        <dl v-if="channel.config.pumpSwitchAvailable && canDisplaySetting('pumpSwitchChannelId')">
+        <dl
+          v-if="
+            (channel.config.pumpSwitchAvailable || devices[channel.iodeviceId]?.flags?.suplanSupported || channel.config.pumpSwitchChannelId) &&
+            canDisplaySetting('pumpSwitchChannelId')
+          "
+        >
           <dd>{{ $t('Pump switch') }}</dd>
           <dt>
             <channels-id-dropdown
               :value="channel.config.pumpSwitchChannelId"
-              :params="`function=PUMPSWITCH&deviceIds=${channel.iodeviceId}`"
+              params="function=PUMPSWITCH"
               :filter="(ch) => isReferenceCandidate(ch, 'pumpSwitchChannelId')"
+              :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
               choose-prompt-i18n="Function disabled"
               :disabled="!canChangeSetting('pumpSwitchChannelId')"
               @input="
@@ -325,13 +331,21 @@
             />
           </dt>
         </dl>
-        <dl v-if="channel.config.heatOrColdSourceSwitchAvailable && canDisplaySetting('heatOrColdSourceSwitchChannelId')">
+        <dl
+          v-if="
+            (channel.config.heatOrColdSourceSwitchAvailable ||
+              devices[channel.iodeviceId]?.flags?.suplanSupported ||
+              channel.config.heatOrColdSourceSwitchChannelId) &&
+            canDisplaySetting('heatOrColdSourceSwitchChannelId')
+          "
+        >
           <dd>{{ $t('Heat or cold source switch') }}</dd>
           <dt>
             <channels-id-dropdown
               :value="channel.config.heatOrColdSourceSwitchChannelId"
-              :params="`function=HEATORCOLDSOURCESWITCH&deviceIds=${channel.iodeviceId}`"
+              params="function=HEATORCOLDSOURCESWITCH"
               :filter="(ch) => isReferenceCandidate(ch, 'heatOrColdSourceSwitchChannelId')"
+              :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
               choose-prompt-i18n="Function disabled"
               :disabled="!canChangeSetting('heatOrColdSourceSwitchChannelId')"
               @input="

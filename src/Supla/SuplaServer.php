@@ -211,6 +211,10 @@ abstract class SuplaServer {
         }
     }
 
+    public function clearPostponedCommands(): void {
+        $this->postponedCommands = [];
+    }
+
     public function deviceAction(IODevice $device, string $commandName, array $params = []): CalcfgActionResult {
         $params = implode(',', array_merge([$device->getUser()->getId(), $device->getId()], $params));
         $command = "$commandName:$params";
