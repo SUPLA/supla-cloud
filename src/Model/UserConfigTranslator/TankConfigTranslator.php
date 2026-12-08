@@ -17,8 +17,6 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 class TankConfigTranslator extends UserConfigTranslator {
-    use ChannelNoToIdTranslator;
-
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly AuthorizationCheckerInterface $authorizationChecker
@@ -206,11 +204,6 @@ class TankConfigTranslator extends UserConfigTranslator {
     }
 
     private function sensorForUser(HasUserConfig $subject, int $channelId): IODeviceChannel {
-        try {
-            return $this->channelIdToChannelFromDevice($subject, $channelId);
-        } catch (\InvalidArgumentException) {
-            // Remote references are resolved within the owner's account below.
-        }
         /** @var IODeviceChannel $candidate */
         try {
             $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
@@ -225,16 +218,18 @@ class TankConfigTranslator extends UserConfigTranslator {
                 $this->entityManager->refresh($subject->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
             }
         }
-        Assertion::false($candidate->isVirtual());
-        Assertion::false($candidate->getIoDevice()->isVirtual());
-        Assertion::false($subject->getIoDevice()->isVirtual());
-        Assertion::true(
-            IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($candidate->getIoDevice()->getFlagsInt())
-            && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($subject->getIoDevice()->getFlagsInt()),
-            'Both devices must support SupLAN.'
-        );
-        if (!$this->authorizationChecker->isGranted(AccessIdSecurityVoter::PERMISSION_NAME, $candidate)) {
-            throw new AccessDeniedException();
+        if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
+            Assertion::false($candidate->isVirtual());
+            Assertion::false($candidate->getIoDevice()->isVirtual());
+            Assertion::false($subject->getIoDevice()->isVirtual());
+            Assertion::true(
+                IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($candidate->getIoDevice()->getFlagsInt())
+                && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($subject->getIoDevice()->getFlagsInt()),
+                'Both devices must support SupLAN.'
+            );
+            if (!$this->authorizationChecker->isGranted(AccessIdSecurityVoter::PERMISSION_NAME, $candidate)) {
+                throw new AccessDeniedException();
+            }
         }
         return $candidate;
     }

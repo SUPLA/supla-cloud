@@ -13,6 +13,7 @@ use App\Enums\IoDeviceFlags;
 use App\EventListener\ApiExceptionHandler;
 use App\Model\Dependencies\ChannelDependencies;
 use App\Model\SupLan\SupLanAclConfigurationSynchronizer;
+use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use App\Repository\LocationRepository;
 use App\Repository\UserIconRepository;
@@ -28,6 +29,8 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 #[Small]
 class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestCase {
@@ -46,6 +49,94 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $this->device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($location);
         $this->flush();
         $this->hvacChannel = $this->device->getChannels()[2];
+    }
+
+    public function testTranslatorCanValidateRemoteReferenceWithoutHttpRequest(): void {
+        $thermometer = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($thermometer, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $authorization = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorization->method('isGranted')->willReturn(true);
+        $translator = new HvacThermostatConfigTranslator($this->getEntityManager(), $authorization);
+        $thermometerId = $thermometer->getChannels()[0]->getId();
+
+        $translator->setConfig($this->hvacChannel, ['mainThermometerChannelId' => $thermometerId]);
+
+        $this->assertSame($thermometerId, $this->hvacChannel->getUserConfigValue('mainThermometerChannelId'));
+        $this->assertEquals(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$this->hvacChannel->getId()]
+        ));
+    }
+
+    public function testTranslatorRejectsUnauthorizedRemoteReferenceWithoutHttpRequest(): void {
+        $thermometer = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($thermometer, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $authorization = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorization->expects($this->once())->method('isGranted')->willReturn(false);
+        $translator = new HvacThermostatConfigTranslator($this->getEntityManager(), $authorization);
+
+        $this->expectException(AccessDeniedException::class);
+        $translator->setConfig($this->hvacChannel, ['mainThermometerChannelId' => $thermometer->getChannels()[0]->getId()]);
+    }
+
+    public function testApiV24CanConfigureAndRemoveRemoteHvacReferences(): void {
+        $thermometer = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        $pump = $this->createDevice($this->createLocation($this->user), [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        foreach ([$this->device, $thermometer, $pump] as $device) {
+            EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        }
+        $this->flush();
+        $thermometerChannel = $thermometer->getChannels()[0];
+        $pumpChannel = $pump->getChannels()[0];
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $this->hvacChannel->getId();
+        $client->apiRequestV24('PUT', $url, ['config' => [
+            'mainThermometerChannelId' => $thermometerChannel->getId(),
+            'pumpSwitchChannelId' => $pumpChannel->getId(),
+        ]]);
+        $this->assertStatusCode(200, $client->getResponse());
+
+        $connection = $this->getEntityManager()->getConnection();
+        $entries = $connection->fetchAllAssociativeIndexed(
+            'SELECT configuration_key, source_channel_id, destination_device_id, binding_target_channel_id
+             FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$this->hvacChannel->getId()]
+        );
+        $this->assertEquals($thermometerChannel->getId(), $entries['mainThermometerChannelId']['source_channel_id']);
+        $this->assertEquals($this->device->getId(), $entries['mainThermometerChannelId']['destination_device_id']);
+        $this->assertNull($entries['mainThermometerChannelId']['binding_target_channel_id']);
+        $this->assertEquals($this->hvacChannel->getId(), $entries['pumpSwitchChannelId']['source_channel_id']);
+        $this->assertEquals($pump->getId(), $entries['pumpSwitchChannelId']['destination_device_id']);
+        $this->assertEquals($pumpChannel->getId(), $entries['pumpSwitchChannelId']['binding_target_channel_id']);
+
+        $client->apiRequestV24('PUT', $url, ['config' => [
+            'mainThermometerChannelId' => null,
+            'pumpSwitchChannelId' => null,
+        ]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertEquals(0, $connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$this->hvacChannel->getId()]
+        ));
+    }
+
+    public function testApiV24RejectsRemoteReferenceWithoutSuplanSupport(): void {
+        $thermometer = $this->createDevice($this->createLocation($this->user), [[ChannelType::THERMOMETER, ChannelFunction::THERMOMETER]]);
+        EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
+            'config' => ['mainThermometerChannelId' => $thermometer->getChannels()[0]->getId()],
+        ]);
+        $this->assertStatusCode(400, $client->getResponse());
+        $this->assertEquals(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$this->hvacChannel->getId()]
+        ));
     }
 
     /** @dataProvider remoteHvacReadRoles */

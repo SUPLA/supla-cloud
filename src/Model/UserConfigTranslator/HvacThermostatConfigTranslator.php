@@ -8,7 +8,6 @@ use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction as CF;
 use App\Enums\IoDeviceFlags;
 use App\Exception\ApiExceptionWithDetails;
-use App\Model\ApiVersions;
 use App\Utils\JsonArrayObject;
 use App\Utils\NumberUtils;
 use Assert\Assert;
@@ -17,7 +16,6 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Annotations as OA;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -75,20 +73,15 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  */
 class HvacThermostatConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
-    use ChannelNoToIdTranslator;
 
     public const PROGRAM_MODE_COOL = 'COOL';
     public const PROGRAM_MODE_HEAT = 'HEAT';
     public const PROGRAM_MODE_HEAT_COOL = 'HEAT_COOL';
 
-    private EntityManagerInterface $entityManager;
-
     public function __construct(
-        EntityManagerInterface $entityManager,
-        private RequestStack $requestStack,
-        private AuthorizationCheckerInterface $authorizationChecker
+        private readonly EntityManagerInterface $entityManager,
+        private readonly AuthorizationCheckerInterface $authorizationChecker
     ) {
-        $this->entityManager = $entityManager;
     }
 
     public function supports(HasUserConfig $subject): bool {
@@ -412,10 +405,6 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
     }
 
     private function readReference(IODeviceChannel $subject, int $channelId): IODeviceChannel {
-        $request = $this->requestStack->getCurrentRequest();
-        if (!$request || !ApiVersions::V3()->isRequestedEqualOrGreaterThan($request)) {
-            return $this->channelIdToChannelFromDevice($subject, $channelId);
-        }
         $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
         if ($this->entityManager->getConnection()->isTransactionActive()) {
             $this->entityManager->refresh($candidate, LockMode::PESSIMISTIC_WRITE);
