@@ -7,16 +7,14 @@ use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
-use App\Enums\IoDeviceFlags;
-use App\Auth\Voter\AccessIdSecurityVoter;
 use Assert\Assert;
 use Assert\Assertion;
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 class TankConfigTranslator extends UserConfigTranslator {
+    use ChannelReferenceTrait;
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly AuthorizationCheckerInterface $authorizationChecker
@@ -201,36 +199,5 @@ class TankConfigTranslator extends UserConfigTranslator {
     private function getSensorSlots(HasUserConfig $subject): array {
         $sensors = $subject->getUserConfigValue('sensors', []);
         return is_array($sensors) && array_is_list($sensors) ? $sensors : [];
-    }
-
-    private function sensorForUser(HasUserConfig $subject, int $channelId): IODeviceChannel {
-        /** @var IODeviceChannel $candidate */
-        try {
-            $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
-        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $exception) {
-            throw new \InvalidArgumentException('Invalid channel ID given: ' . $channelId, previous: $exception);
-        }
-        if ($this->entityManager->getConnection()->isTransactionActive()) {
-            $this->entityManager->refresh($candidate, LockMode::PESSIMISTIC_WRITE);
-            $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
-            $this->entityManager->refresh($candidate->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
-            if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
-                $this->entityManager->refresh($subject->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
-            }
-        }
-        if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
-            Assertion::false($candidate->isVirtual());
-            Assertion::false($candidate->getIoDevice()->isVirtual());
-            Assertion::false($subject->getIoDevice()->isVirtual());
-            Assertion::true(
-                IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($candidate->getIoDevice()->getFlagsInt())
-                && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($subject->getIoDevice()->getFlagsInt()),
-                'Both devices must support SupLAN.'
-            );
-            if (!$this->authorizationChecker->isGranted(AccessIdSecurityVoter::PERMISSION_NAME, $candidate)) {
-                throw new AccessDeniedException();
-            }
-        }
-        return $candidate;
     }
 }

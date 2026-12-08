@@ -4,18 +4,16 @@ namespace App\Model\UserConfigTranslator;
 
 use App\Entity\HasUserConfig;
 use App\Entity\Main\IODeviceChannel;
-use App\Auth\Voter\AccessIdSecurityVoter;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
-use App\Enums\IoDeviceFlags;
 use Assert\Assertion;
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 class ValveConfigTranslator extends UserConfigTranslator {
+    use ChannelReferenceTrait;
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly AuthorizationCheckerInterface $authorizationChecker
@@ -78,36 +76,6 @@ class ValveConfigTranslator extends UserConfigTranslator {
             Assertion::inArray($config['closeValveOnFloodType'], ['ALWAYS', 'ON_CHANGE']);
             $subject->setUserConfigValue('closeValveOnFloodType', $config['closeValveOnFloodType']);
         }
-    }
-
-    private function sensorForUser(IODeviceChannel $subject, int $channelId): IODeviceChannel {
-        try {
-            $sensor = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
-        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $exception) {
-            throw new \InvalidArgumentException('Invalid channel ID given: ' . $channelId, previous: $exception);
-        }
-        if ($this->entityManager->getConnection()->isTransactionActive()) {
-            $this->entityManager->refresh($sensor, LockMode::PESSIMISTIC_WRITE);
-            $sensor = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
-            $this->entityManager->refresh($sensor->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
-            if ($sensor->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
-                $this->entityManager->refresh($subject->getIoDevice(), LockMode::PESSIMISTIC_WRITE);
-            }
-        }
-        if ($sensor->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
-            Assertion::false($sensor->isVirtual());
-            Assertion::false($sensor->getIoDevice()->isVirtual());
-            Assertion::false($subject->getIoDevice()->isVirtual());
-            Assertion::true(
-                IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($sensor->getIoDevice()->getFlagsInt())
-                && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($subject->getIoDevice()->getFlagsInt()),
-                'Both devices must support SupLAN.'
-            );
-            if (!$this->authorizationChecker->isGranted(AccessIdSecurityVoter::PERMISSION_NAME, $sensor)) {
-                throw new AccessDeniedException();
-            }
-        }
-        return $sensor;
     }
 
     public function supports(HasUserConfig $subject): bool {
