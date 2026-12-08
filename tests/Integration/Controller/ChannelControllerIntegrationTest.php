@@ -2150,6 +2150,96 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertSuplaCommandNotExecuted('USER-RECONNECT:1');
     }
 
+    public function testRemoteValveFloodSensorCreatesExactConfigurationReadAndPublishesRelationChange(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient();
+        SuplaServerMock::reset();
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$remoteId]],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $entries = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT configuration_key, source_channel_id, source_device_id, destination_device_id, origin
+             FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        );
+        $this->assertCount(1, $entries);
+        $this->assertSame('floodSensor:0', $entries[0]['configuration_key']);
+        $this->assertSame($remoteId, (int)$entries[0]['source_channel_id']);
+        $this->assertSame($remote->getId(), (int)$entries[0]['source_device_id']);
+        $this->assertSame($device->getId(), (int)$entries[0]['destination_device_id']);
+        $this->assertSame(\App\Enums\SupLanAclOrigin::CONFIGURATION, (int)$entries[0]['origin']);
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,%d,%d,%d',
+            $valve->getUser()->getId(),
+            $device->getId(),
+            $valve->getId(),
+            $valve->getType()->getId(),
+            $valve->getFunction()->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC
+        ));
+        $this->assertSuplaCommandNotExecuted('USER-RECONNECT:1');
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [null, $remoteId]],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$remoteId]],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $movedEntry = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT configuration_key, source_channel_id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        );
+        $this->assertSame('floodSensor:0', $movedEntry['configuration_key']);
+        $this->assertSame($remoteId, (int)$movedEntry['source_channel_id']);
+    }
+
+    public function testAuthorizedRemoteDuplicateDoesNotAuthorizeRawDuplicateInAnotherSlot(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient();
+        $url = '/api/channels/' . $valve->getId();
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$remoteId]]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $valve = $this->freshEntity($valve);
+        $valve->setUserConfigValue('floodSensorChannelIds', [
+            $remoteId,
+            $device->getChannels()[12]->getId(),
+            $remoteId,
+        ]);
+        $this->flush();
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$remoteId, $remoteId]]]);
+
+        $this->assertStatusCode(400, $client->getResponse());
+        $entries = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT configuration_key, source_channel_id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        );
+        $this->assertSame(['configuration_key' => 'floodSensor:0', 'source_channel_id' => $remoteId], [
+            'configuration_key' => $entries[0]['configuration_key'],
+            'source_channel_id' => (int)$entries[0]['source_channel_id'],
+        ]);
+    }
+
     public function testCanChangeValveAndSensorsLocationsIndependently() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $anotherLocation = $this->createLocation($this->user);

@@ -10,11 +10,12 @@ use App\Enums\SupLanAclOrigin;
 use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
 use App\Model\UserConfigTranslator\TankConfigTranslator;
+use App\Model\UserConfigTranslator\ValveConfigTranslator;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 
-class SupLanAclConfigurationSynchronizer {
+readonly class SupLanAclConfigurationSynchronizer {
     private const READ_REFERENCES = [
         'mainThermometerChannelId', 'auxThermometerChannelId', 'binarySensorChannelId', 'masterThermostatChannelId',
     ];
@@ -23,7 +24,8 @@ class SupLanAclConfigurationSynchronizer {
     public function __construct(
         private EntityManagerInterface $entityManager,
         private HvacThermostatConfigTranslator $hvacTranslator,
-        private TankConfigTranslator $tankTranslator
+        private TankConfigTranslator $tankTranslator,
+        private ValveConfigTranslator $valveTranslator
     ) {
     }
 
@@ -36,6 +38,7 @@ class SupLanAclConfigurationSynchronizer {
         $pairs = [];
         $this->synchronizeHvacRelations($channel, $previousConfig, $changes, $functionChanged, $entriesToRemove, $entriesToCreate, $pairs);
         $this->synchronizeTankSlots($channel, $previousConfig, $changes, $functionChanged, $entriesToRemove, $entriesToCreate, $pairs);
+        $this->synchronizeValveSlots($channel, $previousConfig, $changes, $functionChanged, $entriesToRemove, $entriesToCreate, $pairs);
 
         foreach ($entriesToRemove as $entry) {
             $this->entityManager->remove($entry);
@@ -58,6 +61,112 @@ class SupLanAclConfigurationSynchronizer {
                 [$channel->getUser()->getId(), $sourceId, $destinationId, (int)$create]
             );
         }
+    }
+
+    private function synchronizeValveSlots(
+        IODeviceChannel $channel,
+        array $previousConfig,
+        array $changes,
+        bool $functionChanged,
+        array &$entriesToRemove,
+        array &$entriesToCreate,
+        array &$pairs
+    ): void {
+        if (!$functionChanged && !array_key_exists('floodSensorChannelIds', $changes)) {
+            return;
+        }
+        $supportsValveSensors = $this->valveTranslator->supports($channel);
+        if (!$supportsValveSensors && !$functionChanged) {
+            return;
+        }
+        $previousSlots = $previousConfig['floodSensorChannelIds'] ?? [];
+        $currentSlots = $channel->getUserConfigValue('floodSensorChannelIds', []);
+        $previousSlots = is_array($previousSlots) && array_is_list($previousSlots) ? $previousSlots : [];
+        $currentSlots = is_array($currentSlots) && array_is_list($currentSlots) ? $currentSlots : [];
+        foreach (array_unique(array_merge(array_keys($previousSlots), array_keys($currentSlots))) as $index) {
+            $key = "floodSensor:$index";
+            $oldId = $previousSlots[$index] ?? null;
+            $newId = $currentSlots[$index] ?? null;
+            if (!$functionChanged && $oldId === $newId) {
+                continue;
+            }
+            $entryId = $this->entityManager->getConnection()->fetchOne(
+                'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? FOR UPDATE',
+                [$channel->getId(), $key]
+            );
+            /** @var SupLanAcl|null $entry */
+            $entry = $entryId === false ? null : $this->entityManager->find(SupLanAcl::class, $entryId, LockMode::PESSIMISTIC_WRITE);
+            $source = null;
+            if ($supportsValveSensors && is_int($newId) && array_key_exists('floodSensorChannelIds', $changes)) {
+                $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($channel->getUser(), $newId);
+                if (
+                    $candidate->getIoDevice()->getId() !== $channel->getIoDevice()->getId()
+                    && $candidate->getType()->getId() === \App\Enums\ChannelType::SENSORNO
+                    && $candidate->getFunction()->getId() === \App\Enums\ChannelFunction::FLOOD_SENSOR
+                    && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($candidate->getIoDevice()->getFlagsInt())
+                    && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($channel->getIoDevice()->getFlagsInt())
+                    && !$candidate->isVirtual()
+                    && !$candidate->getIoDevice()->isVirtual()
+                    && !$channel->getIoDevice()->isVirtual()
+                ) {
+                    $source = $candidate;
+                }
+            }
+            if (
+                $source
+                && in_array($newId, $previousSlots, true)
+                && !$this->hasTransferableValveOccurrence($channel, $previousSlots, $currentSlots, $newId)
+            ) {
+                $source = null;
+            }
+            if ($entry && $source && $entry->getSourceChannel()->getId() === $source->getId()) {
+                continue;
+            }
+            if ($entry) {
+                $this->recordAffectedPair($pairs, $entry->getSourceDevice()->getId(), $entry->getDestinationDevice()->getId(), false);
+                $entriesToRemove[] = $entry;
+            }
+            if ($source) {
+                $this->recordAffectedPair($pairs, $source->getIoDevice()->getId(), $channel->getIoDevice()->getId(), true);
+                $entriesToCreate[] = SupLanAcl::configurationRead(
+                    source: $source,
+                    destinationDevice: $channel->getIoDevice(),
+                    configurationChannel: $channel,
+                    configurationKey: $key
+                );
+            }
+        }
+    }
+
+    private function hasTransferableValveOccurrence(
+        IODeviceChannel $channel,
+        array $previousSlots,
+        array $currentSlots,
+        int $sourceChannelId
+    ): bool {
+        foreach ($previousSlots as $index => $previousId) {
+            if ($previousId !== $sourceChannelId || ($currentSlots[$index] ?? null) === $sourceChannelId) {
+                continue;
+            }
+            if (
+                $this->entityManager->getConnection()->fetchOne(
+                    'SELECT 1 FROM supla_suplan_acl
+                 WHERE configuration_channel_id = ? AND configuration_key = ?
+                   AND source_channel_id = ? AND destination_device_id = ? AND origin = ?
+                 LIMIT 1',
+                    [
+                    $channel->getId(),
+                    "floodSensor:$index",
+                    $sourceChannelId,
+                    $channel->getIoDevice()->getId(),
+                    \App\Enums\SupLanAclOrigin::CONFIGURATION,
+                    ]
+                )
+            ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function synchronizeHvacRelations(

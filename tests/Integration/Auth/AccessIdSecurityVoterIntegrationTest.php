@@ -18,17 +18,21 @@
 namespace App\Tests\Integration\Auth;
 
 use App\Auth\OAuthScope;
+use App\DataFixtures\DevicesFixture;
 use App\Entity\EntityUtils;
 use App\Entity\Main\AccessID;
 use App\Entity\Main\Location;
 use App\Entity\Main\OAuth\AccessToken;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
+use App\Enums\IoDeviceFlags;
+use App\Enums\ChannelFlags;
 use App\Repository\ApiClientRepository;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
 use DateTime;
+use PHPUnit\Framework\Attributes\Small;
 
 class AccessIdSecurityVoterIntegrationTest extends IntegrationTestCase {
     use SuplaApiHelper;
@@ -81,6 +85,7 @@ class AccessIdSecurityVoterIntegrationTest extends IntegrationTestCase {
         $this->assertEmpty(json_decode($response->getContent(), true));
     }
 
+    /** @small */
     public function testGettingChannelInfoOfChannelIncludedInAccessIdIsSuccessful() {
         $this->accessId->updateLocations([$this->location1]);
         $this->getEntityManager()->persist($this->accessId);
@@ -89,6 +94,38 @@ class AccessIdSecurityVoterIntegrationTest extends IntegrationTestCase {
         $client->request('GET', '/api/channels/1');
         $response = $client->getResponse();
         $this->assertStatusCode(200, $response);
+    }
+
+    /** @small */
+    public function testRawRemoteValveReferenceCannotBeMovedIntoAnAuthorizedSlotOutsideAccessIdScope(): void {
+        $valveDevice = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location1);
+        $valve = $valveDevice->getChannels()[11];
+        $remote = $this->createDevice($this->location2, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        EntityUtils::setField($valveDevice, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $remoteId = $remote->getChannels()[0]->getId();
+        $localId = $valveDevice->getChannels()[12]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [$localId, $remoteId]);
+        $this->accessId->updateLocations([$this->location1]);
+        $this->flush();
+
+        $client = $this->createInsulatedClient(['debug' => false], ['HTTP_AUTHORIZATION' => 'Bearer abc', 'HTTPS' => true]);
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$localId, $remoteId]],
+        ]);
+        $this->assertStatusCode(403, $client->getResponse());
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$remoteId]],
+        ]);
+
+        $this->assertStatusCode(403, $client->getResponse());
+        $this->assertSame([$localId, $remoteId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+        $this->assertSame(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        ));
     }
 
     public function testGettingChannelsListWithOneLocationInAccessId() {

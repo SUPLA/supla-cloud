@@ -18,8 +18,12 @@
 namespace App\Tests\Integration\Model\UserConfigTranslator;
 
 use App\DataFixtures\DevicesFixture;
+use App\Entity\EntityUtils;
 use App\Entity\Main\Location;
 use App\Entity\Main\User;
+use App\Enums\ChannelFunction;
+use App\Enums\ChannelType;
+use App\Enums\IoDeviceFlags;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\SuplaApiHelper;
@@ -75,6 +79,62 @@ class ValveConfigTranslatorIntegrationTest extends IntegrationTestCase {
         $this->assertSame([], $channelIds);
     }
 
+    public function testCanConfigureCompatibleRemoteFloodSensor(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+
+        $this->translator->setConfig($valve, ['floodSensorChannelIds' => [$remote->getChannels()[0]->getId()]]);
+
+        $this->assertSame([$remote->getChannels()[0]->getId()], $valve->getUserConfigValue('floodSensorChannelIds'));
+    }
+
+    public function testRemoteFloodSensorRequiresSupLanOnBothDevices(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+
+        $this->expectExceptionMessage('Both devices must support SupLAN');
+        $this->translator->setConfig($valve, ['floodSensorChannelIds' => [$remote->getChannels()[0]->getId()]]);
+    }
+
+    public function testExistingNonFloodSensorMustBeRemovedBeforeSaving(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $legacyId = $device->getChannels()[4]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [$legacyId]);
+
+        $this->expectExceptionMessage('Only flood sensors can be chosen for valve sensors');
+        $this->translator->setConfig($valve, ['floodSensorChannelIds' => [$legacyId]]);
+    }
+
+    public function testInvalidStoredSensorPreventsUnrelatedConfigChanges(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $valve->setUserConfigValue('floodSensorChannelIds', [$device->getChannels()[4]->getId()]);
+
+        $this->expectExceptionMessage('Only flood sensors can be chosen for valve sensors');
+        $this->translator->setConfig($valve, []);
+    }
+
+    public function testCanRemoveUnchangedRemoteReferenceWithoutConfigurationEntry(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        $remoteId = $remote->getChannels()[0]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [$remoteId]);
+        $this->flush();
+
+        $this->translator->setConfig($valve, ['floodSensorChannelIds' => []]);
+
+        $this->assertSame([], $valve->getUserConfigValue('floodSensorChannelIds'));
+    }
+
     public function testCanRemoveAndShiftAnExistingNonFloodSensorButCannotReAddIt() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $valve = $device->getChannels()[11];
@@ -86,6 +146,16 @@ class ValveConfigTranslatorIntegrationTest extends IntegrationTestCase {
 
         $this->expectExceptionMessage('Only flood sensors can be chosen for valve sensors');
         $this->translator->setConfig($valve, ['floodSensorChannelIds' => [$floodId, $legacyId]]);
+    }
+
+    public function testCannotDuplicateAnUnchangedLegacySensorIntoAnEarlierSlot(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $legacyId = $device->getChannels()[4]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [null, $legacyId]);
+
+        $this->expectExceptionMessage('Only flood sensors can be chosen for valve sensors');
+        $this->translator->setConfig($valve, ['floodSensorChannelIds' => [$legacyId, $legacyId]]);
     }
 
     public function testCantChooseNotBinarySensorForValveSensor() {

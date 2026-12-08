@@ -39,6 +39,16 @@ describe('SupLAN reference candidates', () => {
     expect(isSuplanReferenceCandidate(destination, remote, 'mainThermometerChannelId', {2: devices[2]})).toBe(false);
     expect(isSuplanReferenceCandidate(destination, channel(14, 'RELAY', 'PUMPSWITCH', 3), 'pumpSwitchChannelId', {2: devices[2]})).toBe(false);
   });
+
+  it('allows only remote flood sensors when both devices support SupLAN', () => {
+    const remoteFlood = channel(11, 'SENSORNO', 'FLOOD_SENSOR', 3);
+    const devices = {2: {flags: {suplanSupported: true}}, 3: {flags: {suplanSupported: true}}};
+
+    expect(isSuplanReferenceCandidate(destination, remoteFlood, 'floodSensorChannelIds', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(12, 'SENSORNO', 'SMOKE_SENSOR', 3), 'floodSensorChannelIds', devices)).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, remoteFlood, 'floodSensorChannelIds', {2: devices[2]})).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, remoteFlood, 'floodSensorChannelIds', {})).toBe(false);
+  });
 });
 
 it('allows remote candidates in the four HVAC read selectors', async () => {

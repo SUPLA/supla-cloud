@@ -31,6 +31,7 @@ export function isSuplanReferenceCandidate(destination, candidate, role, devices
         'mainThermometerChannelId',
         'auxThermometerChannelId',
         'binarySensorChannelId',
+        'floodSensorChannelIds',
         'masterThermostatChannelId',
         'pumpSwitchChannelId',
         'heatOrColdSourceSwitchChannelId',
@@ -52,6 +53,8 @@ export function isSuplanReferenceCandidate(destination, candidate, role, devices
       return ['THERMOMETER', 'HUMIDITYANDTEMPSENSOR'].includes(type) && ['THERMOMETER', 'HUMIDITYANDTEMPERATURE'].includes(fn);
     case 'binarySensorChannelId':
       return type === 'SENSORNO' && binaryFunctions.includes(candidate.functionId ?? ChannelFunction[fn]);
+    case 'floodSensorChannelIds':
+      return type === 'SENSORNO' && fn === 'FLOOD_SENSOR';
     case 'masterThermostatChannelId':
       return type === 'HVAC' && ['HVAC_THERMOSTAT', 'HVAC_THERMOSTAT_HEAT_COOL', 'HVAC_THERMOSTAT_DIFFERENTIAL', 'HVAC_DOMESTIC_HOT_WATER'].includes(fn);
     case 'pumpSwitchChannelId':

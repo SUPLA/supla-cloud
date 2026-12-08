@@ -4,6 +4,7 @@ import {setActivePinia} from 'pinia';
 import {reactive} from 'vue';
 import ChannelParamsValveopenclose from '@/channels/params/channel-params-valveopenclose.vue';
 import {useChannelsStore} from '@/stores/channels-store';
+import {useDevicesStore} from '@/stores/devices-store';
 
 describe('ChannelParamsValveopenclose', () => {
   beforeEach(() => {
@@ -17,7 +18,7 @@ describe('ChannelParamsValveopenclose', () => {
       propsData: {channel},
       global: {
         stubs: {
-          ChannelsDropdown: {name: 'ChannelsDropdown', props: ['params'], template: '<button />'},
+          ChannelsDropdown: {name: 'ChannelsDropdown', props: ['params', 'filter'], template: '<button />'},
           SimpleDropdown: true,
           TransitionExpand: true,
           fa: true,
@@ -47,16 +48,47 @@ describe('ChannelParamsValveopenclose', () => {
     wrapper.unmount();
   });
 
+  it('offers compatible remote flood sensors only with persisted flags on both devices', async () => {
+    const flood = {
+      id: 31,
+      iodeviceId: 3,
+      type: {name: 'SENSORNO'},
+      function: {name: 'FLOOD_SENSOR', caption: 'Flood sensor'},
+      connected: false,
+      locationId: 99,
+    };
+    const smoke = {...flood, id: 32, function: {name: 'SMOKE_SENSOR', caption: 'Smoke sensor'}};
+    const channels = useChannelsStore();
+    const devices = useDevicesStore();
+    channels.all = {31: flood, 32: smoke};
+    devices.all[2] = {id: 2, flags: {suplanSupported: true}};
+    devices.all[3] = {id: 3, flags: {suplanSupported: true}};
+    const {channel, wrapper} = mountEditor([], channels.all);
+    const selector = wrapper.findComponent({name: 'ChannelsDropdown'});
+
+    expect(selector.props('params')).toMatchObject({fnc: 'FLOOD_SENSOR'});
+    expect(selector.props('params')).not.toHaveProperty('deviceIds');
+    expect(selector.props('filter')(flood)).toBe(true);
+    expect(selector.props('filter')(smoke)).toBe(false);
+    await selector.vm.$emit('input', flood);
+    expect(channel.config.floodSensorChannelIds).toEqual([31]);
+    await selector.vm.$emit('input', flood);
+    expect(channel.config.floodSensorChannelIds).toEqual([31]);
+    devices.all[3].flags.suplanSupported = false;
+    expect(selector.props('filter')(flood)).toBe(false);
+    wrapper.unmount();
+  });
+
   it('keeps empty slots and order and rejects additions beyond twenty slots', async () => {
     const sensors = Array.from({length: 20}, (_, index) => (index === 1 ? null : index + 10));
     const {channel, wrapper} = mountEditor(sensors, {});
     const selector = wrapper.findComponent({name: 'ChannelsDropdown'});
 
-    await selector.vm.$emit('input', {id: 99, type: {name: 'SENSORNO'}, function: {name: 'FLOOD_SENSOR'}});
+    await selector.vm.$emit('input', {id: 99, iodeviceId: 2, type: {name: 'SENSORNO'}, function: {name: 'FLOOD_SENSOR'}});
     expect(channel.config.floodSensorChannelIds).toHaveLength(20);
     expect(channel.config.floodSensorChannelIds[1]).toBe(99);
 
-    await selector.vm.$emit('input', {id: 100, type: {name: 'SENSORNO'}, function: {name: 'FLOOD_SENSOR'}});
+    await selector.vm.$emit('input', {id: 100, iodeviceId: 2, type: {name: 'SENSORNO'}, function: {name: 'FLOOD_SENSOR'}});
     expect(channel.config.floodSensorChannelIds).toHaveLength(20);
     expect(channel.config.floodSensorChannelIds).not.toContain(100);
     wrapper.unmount();

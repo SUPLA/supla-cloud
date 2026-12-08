@@ -25,7 +25,7 @@
           </div>
         </div>
         <span class="small">{{ $t('Choose many') }}</span>
-        <ChannelsDropdown :hide-none="true" :params="{skipIds: floodSensorsIds, deviceIds: channel.iodeviceId, fnc: 'FLOOD_SENSOR'}" @input="handleNewSensor" />
+        <ChannelsDropdown :hide-none="true" :params="floodSensorParams" :filter="isFloodSensorCandidate" @input="handleNewSensor" />
       </dt>
     </dl>
     <dl v-if="channel.config.closeValveOnFloodType">
@@ -51,10 +51,12 @@
 <script setup>
   import {computed, ref} from 'vue';
   import {useChannelsStore} from '@/stores/channels-store';
+  import {useDevicesStore} from '@/stores/devices-store';
   import ChannelsDropdown from '@/devices/channels-dropdown.vue';
   import {channelTitle} from '@/common/filters';
   import TransitionExpand from '@/common/gui/transition-expand.vue';
   import SimpleDropdown from '@/common/gui/simple-dropdown.vue';
+  import {isSuplanReferenceCandidate} from '@/channels/suplan-reference-candidates';
 
   defineOptions({compatConfig: {MODE: 3}});
 
@@ -64,13 +66,23 @@
   const closeValveOnFloodTypeHelpShown = ref(false);
 
   const channelsStore = useChannelsStore();
+  const devicesStore = useDevicesStore();
 
   const supportFloodSensors = computed(() => props.channel.config.floodSensorChannelIds !== undefined);
   const floodSensorsIds = computed(() => props.channel.config.floodSensorChannelIds || []);
   const floodSensorSlots = computed(() => floodSensorsIds.value.map((id, index) => ({id, index, channel: channelsStore.all[id]})));
+  const floodSensorParams = computed(() => ({
+    skipIds: floodSensorsIds.value,
+    ...(!devicesStore.all[props.channel.iodeviceId]?.flags?.suplanSupported ? {deviceIds: props.channel.iodeviceId} : {}),
+    fnc: 'FLOOD_SENSOR',
+  }));
+
+  function isFloodSensorCandidate(sensor) {
+    return isSuplanReferenceCandidate(props.channel, sensor, 'floodSensorChannelIds', devicesStore.all);
+  }
 
   function handleNewSensor(newSensor) {
-    if (!isFloodSensor(newSensor) || floodSensorsIds.value.includes(newSensor.id)) return;
+    if (!isFloodSensorCandidate(newSensor) || floodSensorsIds.value.includes(newSensor.id)) return;
     const emptySlot = floodSensorsIds.value.indexOf(null);
     if (emptySlot >= 0) {
       props.channel.config.floodSensorChannelIds[emptySlot] = newSensor.id;
