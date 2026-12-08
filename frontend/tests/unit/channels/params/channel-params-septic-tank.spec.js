@@ -4,6 +4,7 @@ import {setActivePinia} from 'pinia';
 import {reactive} from 'vue';
 import ChannelParamsSepticTank from '@/channels/params/channel-params-septic-tank.vue';
 import {useChannelsStore} from '@/stores/channels-store';
+import ChannelFunction from '@/common/enums/channel-function';
 
 describe('ChannelParamsSepticTank', () => {
   beforeEach(() => {
@@ -29,7 +30,7 @@ describe('ChannelParamsSepticTank', () => {
       propsData: {channel},
       global: {
         stubs: {
-          ChannelsDropdown: {name: 'ChannelsDropdown', props: ['disabled', 'params'], template: '<button :disabled="disabled" />'},
+          ChannelsDropdown: {name: 'ChannelsDropdown', props: ['disabled', 'params', 'filter'], template: '<button :disabled="disabled" />'},
           NumberInput: true,
           SimpleDropdown: true,
           Toggler: true,
@@ -75,12 +76,13 @@ describe('ChannelParamsSepticTank', () => {
     wrapper.unmount();
   });
 
-  it('recognizes active local binary sensors without changing the level-sensor picker', () => {
+  it('recognizes active local binary sensors and offers compatible binary sensor functions', () => {
     const channel = channelWith([{channelId: 50, fillLevel: 35}]);
     useChannelsStore().all = {
       50: {
         id: 50,
         iodeviceId: channel.iodeviceId,
+        functionId: ChannelFunction.FLOOD_SENSOR,
         type: {name: 'SENSORNO'},
         function: {name: 'FLOOD_SENSOR', caption: 'Flood sensor'},
       },
@@ -89,7 +91,25 @@ describe('ChannelParamsSepticTank', () => {
     const selector = wrapper.findComponent({name: 'ChannelsDropdown'});
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    expect(selector.props('params')).toMatchObject({fnc: 'CONTAINER_LEVEL_SENSOR', deviceIds: channel.iodeviceId});
+    expect(selector.props('params')).toMatchObject({type: 'SENSORNO', deviceIds: channel.iodeviceId});
+    expect(
+      selector.props('filter')({
+        id: 51,
+        iodeviceId: channel.iodeviceId,
+        functionId: ChannelFunction.SMOKE_SENSOR,
+        type: {name: 'SENSORNO'},
+        function: {name: 'SMOKE_SENSOR'},
+      })
+    ).toBe(true);
+    expect(
+      selector.props('filter')({
+        id: 52,
+        iodeviceId: channel.iodeviceId,
+        functionId: ChannelFunction.NONE,
+        type: {name: 'SENSORNO'},
+        function: {name: 'NONE'},
+      })
+    ).toBe(false);
     wrapper.unmount();
   });
 

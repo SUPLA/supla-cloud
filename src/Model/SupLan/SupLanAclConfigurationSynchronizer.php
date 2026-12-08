@@ -4,9 +4,12 @@ namespace App\Model\SupLan;
 
 use App\Entity\Main\IODeviceChannel;
 use App\Entity\Main\SupLanAcl;
+use App\Enums\ChannelType;
+use App\Enums\IoDeviceFlags;
 use App\Enums\SupLanAclOrigin;
 use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
+use App\Model\UserConfigTranslator\TankConfigTranslator;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
@@ -19,7 +22,8 @@ class SupLanAclConfigurationSynchronizer {
 
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private HvacThermostatConfigTranslator $hvacTranslator
+        private HvacThermostatConfigTranslator $hvacTranslator,
+        private TankConfigTranslator $tankTranslator
     ) {
     }
 
@@ -30,30 +34,8 @@ class SupLanAclConfigurationSynchronizer {
         $entriesToRemove = [];
         $entriesToCreate = [];
         $pairs = [];
-        foreach (self::READ_REFERENCES as $key) {
-            $this->synchronizeReference(
-                $channel,
-                $previousConfig,
-                $changes,
-                $functionChanged,
-                $key,
-                $entriesToRemove,
-                $entriesToCreate,
-                $pairs
-            );
-        }
-        foreach (self::OUTBOUND_READ_BINDINGS as $key) {
-            $this->synchronizeBinding(
-                $channel,
-                $previousConfig,
-                $changes,
-                $functionChanged,
-                $key,
-                $entriesToRemove,
-                $entriesToCreate,
-                $pairs
-            );
-        }
+        $this->synchronizeHvacRelations($channel, $previousConfig, $changes, $functionChanged, $entriesToRemove, $entriesToCreate, $pairs);
+        $this->synchronizeTankSlots($channel, $previousConfig, $changes, $functionChanged, $entriesToRemove, $entriesToCreate, $pairs);
 
         foreach ($entriesToRemove as $entry) {
             $this->entityManager->remove($entry);
@@ -78,7 +60,119 @@ class SupLanAclConfigurationSynchronizer {
         }
     }
 
-    private function synchronizeBinding(
+    private function synchronizeHvacRelations(
+        IODeviceChannel $channel,
+        array $previousConfig,
+        array $changes,
+        bool $functionChanged,
+        array &$entriesToRemove,
+        array &$entriesToCreate,
+        array &$pairs
+    ): void {
+        foreach (self::READ_REFERENCES as $key) {
+            $this->synchronizeHvacReference(
+                $channel,
+                $previousConfig,
+                $changes,
+                $functionChanged,
+                $key,
+                $entriesToRemove,
+                $entriesToCreate,
+                $pairs
+            );
+        }
+        foreach (self::OUTBOUND_READ_BINDINGS as $key) {
+            $this->synchronizeHvacBinding(
+                $channel,
+                $previousConfig,
+                $changes,
+                $functionChanged,
+                $key,
+                $entriesToRemove,
+                $entriesToCreate,
+                $pairs
+            );
+        }
+    }
+
+    private function synchronizeTankSlots(
+        IODeviceChannel $channel,
+        array $previousConfig,
+        array $changes,
+        bool $functionChanged,
+        array &$entriesToRemove,
+        array &$entriesToCreate,
+        array &$pairs
+    ): void {
+        if (
+            !$functionChanged
+            && !array_key_exists('levelSensors', $changes)
+            && !array_key_exists('levelSensorChannelIds', $changes)
+        ) {
+            return;
+        }
+        $supportsTankSensors = $this->tankTranslator->supports($channel);
+        if (!$supportsTankSensors && !$functionChanged) {
+            return;
+        }
+        $previousSlots = $previousConfig['sensors'] ?? [];
+        $currentSlots = $channel->getUserConfigValue('sensors', []);
+        $previousSlots = is_array($previousSlots) && array_is_list($previousSlots) ? $previousSlots : [];
+        $currentSlots = is_array($currentSlots) && array_is_list($currentSlots) ? $currentSlots : [];
+        $keys = array_unique(array_merge(array_keys($previousSlots), array_keys($currentSlots)));
+        foreach ($keys as $index) {
+            $key = "sensor:$index";
+            $oldId = is_array($previousSlots[$index] ?? null) ? ($previousSlots[$index]['channelId'] ?? null) : null;
+            $newId = is_array($currentSlots[$index] ?? null) ? ($currentSlots[$index]['channelId'] ?? null) : null;
+            if (!$functionChanged && $oldId === $newId) {
+                continue;
+            }
+            $entryId = $this->entityManager->getConnection()->fetchOne(
+                'SELECT id FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ? FOR UPDATE',
+                [$channel->getId(), $key]
+            );
+            /** @var SupLanAcl|null $entry */
+            $entry = $entryId === false ? null : $this->entityManager->find(SupLanAcl::class, $entryId, LockMode::PESSIMISTIC_WRITE);
+            $source = null;
+            if (
+                $supportsTankSensors && is_int($newId)
+                && (array_key_exists('levelSensors', $changes) || ($entry && $entry->getSourceChannel()->getId() === $newId))
+            ) {
+                $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($channel->getUser(), $newId);
+                $functions = array_map(fn($function) => $function->getId(), ChannelType::functions()[ChannelType::SENSORNO]);
+                if (
+                    $candidate->getIoDevice()->getId() !== $channel->getIoDevice()->getId()
+                    && $candidate->getType()->getId() === ChannelType::SENSORNO
+                    && in_array($candidate->getFunction()->getId(), $functions, true)
+                    && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($candidate->getIoDevice()->getFlagsInt())
+                    && IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($channel->getIoDevice()->getFlagsInt())
+                    && !$candidate->isVirtual()
+                    && !$candidate->getIoDevice()->isVirtual()
+                    && !$channel->getIoDevice()->isVirtual()
+                ) {
+                    $source = $candidate;
+                }
+            }
+            if ($entry && $source && $entry->getSourceChannel()->getId() === $source->getId()) {
+                continue;
+            }
+            if ($entry) {
+                $this->recordAffectedPair($pairs, $entry->getSourceDevice()->getId(), $entry->getDestinationDevice()->getId(), false);
+                $entriesToRemove[] = $entry;
+            }
+            if ($source) {
+                $this->recordAffectedPair($pairs, $source->getIoDevice()->getId(), $channel->getIoDevice()->getId(), true);
+                $entriesToCreate[] = SupLanAcl::configurationRead(
+                    source: $source,
+                    destinationDevice: $channel->getIoDevice(),
+                    configurationChannel: $channel,
+                    configurationKey: $key
+                );
+            }
+        }
+    }
+
+    private function synchronizeHvacBinding(
         IODeviceChannel $channel,
         array $previousConfig,
         array $changes,
@@ -140,7 +234,7 @@ class SupLanAclConfigurationSynchronizer {
         }
     }
 
-    private function synchronizeReference(
+    private function synchronizeHvacReference(
         IODeviceChannel $channel,
         array $previousConfig,
         array $changes,
@@ -230,6 +324,19 @@ class SupLanAclConfigurationSynchronizer {
             $pairs["$sourceId:$destinationId"] = [$sourceId, $destinationId];
             if ($entry->getOrigin()->getValue() === SupLanAclOrigin::CONFIGURATION) {
                 $key = $entry->getConfigurationKey();
+                if (preg_match('/^sensor:\d+$/', $key)) {
+                    $functions = array_map(fn($function) => $function->getId(), ChannelType::functions()[ChannelType::SENSORNO]);
+                    if (
+                        $entry->getPermissions() !== 1
+                        || $source->getType()->getId() !== ChannelType::SENSORNO
+                        || !in_array($source->getFunction()->getId(), $functions, true)
+                    ) {
+                        $this->entityManager->remove($entry);
+                    } else {
+                        $entry->updateSource($source);
+                    }
+                    continue;
+                }
                 if ($entry->getBindingTargetChannel()?->getId() === $source->getId()) {
                     if (
                         $entry->getPermissions() !== 1 || !in_array($key, self::OUTBOUND_READ_BINDINGS, true)

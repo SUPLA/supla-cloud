@@ -32,8 +32,9 @@
         <span class="small">{{ $t('Choose many') }}</span>
         <ChannelsDropdown
           :hide-none="true"
-          :params="{skipIds: levelSensorsIds, deviceIds: channel.iodeviceId, fnc: 'CONTAINER_LEVEL_SENSOR'}"
+          :params="levelSensorParams"
           :filter="onlyFreeSensors"
+          :sort="(a, b) => (a.iodeviceId !== channel.iodeviceId) - (b.iodeviceId !== channel.iodeviceId)"
           :disabled="!canAddSensor"
           @input="handleNewSensor"
         />
@@ -103,8 +104,9 @@
   import {uniq} from 'lodash';
   import Toggler from '../../common/gui/toggler.vue';
   import {useChannelsDependenciesStore} from '@/stores/channels-dependencies-store';
+  import {useDevicesStore} from '@/stores/devices-store';
   import SimpleDropdown from '@/common/gui/simple-dropdown.vue';
-  import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
+  import {isSuplanReferenceCandidate} from '@/channels/suplan-reference-candidates';
 
   defineOptions({compatConfig: {MODE: 3}});
 
@@ -112,10 +114,11 @@
   const emit = defineEmits('change');
 
   const channelsStore = useChannelsStore();
+  const devicesStore = useDevicesStore();
   const dependenciesStore = useChannelsDependenciesStore();
   const validSensor = (id) => {
     const sensor = channelsStore.all[id];
-    return isHvacReferenceCandidate(props.channel, sensor, 'binarySensorChannelId');
+    return isSuplanReferenceCandidate(props.channel, sensor, 'binarySensorChannelId', devicesStore.all);
   };
   const sensorId = (sensor) => sensor?.channelId;
   const isSensorEntry = (sensor) => sensor !== null && typeof sensor === 'object' && !Array.isArray(sensor);
@@ -128,6 +131,11 @@
   };
 
   const levelSensorsIds = computed(() => props.channel.config.levelSensors?.map(sensorId) || []);
+  const levelSensorParams = computed(() => ({
+    skipIds: levelSensorsIds.value,
+    ...(!devicesStore.all[props.channel.iodeviceId]?.flags?.suplanSupported ? {deviceIds: props.channel.iodeviceId} : {}),
+    type: 'SENSORNO',
+  }));
   const occupiedLevelSensors = computed(() => levelSensorsDef.value.filter((sensor) => sensor?.channelId != null).length);
   const canAddSensor = computed(
     () => occupiedLevelSensors.value < 10 && (levelSensorsDef.value.length < 10 || levelSensorsDef.value.some(isReusableSensorSlot))
@@ -209,7 +217,10 @@
   }
 
   function onlyFreeSensors(sensor) {
-    return dependenciesStore.forChannel(sensor.id).filter((dep) => dep.role === 'levelSensorChannelIds').length === 0;
+    return (
+      isSuplanReferenceCandidate(props.channel, sensor, 'binarySensorChannelId', devicesStore.all) &&
+      dependenciesStore.forChannel(sensor.id).filter((dep) => dep.role === 'levelSensorChannelIds').length === 0
+    );
   }
 
   function rangeLabel(range, alarm) {

@@ -21,13 +21,19 @@ use App\DataFixtures\DevicesFixture;
 use App\Entity\Main\Location;
 use App\Entity\Main\User;
 use App\Enums\ChannelFunction;
+use App\Enums\ChannelConfigChangeScope;
+use App\Enums\ChannelType;
+use App\Enums\IoDeviceFlags;
+use App\Entity\EntityUtils;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\SuplaApiHelper;
+use App\Tests\Integration\Traits\SuplaAssertions;
 
 /** @small */
 class TankConfigTranslatorIntegrationTest extends IntegrationTestCase {
     use SuplaApiHelper;
+    use SuplaAssertions;
 
     private ?SubjectConfigTranslator $translator = null;
     private ?User $user;
@@ -220,6 +226,195 @@ class TankConfigTranslatorIntegrationTest extends IntegrationTestCase {
 
         $this->assertSame($slots, $tank->getUserConfigValue('sensors'));
         $this->assertSame($slots, $this->translator->getConfig($tank)['levelSensors']);
+    }
+
+    public function testCanConfigureCompatibleRemoteBinarySensor(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['levelSensors' => [
+                ['channelId' => $remote->getChannels()[0]->getId(), 'fillLevel' => 40, 'label' => 'remote'],
+            ]],
+        ]);
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame(
+            [['channelId' => $remote->getChannels()[0]->getId(), 'fillLevel' => 40, 'label' => 'remote']],
+            $this->freshEntity($tank)->getUserConfigValue('sensors')
+        );
+    }
+
+    public function testRemoteSlotsForSameChannelHaveIndependentReadContributions(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteChannelId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $tank->getId();
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['levelSensors' => [
+            ['channelId' => $remoteChannelId, 'fillLevel' => 30],
+            ['channelId' => $remoteChannelId, 'fillLevel' => 70],
+        ]]]);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+
+        $connection = $this->getEntityManager()->getConnection();
+        $entries = $connection->fetchAllAssociative(
+            'SELECT configuration_key, source_channel_id FROM supla_suplan_acl
+             WHERE configuration_channel_id = ? ORDER BY configuration_key',
+            [$tank->getId()]
+        );
+        $this->assertSame(['sensor:0', 'sensor:1'], array_column($entries, 'configuration_key'));
+        $this->assertSame([$remoteChannelId, $remoteChannelId], array_column($entries, 'source_channel_id'));
+        $peer = $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$remote->getId(), $device->getId()]
+        );
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['levelSensors' => [
+            ['channelId' => null, 'fillLevel' => 30],
+            ['channelId' => $remoteChannelId, 'fillLevel' => 70],
+        ]]]);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $remaining = $connection->fetchAllAssociative(
+            'SELECT configuration_key, source_channel_id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$tank->getId()]
+        );
+        $this->assertSame([['configuration_key' => 'sensor:1', 'source_channel_id' => $remoteChannelId]], $remaining);
+        $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+        $this->assertSame($peer['canonical_acl'], $after['canonical_acl']);
+        $this->assertSame($peer['acl_revision'], $after['acl_revision']);
+        $this->assertSame($peer['change_revision'], $after['change_revision']);
+        $this->assertSame($peer['dirty'], $after['dirty']);
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,%d,%d,%d',
+            $this->user->getId(),
+            $device->getId(),
+            $tank->getId(),
+            $tank->getType()->getId(),
+            $tank->getFunction()->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC,
+        ));
+        $this->assertSame([
+            ['channelId' => null, 'fillLevel' => 30],
+            ['channelId' => $remoteChannelId, 'fillLevel' => 70],
+        ], $this->freshEntity($tank)->getUserConfigValue('sensors'));
+    }
+
+    public function testClearingRemoteSensorThroughLegacyChannelIdsAliasRemovesItsReadContribution(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteChannelId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $tank->getId();
+        $client->apiRequestV3('PUT', $url, ['config' => ['levelSensors' => [
+            ['channelId' => $remoteChannelId, 'fillLevel' => 40],
+        ]]]);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['levelSensorChannelIds' => []]]);
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame([['channelId' => null, 'fillLevel' => 40]], $this->freshEntity($tank)->getUserConfigValue('sensors'));
+        $this->assertSame(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$tank->getId(), 'sensor:0']
+        ));
+
+        $tank = $this->freshEntity($tank);
+        $tank->setUserConfigValue('sensors', [['channelId' => $remoteChannelId, 'fillLevel' => 50]]);
+        $this->flush();
+        $client->apiRequestV3('PUT', $url, ['config' => ['levelSensorChannelIds' => [$remoteChannelId]]]);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$tank->getId()]
+        ));
+    }
+
+    public function testUnrelatedTankEditDoesNotAdoptRawRemoteSensorReference(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $tank->setUserConfigValue('sensors', [
+            ['channelId' => $remote->getChannels()[0]->getId(), 'fillLevel' => 40, 'diagnostic' => 'raw'],
+        ]);
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['muteAlarmSoundWithoutAdditionalAuth' => true],
+        ]);
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$tank->getId()]
+        ));
+        $this->assertSame(
+            [['channelId' => $remote->getChannels()[0]->getId(), 'fillLevel' => 40, 'diagnostic' => 'raw']],
+            $this->freshEntity($tank)->getUserConfigValue('sensors')
+        );
+    }
+
+    public function testRemoteSensorRequiresSupLanOnBothDevices(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $previousSensors = $tank->getUserConfigValue('sensors');
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['levelSensors' => [
+                ['channelId' => $remote->getChannels()[0]->getId(), 'fillLevel' => 40],
+            ]],
+        ]);
+
+        $this->assertGreaterThanOrEqual(400, $client->getResponse()->getStatusCode());
+        $this->assertLessThan(500, $client->getResponse()->getStatusCode());
+        $this->assertSame($previousSensors, $this->freshEntity($tank)->getUserConfigValue('sensors', []));
+    }
+
+    public function testChangingRemoteSensorFunctionClearsItsSlotAndReadContribution(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), ['config' => ['levelSensors' => [
+            ['channelId' => $remoteId, 'fillLevel' => 40],
+        ]]]);
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $remoteId, ['functionId' => 'NONE']);
+
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame([['channelId' => null, 'fillLevel' => 40]], $this->freshEntity($tank)->getUserConfigValue('sensors'));
+        $this->assertSame(0, $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$tank->getId()]
+        ));
     }
 
     public function testSettingLevelSensors() {

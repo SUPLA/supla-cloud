@@ -1,36 +1,43 @@
 import {describe, expect, it} from 'vitest';
-import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
+import {isSuplanReferenceCandidate} from '@/channels/suplan-reference-candidates';
+import ChannelFunction from '@/common/enums/channel-function';
 import {mount} from '@vue/test-utils';
 import HvacParams from '@/channels/params/channel-params-hvac-thermostat.vue';
 import {createPinia} from 'pinia';
 import {useDevicesStore} from '@/stores/devices-store';
 
-describe('local HVAC reference candidates', () => {
+describe('SupLAN reference candidates', () => {
   const destination = {id: 10, iodeviceId: 2};
-  const channel = (id, type, fn, device = 2) => ({id, iodeviceId: device, type: {name: type}, function: {name: fn}});
+  const channel = (id, type, fn, device = 2) => ({
+    id,
+    iodeviceId: device,
+    type: {name: type},
+    functionId: ChannelFunction[fn],
+    function: {name: fn},
+  });
 
   it('uses the role type and function matrix without enabling remote references', () => {
-    expect(isHvacReferenceCandidate(destination, channel(11, 'THERMOMETER', 'THERMOMETER'), 'mainThermometerChannelId')).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(11, 'THERMOMETERDS18B20', 'THERMOMETER'), 'mainThermometerChannelId')).toBe(false);
-    expect(isHvacReferenceCandidate(destination, channel(11, 'THERMOMETER', 'THERMOMETER', 3), 'mainThermometerChannelId')).toBe(false);
-    expect(isHvacReferenceCandidate(destination, channel(11, 'RELAY', 'PUMPSWITCH'), 'pumpSwitchChannelId')).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(11, 'RELAY2XG5LA1A', 'PUMPSWITCH'), 'pumpSwitchChannelId')).toBe(false);
-    expect(isHvacReferenceCandidate(destination, channel(11, 'SENSORNO', 'NONE'), 'binarySensorChannelId')).toBe(false);
-    expect(isHvacReferenceCandidate(destination, channel(11, 'SENSORNO', 'SMOKE_SENSOR'), 'binarySensorChannelId')).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(10, 'HVAC', 'HVAC_THERMOSTAT'), 'masterThermostatChannelId')).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'THERMOMETER', 'THERMOMETER'), 'mainThermometerChannelId')).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'THERMOMETERDS18B20', 'THERMOMETER'), 'mainThermometerChannelId')).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'THERMOMETER', 'THERMOMETER', 3), 'mainThermometerChannelId')).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'RELAY', 'PUMPSWITCH'), 'pumpSwitchChannelId')).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'RELAY2XG5LA1A', 'PUMPSWITCH'), 'pumpSwitchChannelId')).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'SENSORNO', 'NONE'), 'binarySensorChannelId')).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, channel(11, 'SENSORNO', 'SMOKE_SENSOR'), 'binarySensorChannelId')).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(10, 'HVAC', 'HVAC_THERMOSTAT'), 'masterThermostatChannelId')).toBe(false);
   });
 
   it('allows supported remote HVAC references and source-first bindings only when both devices support SupLAN', () => {
     const remote = channel(11, 'THERMOMETER', 'THERMOMETER', 3);
     const devices = {2: {flags: {suplanSupported: true}}, 3: {flags: {suplanSupported: true}}};
-    expect(isHvacReferenceCandidate(destination, remote, 'mainThermometerChannelId', devices)).toBe(true);
-    expect(isHvacReferenceCandidate(destination, remote, 'auxThermometerChannelId', devices)).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(12, 'SENSORNO', 'SMOKE_SENSOR', 3), 'binarySensorChannelId', devices)).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(13, 'HVAC', 'HVAC_THERMOSTAT', 3), 'masterThermostatChannelId', devices)).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(14, 'RELAY', 'PUMPSWITCH', 3), 'pumpSwitchChannelId', devices)).toBe(true);
-    expect(isHvacReferenceCandidate(destination, channel(15, 'RELAY', 'HEATORCOLDSOURCESWITCH', 3), 'heatOrColdSourceSwitchChannelId', devices)).toBe(true);
-    expect(isHvacReferenceCandidate(destination, remote, 'mainThermometerChannelId', {2: devices[2]})).toBe(false);
-    expect(isHvacReferenceCandidate(destination, channel(14, 'RELAY', 'PUMPSWITCH', 3), 'pumpSwitchChannelId', {2: devices[2]})).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, remote, 'mainThermometerChannelId', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, remote, 'auxThermometerChannelId', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(12, 'SENSORNO', 'SMOKE_SENSOR', 3), 'binarySensorChannelId', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(13, 'HVAC', 'HVAC_THERMOSTAT', 3), 'masterThermostatChannelId', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(14, 'RELAY', 'PUMPSWITCH', 3), 'pumpSwitchChannelId', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, channel(15, 'RELAY', 'HEATORCOLDSOURCESWITCH', 3), 'heatOrColdSourceSwitchChannelId', devices)).toBe(true);
+    expect(isSuplanReferenceCandidate(destination, remote, 'mainThermometerChannelId', {2: devices[2]})).toBe(false);
+    expect(isSuplanReferenceCandidate(destination, channel(14, 'RELAY', 'PUMPSWITCH', 3), 'pumpSwitchChannelId', {2: devices[2]})).toBe(false);
   });
 });
 

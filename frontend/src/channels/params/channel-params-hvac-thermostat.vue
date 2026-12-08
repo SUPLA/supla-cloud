@@ -571,7 +571,7 @@
   import AccordionItem from '@/common/gui/accordion/accordion-item.vue';
   import Toggler from '@/common/gui/toggler.vue';
   import SimpleDropdown from '@/common/gui/simple-dropdown.vue';
-  import {isHvacReferenceCandidate} from '@/channels/hvac/hvac-reference-candidates';
+  import {isSuplanReferenceCandidate} from '@/channels/suplan-reference-candidates';
   import {mapState} from 'pinia';
   import {useDevicesStore} from '@/stores/devices-store';
 
@@ -702,7 +702,7 @@
     },
     methods: {
       isReferenceCandidate(candidate, role) {
-        return isHvacReferenceCandidate(this.channel, candidate, role, this.devices);
+        return isSuplanReferenceCandidate(this.channel, candidate, role, this.devices);
       },
       changeSubfunction(subfunction) {
         this.channel.config.subfunction = subfunction;
