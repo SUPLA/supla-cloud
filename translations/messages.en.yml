@@ -193,6 +193,18 @@ sunrise-after: the sunrise
 sunrise-before: the sunrise
 sunset-after: the sunset
 sunset-before: the sunset
+supLanAclOrigin_CONFIGURATION: Configuration
+supLanAclOrigin_MANUAL: Manual
+supLanAclPermissions_description_ACTION: Allows triggering actions on the channel.
+supLanAclPermissions_description_CONTROL: Allows controlling the channel and includes read access.
+supLanAclPermissions_description_READ: Allows reading the channel state.
+supLanAclPermissions_label_ACTION: Action
+supLanAclPermissions_label_CONTROL: Control
+supLanAclPermissions_label_READ: Read
+supLanAclStatus_ACCEPTED: Accepted
+supLanAclStatus_AUTOMATIC: Automatic
+supLanAclStatus_PENDING: Pending
+supLanAclStatus_REJECTED: Rejected
 tank_alarm_alarmAboveLevel: High level alarm
 tank_alarm_alarmBelowLevel: Low level alarm
 tank_alarm_fullRange_alarmAboveLevel: Alarm at level (and above)

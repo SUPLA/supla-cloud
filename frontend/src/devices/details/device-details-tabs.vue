@@ -38,7 +38,7 @@
         tabs.push({header: 'Notifications', route: 'device.notifications'}); // i18n
       }
       if (props.device.flags?.suplanSupported) {
-        tabs.push({header: 'Resource access', route: 'device.resourceAccess'}); // i18n
+        tabs.push({header: 'Local communication', route: 'device.resourceAccess'}); // i18n
       }
     }
     return tabs;

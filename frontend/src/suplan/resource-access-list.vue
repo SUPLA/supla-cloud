@@ -13,24 +13,24 @@
       </div>
       <div v-if="deepLinkError" class="alert alert-info" role="status">{{ $t(deepLinkError) }}</div>
       <div class="resource-access-filters d-flex flex-wrap align-items-end mb-3">
-        <label class="mr-2">
+        <label>
           {{ $t('Status') }}
           <select id="resource-access-status-filter" v-model="statusFilter" class="form-control">
             <option value="all">{{ $t('All statuses') }}</option>
-            <option value="pending">{{ $t('Pending') }}</option>
+            <option value="pending">{{ $t('Pending') }} ({{ pendingCount }})</option>
             <option value="accepted">{{ $t('Accepted') }}</option>
             <option value="rejected">{{ $t('Rejected') }}</option>
           </select>
         </label>
-        <label class="mr-2">
-          {{ $t('Device') }}
+        <label>
+          {{ $t('Device being granted access') }}
           <select id="resource-access-device-filter" v-model="deviceFilter" class="form-control">
             <option value="all">{{ $t('All devices') }}</option>
             <option v-for="device in devices" :key="device.id" :value="String(device.id)">{{ device.name }}</option>
           </select>
         </label>
-        <label class="mr-2">
-          {{ $t('Permission') }}
+        <label>
+          {{ $t('Permissions') }}
           <select id="resource-access-permission-filter" v-model="permissionFilter" class="form-control">
             <option value="all">{{ $t('All permissions') }}</option>
             <option value="READ">{{ $t('supLanAclPermissions_label_READ') }}</option>
@@ -38,11 +38,12 @@
             <option value="ACTION">{{ $t('supLanAclPermissions_label_ACTION') }}</option>
           </select>
         </label>
-        <button class="btn btn-default pending-filter" :class="{active: statusFilter === 'pending'}" type="button" @click="showPending">
-          {{ $t('{count} pending', {count: pendingCount}) }}
-        </button>
-        <button class="btn btn-default refresh-entries ml-2" type="button" :disabled="loading" @click="refresh">{{ $t('Refresh') }}</button>
-        <span class="small text-muted ml-2">{{ $t('Sorting applies to the loaded list only.') }}</span>
+        <div class="resource-access-actions">
+          <span v-if="totalPendingCount" class="label label-warning pending-count">{{ $t('Pending') }}: {{ totalPendingCount }}</span>
+          <button class="btn btn-default btn-sm refresh-entries" type="button" :disabled="loading" @click="refresh">
+            <fa :icon="faArrowsRotate" /> {{ $t('Refresh') }}
+          </button>
+        </div>
       </div>
       <p v-if="entries.length && !visibleEntries.length" class="text-muted">{{ $t('No entries match the selected filters.') }}</p>
       <EmptyListPlaceholder v-else-if="!entries.length" />
@@ -50,25 +51,13 @@
         <table class="table table-hover">
           <thead>
             <tr>
-              <th :aria-sort="sortAria('source')">
-                <button class="btn btn-link p-0 sort-source" type="button" @click="toggleSort('source')">
-                  {{ $t('Source') }}<span v-if="sortKey === 'source'">{{ sortDirection === 'ascending' ? ' ▲' : ' ▼' }}</span>
-                </button>
-              </th>
-              <th>{{ $t('Destination') }}</th>
-              <th>{{ $t('Permission') }}</th>
+              <th>{{ $t('Source') }}</th>
+              <th>{{ $t('Device being granted access') }}</th>
+              <th>{{ $t('Permissions') }}</th>
               <th>{{ $t('Origin') }}</th>
-              <th :aria-sort="sortAria('status')">
-                <button class="btn btn-link p-0" type="button" @click="toggleSort('status')">
-                  {{ $t('Status') }}<span v-if="sortKey === 'status'">{{ sortDirection === 'ascending' ? ' ▲' : ' ▼' }}</span>
-                </button>
-              </th>
-              <th :aria-sort="sortAria('createdAt')">
-                <button class="btn btn-link p-0" type="button" @click="toggleSort('createdAt')">
-                  {{ $t('Dates') }}<span v-if="sortKey === 'createdAt'">{{ sortDirection === 'ascending' ? ' ▲' : ' ▼' }}</span>
-                </button>
-              </th>
-              <th>{{ $t('Actions') }}</th>
+              <th>{{ $t('Status') }}</th>
+              <th aria-sort="descending">{{ $t('Dates') }}</th>
+              <th class="text-right">{{ $t('Actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -104,27 +93,34 @@
               </td>
               <td>
                 <span class="label" :class="isManual(entry) ? statusClass(entry.status) : 'label-success'">{{
-                  $t(isManual(entry) ? `supLanAclStatus_${String(entry.status).toUpperCase()}` : 'supLanAclOrigin_CONFIGURATION')
+                  $t(isManual(entry) ? `supLanAclStatus_${String(entry.status).toUpperCase()}` : 'supLanAclStatus_AUTOMATIC')
                 }}</span>
               </td>
               <td>
                 <div v-if="entry.createdAt">
-                  <span class="small text-muted">{{ $t('Created') }}:</span> <time :datetime="entry.createdAt">{{ formatDate(entry.createdAt) }}</time>
+                  <span class="small text-muted">{{ $t('Created') }}:</span> <time :datetime="entry.createdAt">{{ formatDateTime(entry.createdAt) }}</time>
                 </div>
                 <div v-if="entry.decidedAt">
-                  <span class="small text-muted">{{ $t('Decided') }}:</span> <time :datetime="entry.decidedAt">{{ formatDate(entry.decidedAt) }}</time>
+                  <span class="small text-muted">{{ $t('Decided') }}:</span> <time :datetime="entry.decidedAt">{{ formatDateTime(entry.decidedAt) }}</time>
                 </div>
               </td>
-              <td class="text-nowrap">
+              <td class="text-nowrap text-right">
                 <template v-if="isManual(entry)">
-                  <button v-if="can(entry, 'approve')" class="btn btn-primary btn-sm mr-1" type="button" :disabled="loading" @click="approvalEntry = entry">
+                  <button v-if="can(entry, 'approve')" class="btn btn-green btn-sm mr-1" type="button" :disabled="loading" @click="approvalEntry = entry">
+                    <fa :icon="faCheck" aria-hidden="true" />
                     {{ String(entry.status).toLowerCase() === 'rejected' ? $t('Reconsider and approve') : $t('Approve') }}
                   </button>
-                  <button v-if="can(entry, 'reject')" class="btn btn-default btn-sm mr-1" type="button" :disabled="loading" @click="mutate('reject', entry)">
-                    {{ $t('Reject') }}
+                  <button
+                    v-if="can(entry, 'reject')"
+                    class="btn btn-red-outline btn-sm mr-1"
+                    type="button"
+                    :disabled="loading"
+                    @click="mutate('reject', entry)"
+                  >
+                    <fa :icon="faXmark" aria-hidden="true" /> {{ $t('Reject') }}
                   </button>
                   <button v-if="can(entry, 'remove')" class="btn btn-danger btn-sm" type="button" :disabled="loading" @click="removeEntry = entry">
-                    {{ $t('Remove') }}
+                    <fa :icon="faTrash" aria-hidden="true" /> {{ $t('Remove') }}
                   </button>
                 </template>
                 <router-link v-else-if="entry.configuration?.channelUrl" class="btn btn-default btn-sm" :to="entry.configuration.channelUrl">{{
@@ -139,7 +135,7 @@
 
     <ModalConfirm
       v-if="approvalEntry"
-      :header="$t('Approve these exact permissions?')"
+      :header="$t('Approve permissions?')"
       :loading="loading"
       @confirm="mutate('approve', approvalEntry)"
       @cancel="approvalEntry = null"
@@ -190,9 +186,11 @@
 <script setup>
   import {computed, nextTick, onMounted, ref, watch} from 'vue';
   import {useRoute} from 'vue-router';
+  import {faArrowsRotate, faCheck, faTrash, faXmark} from '@fortawesome/free-solid-svg-icons';
   import {suplanResourceAccessApi} from '@/api/suplan-resource-access-api';
   import ModalConfirm from '@/common/modal-confirm.vue';
   import EmptyListPlaceholder from '@/common/gui/empty-list-placeholder.vue';
+  import {formatDateTime} from '@/common/filters-date';
   import {i18n} from '@/locale';
   import {useChannelsStore} from '@/stores/channels-store';
   import {configurationFieldLabel} from '@/channels/dependency-labels';
@@ -212,8 +210,6 @@
   const statusFilter = ref('all');
   const deviceFilter = ref('all');
   const permissionFilter = ref('all');
-  const sortKey = ref('');
-  const sortDirection = ref('ascending');
   const selectedEntryId = ref('');
   const deepLinkError = ref('');
   const loading = ref(false);
@@ -238,6 +234,7 @@
     });
     return [...byId.values()].sort((left, right) => left.name.localeCompare(right.name));
   });
+  const totalPendingCount = computed(() => entries.value.filter((entry) => isManual(entry) && String(entry.status || '').toLowerCase() === 'pending').length);
   const pendingCount = computed(
     () =>
       entries.value.filter(
@@ -250,16 +247,7 @@
       const statusMatches = statusFilter.value === 'all' || manualStatus === statusFilter.value;
       return statusMatches && matchesDevice(entry) && matchesPermission(entry);
     });
-    if (!sortKey.value) {
-      return matches;
-    }
-    return [...matches].sort((left, right) => {
-      const leftValue = sortValue(left, sortKey.value);
-      const rightValue = sortValue(right, sortKey.value);
-      const comparison =
-        typeof leftValue === 'number' && typeof rightValue === 'number' ? leftValue - rightValue : String(leftValue).localeCompare(String(rightValue));
-      return sortDirection.value === 'ascending' ? comparison : -comparison;
-    });
+    return matches.sort((left, right) => createdTimestamp(right) - createdTimestamp(left));
   });
 
   const messages = {
@@ -362,31 +350,9 @@
     );
   }
 
-  function showPending() {
-    statusFilter.value = statusFilter.value === 'pending' ? 'all' : 'pending';
-  }
-
-  function toggleSort(key) {
-    if (sortKey.value === key) {
-      sortDirection.value = sortDirection.value === 'ascending' ? 'descending' : 'ascending';
-    } else {
-      sortKey.value = key;
-      sortDirection.value = 'ascending';
-    }
-  }
-
-  function sortAria(key) {
-    return sortKey.value === key ? sortDirection.value : 'none';
-  }
-
-  function sortValue(entry, key) {
-    if (key === 'source') {
-      return entry.source?.deviceName || '';
-    }
-    if (key === 'status') {
-      return String(entry.status || '');
-    }
-    return entry[key] ? new Date(entry[key]).getTime() : 0;
+  function createdTimestamp(entry) {
+    const timestamp = Date.parse(entry.createdAt);
+    return Number.isNaN(timestamp) ? -Infinity : timestamp;
   }
 
   function handleHashNavigation(hash) {
@@ -436,6 +402,7 @@
 
   // i18n: ['supLanAclPermissions_label_READ', 'supLanAclPermissions_label_CONTROL', 'supLanAclPermissions_label_ACTION']
   // i18n: ['supLanAclPermissions_description_READ', 'supLanAclPermissions_description_CONTROL', 'supLanAclPermissions_description_ACTION']
+  // i18n: ['supLanAclStatus_AUTOMATIC']
 
   function statusClass(status) {
     const normalized = String(status || '').toLowerCase();
@@ -481,10 +448,6 @@
     return entry.source?.channelCaption || '—';
   }
 
-  function formatDate(value) {
-    return new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(value));
-  }
-
   watch(
     () => props.deviceId,
     () => {
@@ -505,6 +468,27 @@
 </script>
 
 <style scoped>
+  .resource-access-filters {
+    gap: 0.5rem;
+  }
+
+  .resource-access-filters label {
+    margin-bottom: 0;
+  }
+
+  .resource-access-actions {
+    display: flex;
+    align-items: center;
+    align-self: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .refresh-entries {
+    align-self: center;
+    height: auto;
+  }
+
   .resource-access-selected {
     outline: 2px solid var(--bs-primary, #337ab7);
     outline-offset: -2px;

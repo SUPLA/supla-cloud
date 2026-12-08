@@ -3,6 +3,7 @@ import {flushPromises, mount} from '@vue/test-utils';
 import {readFileSync} from 'node:fs';
 import {createTestingPinia} from '@pinia/testing';
 import {createMemoryHistory, createRouter} from 'vue-router';
+import {DateTime, Settings} from 'luxon';
 import {useChannelsStore} from '@/stores/channels-store';
 import ResourceAccessList from '@/suplan/resource-access-list.vue';
 
@@ -66,6 +67,7 @@ describe('Resource access list', () => {
     expect(wrapper.find('.empty-list-placeholder .empty').text()).toBe('Empty!');
     expect(wrapper.find('.empty-list-placeholder .pe-7s-paint-bucket').exists()).toBe(true);
     expect(wrapper.find('table').exists()).toBe(false);
+    expect(wrapper.find('.pending-count').exists()).toBe(false);
   });
 
   it('shows manual and automatic entries together, with role links and status', async () => {
@@ -84,7 +86,7 @@ describe('Resource access list', () => {
 
     expect(wrapper.find('#resource-access-request-1 td:nth-child(4)').text()).toBe('supLanAclOrigin_MANUAL');
     expect(wrapper.find('#resource-access-automatic-1 td:nth-child(4)').text()).toBe('supLanAclOrigin_CONFIGURATION');
-    expect(wrapper.find('#resource-access-automatic-1 td:nth-child(5)').text()).toBe('supLanAclOrigin_CONFIGURATION');
+    expect(wrapper.find('#resource-access-automatic-1 td:nth-child(5)').text()).toBe('supLanAclStatus_AUTOMATIC');
     expect(wrapper.find('#resource-access-automatic-1 td:nth-child(5) .label-success').exists()).toBe(true);
     expect(wrapper.find('#resource-access-request-1 td:nth-child(5)').text()).toBe('supLanAclStatus_PENDING');
     expect(wrapper.text()).toContain('Source device');
@@ -105,6 +107,27 @@ describe('Resource access list', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(2);
   });
 
+  it('formats both dates using the application locale and time zone', async () => {
+    const previousLocale = Settings.defaultLocale;
+    const previousZone = Settings.defaultZone;
+    try {
+      Settings.defaultLocale = 'pl';
+      Settings.defaultZone = 'Europe/Warsaw';
+      const entry = {...manualEntry, decidedAt: '2026-03-09T12:30:00Z'};
+      const wrapper = mountList({list: vi.fn().mockResolvedValue({items: [entry]})});
+      wrappers.push(wrapper);
+      await flushPromises();
+
+      const dates = wrapper.findAll('tbody time');
+      expect(dates.map((date) => date.text())).toEqual(
+        [entry.createdAt, entry.decidedAt].map((date) => DateTime.fromISO(date).toLocaleString(DateTime.DATETIME_SHORT))
+      );
+    } finally {
+      Settings.defaultLocale = previousLocale;
+      Settings.defaultZone = previousZone;
+    }
+  });
+
   it('displays channel names from the store without showing ACL IDs or sorting the API results', async () => {
     const another = {...manualEntry, id: 'request-2', source: {...manualEntry.source, channelId: 43, channelCaption: '', channelUrl: '/channels/43'}};
     const api = {list: vi.fn().mockResolvedValue({items: [manualEntry, another], nextCursor: null})};
@@ -122,7 +145,7 @@ describe('Resource access list', () => {
     expect(wrapper.find('#resource-access-request-1 td .small router-link-stub[to="/devices/20"]').text()).toBe('Source device');
     expect(wrapper.find('#resource-access-request-2 td router-link-stub[to="/channels/43"]').text()).toBe('Alpha sensor');
     expect(wrapper.text()).not.toContain('#request-1');
-    expect(wrapper.find('thead th').attributes('aria-sort')).toBe('none');
+    expect(wrapper.find('thead th').attributes('aria-sort')).toBeUndefined();
     expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-request-1', 'resource-access-request-2']);
     channels.all[42].caption = 'Updated sensor';
     await flushPromises();
@@ -222,11 +245,11 @@ describe('Resource access list', () => {
 
     expect(wrapper.find('#resource-access-accepted-read td:nth-child(3)').text()).toBe('Granted: Read');
     expect(wrapper.find('#resource-access-pending-control td:nth-child(3)').text()).toBe('Requested: Read, Operate, Act');
-    await wrapper.get('button.btn-primary').trigger('click');
+    await wrapper.get('button.btn-green').trigger('click');
     await flushPromises();
 
     expect(api.act).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Approve these exact permissions?');
+    expect(wrapper.text()).toContain('Approve permissions?');
     expect(wrapper.text()).toContain('Device receiving access (destination):');
     expect(wrapper.text()).toContain('Device/channel being accessed (source):');
     expect(wrapper.find('.modal-confirm').text()).toContain('Destination device');
@@ -306,13 +329,16 @@ describe('Resource access list', () => {
       {...manualEntry, id: 'automatic', origin: 'CONFIGURATION', status: 'ACCEPTED', destination: {...manualEntry.destination, deviceId: 20}},
     ];
     const api = {list: vi.fn().mockResolvedValue({items: entries})};
-    const wrapper = mountList(api, {}, (key, values) => key.replace('{count}', values?.count ?? '{count}'));
+    const wrapper = mountList(api);
     wrappers.push(wrapper);
     await flushPromises();
 
-    expect(wrapper.text()).toContain('3 pending');
+    expect(wrapper.get('.pending-count').text()).toBe('Pending: 3');
+    expect(wrapper.get('.resource-access-actions').text()).toContain('Refresh');
+    expect(wrapper.get('#resource-access-status-filter option[value="pending"]').text()).toBe('Pending (3)');
     await wrapper.get('#resource-access-device-filter').setValue('20');
-    expect(wrapper.text()).toContain('2 pending');
+    expect(wrapper.get('.pending-count').text()).toBe('Pending: 3');
+    expect(wrapper.get('#resource-access-status-filter option[value="pending"]').text()).toBe('Pending (2)');
     expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
       'resource-access-source-pending-read',
       'resource-access-destination-pending-control',
@@ -321,7 +347,7 @@ describe('Resource access list', () => {
     ]);
 
     await wrapper.get('#resource-access-permission-filter').setValue('READ');
-    expect(wrapper.text()).toContain('2 pending');
+    expect(wrapper.get('#resource-access-status-filter option[value="pending"]').text()).toBe('Pending (2)');
     expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
       'resource-access-source-pending-read',
       'resource-access-destination-pending-control',
@@ -329,11 +355,11 @@ describe('Resource access list', () => {
     ]);
 
     await wrapper.get('#resource-access-status-filter').setValue('rejected');
-    expect(wrapper.text()).toContain('2 pending');
+    expect(wrapper.get('#resource-access-status-filter option[value="pending"]').text()).toBe('Pending (2)');
     expect(wrapper.findAll('tbody tr')).toHaveLength(0);
     await wrapper.get('#resource-access-status-filter').setValue('all');
     await wrapper.get('#resource-access-permission-filter').setValue('all');
-    await wrapper.get('button.pending-filter').trigger('click');
+    await wrapper.get('#resource-access-status-filter').setValue('pending');
     expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
       'resource-access-source-pending-read',
       'resource-access-destination-pending-control',
@@ -341,23 +367,23 @@ describe('Resource access list', () => {
     expect(api.list).toHaveBeenCalledOnce();
   });
 
-  it('sorts the currently loaded entries and marks the active sort direction', async () => {
+  it('shows the newest entries first without sortable table headers', async () => {
     const entries = [
-      {...manualEntry, id: 'zulu', source: {...manualEntry.source, deviceName: 'Zulu'}},
-      {...manualEntry, id: 'alpha', source: {...manualEntry.source, deviceName: 'Alpha'}},
+      {...manualEntry, id: 'older', createdAt: '2026-03-08T10:00:00Z'},
+      {...manualEntry, id: 'undated', createdAt: null},
+      {...manualEntry, id: 'newer', createdAt: '2026-03-09T10:00:00Z'},
     ];
     const wrapper = mountList({list: vi.fn().mockResolvedValue({items: entries})});
     wrappers.push(wrapper);
     await flushPromises();
 
-    await wrapper.get('button.sort-source').trigger('click');
-    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-alpha', 'resource-access-zulu']);
-    expect(wrapper.get('thead th:nth-child(1)').attributes('aria-sort')).toBe('ascending');
-    expect(wrapper.get('thead th:nth-child(5)').attributes('aria-sort')).toBe('none');
-    expect(wrapper.get('thead th:nth-child(6)').attributes('aria-sort')).toBe('none');
-    expect(wrapper.get('button.sort-source').attributes('aria-sort')).toBeUndefined();
-    expect(wrapper.findAll('thead button').every((button) => button.attributes('aria-sort') === undefined)).toBe(true);
-    expect(wrapper.text()).toContain('Sorting applies to the loaded list only.');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
+      'resource-access-newer',
+      'resource-access-older',
+      'resource-access-undated',
+    ]);
+    expect(wrapper.get('thead th:nth-child(6)').attributes('aria-sort')).toBe('descending');
+    expect(wrapper.findAll('thead button')).toHaveLength(0);
   });
 
   it('selects and scrolls to an entry addressed by its resource-access hash', async () => {
@@ -530,7 +556,7 @@ describe('Resource access list', () => {
     const wrapper = mountList(api);
     wrappers.push(wrapper);
     await flushPromises();
-    await wrapper.get('button.btn-primary').trigger('click');
+    await wrapper.get('button.btn-green').trigger('click');
     await wrapper.get('.modal-confirm .confirm').trigger('click');
     await flushPromises();
 
@@ -567,7 +593,7 @@ describe('Resource access list', () => {
     const wrapper = mountList(api);
     wrappers.push(wrapper);
     await flushPromises();
-    await wrapper.get('button.btn-primary').trigger('click');
+    await wrapper.get('button.btn-green').trigger('click');
     await wrapper.get('.modal-confirm .confirm').trigger('click');
     await flushPromises();
     await wrapper

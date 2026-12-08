@@ -62,10 +62,10 @@ describe('device default tab', () => {
     [false, false, false],
     [true, true, false],
     [true, false, false],
-  ])('shows resource access for locked=%s and SupLAN=%s: %s', async (locked, suplanSupported, visible) => {
+  ])('shows local communication for locked=%s and SupLAN=%s: %s', async (locked, suplanSupported, visible) => {
     const device = {id: 5, locked, flags: {suplanSupported}, relationsCount: {managedNotifications: 0}};
     const {router, wrapper} = await setup(device, '/devices/5/resource-access');
-    expect(wrapper.findAll('router-link-stub').some((link) => link.text() === 'Resource access')).toBe(visible);
+    expect(wrapper.findAll('router-link-stub').some((link) => link.text() === 'Local communication')).toBe(visible);
     expect(router.currentRoute.value.name).toBe(visible ? 'device.resourceAccess' : locked ? 'device.unlock' : 'device.channels');
     wrapper.unmount();
   });

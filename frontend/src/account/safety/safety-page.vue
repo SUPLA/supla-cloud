@@ -10,7 +10,7 @@
               {{ $t('Security log') }}
             </router-link>
             <router-link :to="{name: 'safety.resourceAccess'}" class="btn">
-              {{ $t('Resource access') }}
+              {{ $t('Local communication') }}
             </router-link>
             <router-link :to="{name: 'safety.accessTokens'}" class="btn">
               {{ $t('Active sessions') }}
