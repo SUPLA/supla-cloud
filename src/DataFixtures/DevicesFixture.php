@@ -32,6 +32,7 @@ use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use App\Enums\IoDeviceFlags;
 use App\Enums\SupLanAclOrigin;
+use App\Enums\SupLanAclPermissions;
 use App\Enums\SupLanAclStatus;
 use App\Tests\AnyFieldSetter;
 use DateTime;
@@ -832,7 +833,7 @@ class DevicesFixture extends SuplaFixture {
             $suplanGate->getChannels()[2],
             $hvac,
             SupLanAclStatus::PENDING,
-            1,
+            SupLanAclPermissions::READ,
             null
         );
         $this->createManualResourceAccessExample(
@@ -840,8 +841,62 @@ class DevicesFixture extends SuplaFixture {
             $hvac->getChannels()[0],
             $septic,
             SupLanAclStatus::REJECTED,
-            1,
+            SupLanAclPermissions::READ,
             new DateTime('-1 day')
+        );
+
+        $gateChannel = $suplanGate->getChannels()[0];
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $gateChannel,
+            $hvac,
+            SupLanAclStatus::ACCEPTED,
+            SupLanAclPermissions::READ,
+            new DateTime('-12 hours')
+        );
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $gateChannel,
+            $hvac,
+            SupLanAclStatus::PENDING,
+            SupLanAclPermissions::CONTROL,
+            null,
+            true
+        );
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $gateChannel,
+            $septic,
+            SupLanAclStatus::REJECTED,
+            SupLanAclPermissions::CONTROL,
+            new DateTime('-6 hours'),
+            true
+        );
+
+        /** @var IODevice $sonoff */
+        $sonoff = $this->getReference(self::DEVICE_SONOFF, IODevice::class);
+        AnyFieldSetter::set($sonoff, [
+            'flags' => $sonoff->getFlagsInt() | IoDeviceFlags::SUPLAN_SUPPORTED,
+        ]);
+        $this->entityManager->persist($sonoff);
+        $actionChannel = $sonoff->getChannels()[2];
+        $this->createManualResourceAccessExample(
+            $sonoff,
+            $actionChannel,
+            $hvac,
+            SupLanAclStatus::PENDING,
+            SupLanAclPermissions::ACTION,
+            null,
+            true
+        );
+        $this->createManualResourceAccessExample(
+            $sonoff,
+            $actionChannel,
+            $septic,
+            SupLanAclStatus::REJECTED,
+            SupLanAclPermissions::READ | SupLanAclPermissions::ACTION,
+            new DateTime('-3 hours'),
+            true
         );
     }
 
@@ -851,7 +906,8 @@ class DevicesFixture extends SuplaFixture {
         IODevice $destinationDevice,
         int $status,
         int $permissions,
-        ?DateTime $decidedAt
+        ?DateTime $decidedAt,
+        bool $peerRequested = false
     ): void {
         $entry = AnyFieldSetter::set(new SupLanAcl(), [
             'user' => $sourceDevice->getUser(),
@@ -864,13 +920,13 @@ class DevicesFixture extends SuplaFixture {
             'bindingTargetChannel' => null,
             'permissions' => $permissions,
             'status' => $status,
-            'peerRequested' => false,
+            'peerRequested' => $peerRequested,
             'sourceType' => $sourceChannel->getType()->getId(),
             'sourceFunction' => $sourceChannel->getFunction()->getId(),
             'revision' => $decidedAt ? 2 : 1,
             'createdAt' => new DateTime('-2 days'),
             'decidedAt' => $decidedAt,
-            'openRequest' => true,
+            'openRequest' => $status === SupLanAclStatus::ACCEPTED ? null : true,
         ]);
         $this->entityManager->persist($entry);
     }

@@ -14,6 +14,7 @@ use App\Auth\Voter\AccessIdSecurityVoter;
 use App\Auth\SuplaOAuth2Authenticator;
 use App\Entity\Main\SupLanAcl;
 use App\Enums\SupLanAclOrigin;
+use App\Enums\SupLanAclPermissions;
 use App\Enums\SupLanAclStatus;
 use App\Enums\IoDeviceFlags;
 use App\Model\Transactional;
@@ -23,6 +24,7 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use FOS\RestBundle\Controller\Annotations as Rest;
+use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,6 +33,17 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * @OA\Schema(
+ *   schema="ResourceAccessEntry",
+ *   @OA\Property(property="id", type="integer"),
+ *   @OA\Property(property="origin", type="string", enum={"CONFIGURATION", "MANUAL"}),
+ *   @OA\Property(property="permissions", type="array", description="CONTROL also includes READ.", @OA\Items(type="string", enum={"READ", "CONTROL", "ACTION"})),
+ *   @OA\Property(property="status", type="string", enum={"pending", "accepted", "rejected"}),
+ *   @OA\Property(property="revision", type="integer"),
+ *   @OA\Property(property="actions", type="array", @OA\Items(type="string"))
+ * )
+ */
 class SupLanController extends RestController {
     use Transactional;
 
@@ -43,6 +56,15 @@ class SupLanController extends RestController {
     /**
      * @Rest\Get("/resource-access", name="resourceAccess_list")
      * @Security("is_granted('ROLE_CHANNELS_R') and is_granted('ROLE_IODEVICES_R')")
+     * @OA\Get(
+     *   path="/resource-access",
+     *   @OA\Parameter(name="deviceId", in="query", @OA\Schema(type="integer")),
+     *   @OA\Parameter(name="status", in="query", @OA\Schema(type="string", enum={"pending", "accepted", "rejected"})),
+     *   @OA\Parameter(name="permission", in="query", @OA\Schema(type="string", enum={"READ", "CONTROL", "ACTION"})),
+     *   @OA\Response(response=200, description="Resource access entries",
+     *     @OA\JsonContent(type="object", @OA\Property(property="items", type="array", @OA\Items(ref="#/components/schemas/ResourceAccessEntry")))
+     *   )
+     * )
      */
     public function listAction(Request $request): JsonResponse {
         $statusFilter = $request->query->get('status');
@@ -109,11 +131,11 @@ class SupLanController extends RestController {
             $builder->andWhere('a.status = :status')->setParameter('status', $status);
         }
         if ($permission !== null) {
-            $matchingMasks = [
+            $matchingMasks = match ($permission) {
                 'READ' => [1, 2, 3, 5, 6, 7],
                 'CONTROL' => [2, 3, 6, 7],
                 'ACTION' => [4, 5, 6, 7],
-            ][$permission];
+            };
             $builder->andWhere('a.permissions IN (:matchingMasks)')->setParameter('matchingMasks', $matchingMasks);
         }
         $entries = $builder->getQuery()->getResult();
@@ -125,20 +147,47 @@ class SupLanController extends RestController {
     /**
      * @Rest\Post("/resource-access/{entry}/{action}", requirements={"entry"="\d+", "action"="approve|reject|remove"}, name="resourceAccess_action")
      * @Security("entry.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('ROLE_IODEVICES_RW')")
+     * @OA\Post(
+     *   path="/resource-access/{entry}/{action}",
+     *   @OA\Parameter(name="entry", in="path", required=true, @OA\Schema(type="integer")),
+     *   @OA\Parameter(name="action", in="path", required=true, @OA\Schema(type="string", enum={"approve", "reject", "remove"})),
+     *   @OA\RequestBody(required=true, @OA\JsonContent(
+     *     required={"expectedStatus", "permissions", "revision"},
+     *     @OA\Property(property="expectedStatus", type="string", enum={"pending", "accepted", "rejected"}),
+     *     @OA\Property(property="permissions", type="array", description="Exact expected permissions as returned by the API; include READ whenever CONTROL is present.", @OA\Items(type="string", enum={"READ", "CONTROL", "ACTION"})),
+     *     @OA\Property(property="revision", type="integer")
+     *   )),
+     *   @OA\Response(response=200, description="Updated resource access entry", @OA\JsonContent(ref="#/components/schemas/ResourceAccessEntry")),
+     *   @OA\Response(response=204, description="Resource access entry removed"),
+     *   @OA\Response(response=409, description="Snapshot is stale")
+     * )
      */
     public function actionAction(SupLanAcl $entry, string $action, Request $request): Response {
-        $data = json_decode($request->getContent(), true);
+        $content = $request->getContent();
+        $rawData = json_decode($content);
+        $data = json_decode($content, true);
         Assertion::isArray($data);
         Assertion::keyIsset($data, 'expectedStatus');
         Assertion::keyIsset($data, 'permissions');
         Assertion::keyIsset($data, 'revision');
-        Assertion::integer($data['permissions']);
+        if (
+            !is_object($rawData)
+            || !property_exists($rawData, 'permissions')
+            || !is_array($rawData->permissions)
+        ) {
+            throw new BadRequestHttpException('Permissions must be a JSON array.');
+        }
+        try {
+            $expectedPermissions = SupLanAclPermissions::maskFromInput($data['permissions']);
+        } catch (\InvalidArgumentException $exception) {
+            throw new BadRequestHttpException($exception->getMessage(), $exception);
+        }
         Assertion::integer($data['revision']);
         $expectedStatus = SupLanAclStatus::fromString((string)$data['expectedStatus'])->getValue();
         $user = $this->getUser();
         $id = $entry->getId();
         try {
-            $this->transactionWithAccountLock($user, function () use ($entry, $id, $action, $data, $expectedStatus, $user): void {
+            $this->transactionWithAccountLock($user, function () use ($entry, $id, $action, $data, $expectedStatus, $expectedPermissions, $user): void {
                 $lockedEntry = $this->resourceAccessEntityManager->createQuery(sprintf("SELECT a FROM %s a WHERE a.id = :id", SupLanAcl::class))
                     ->setParameter('id', $id)
                     ->setLockMode(LockMode::PESSIMISTIC_WRITE)
@@ -162,7 +211,7 @@ class SupLanController extends RestController {
                 }
                 if (
                     $status !== $expectedStatus
-                    || $permissions !== (int)$data['permissions']
+                    || SupLanAclPermissions::semanticMask($permissions) !== SupLanAclPermissions::semanticMask($expectedPermissions)
                     || $revision !== (int)$data['revision']
                 ) {
                     throw new ConflictHttpException(json_encode(['refreshRequired' => true]));
@@ -301,7 +350,7 @@ class SupLanController extends RestController {
                     'channelUrl' => '/channels/' . $bindingTarget->getId(),
                 ] : null,
             ] : null,
-            'permissions' => $entry->getPermissions(),
+            'permissions' => SupLanAclPermissions::namesForMask($entry->getPermissions()),
             'status' => strtolower($status),
             'createdAt' => $entry->getCreatedAt()->format(DATE_ATOM),
             'decidedAt' => $entry->getDecidedAt()?->format(DATE_ATOM),

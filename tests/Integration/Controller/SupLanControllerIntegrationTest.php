@@ -94,10 +94,94 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         self::assertCount(1, $content['items']);
         self::assertSame($this->entryId, $content['items'][0]['id']);
         self::assertSame('MANUAL', $content['items'][0]['origin']);
+        self::assertSame(['READ'], $content['items'][0]['permissions']);
         self::assertSame('pending', $content['items'][0]['status']);
         self::assertSame(['approve', 'reject', 'remove'], $content['items'][0]['actions']);
         self::assertArrayNotHasKey('peerRequested', $content['items'][0]);
         self::assertArrayNotHasKey('nextCursor', $content);
+    }
+
+    public function testListReturnsPermissionNamesAndControlImpliesRead() {
+        $connection = $this->getEntityManager()->getConnection();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('GET', '/api/resource-access?deviceId=' . $this->destinationDevice->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        self::assertSame(['READ'], json_decode($client->getResponse()->getContent(), true)['items'][0]['permissions']);
+
+        foreach ([2 => ['READ', 'CONTROL'], 4 => ['ACTION']] as $mask => $expected) {
+            $connection->executeStatement('UPDATE supla_suplan_acl SET permissions = ? WHERE id = ?', [$mask, $this->entryId]);
+            $client->apiRequestV24('GET', '/api/resource-access?deviceId=' . $this->destinationDevice->getId());
+            $this->assertStatusCode(200, $client->getResponse());
+            self::assertSame($expected, json_decode($client->getResponse()->getContent(), true)['items'][0]['permissions']);
+        }
+        $connection->executeStatement('UPDATE supla_suplan_acl SET permissions = 1 WHERE id = ?', [$this->entryId]);
+    }
+
+    public function testActionsAcceptPermissionNamesAndCompareControlSemantically() {
+        $this->createRequestFixture();
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement('UPDATE supla_suplan_acl SET permissions = 2 WHERE id = ?', [$this->entryId]);
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['CONTROL', 'READ'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $result = json_decode($client->getResponse()->getContent(), true);
+        self::assertSame(['READ', 'CONTROL'], $result['permissions']);
+        self::assertSame(2, (int)$connection->fetchOne(
+            'SELECT permissions FROM supla_suplan_acl WHERE id = ?',
+            [$this->entryId]
+        ));
+    }
+
+    public function testActionsRejectUnknownPermissionNamesWithoutMutation() {
+        $client = $this->createAuthenticatedClient($this->user);
+        foreach ([['READ', 'UNKNOWN'], ['READ', 'READ'], ['CONTROL'], [], 1, ['READ' => 'READ']] as $permissions) {
+            $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
+                'expectedStatus' => 'pending',
+                'permissions' => $permissions,
+                'revision' => 1,
+            ]);
+            $this->assertStatusCode(400, $client->getResponse());
+        }
+        self::assertSame(1, (int)$this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT status FROM supla_suplan_acl WHERE id = ?',
+            [$this->entryId]
+        ));
+    }
+
+    public function testActionsRequirePermissionsToBeAJsonArray() {
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24(
+            'POST',
+            '/api/resource-access/' . $this->entryId . '/approve',
+            '{"expectedStatus":"pending","permissions":{"0":"READ"},"revision":1}'
+        );
+        $this->assertStatusCode(400, $client->getResponse());
+        self::assertSame(1, (int)$this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT status FROM supla_suplan_acl WHERE id = ?',
+            [$this->entryId]
+        ));
+    }
+
+    public function testActionsAcceptUnorderedReadAndActionPermissionSet() {
+        $this->createRequestFixture();
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement('UPDATE supla_suplan_acl SET permissions = 5 WHERE id = ?', [$this->entryId]);
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/reject', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['ACTION', 'READ'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $result = json_decode($client->getResponse()->getContent(), true);
+        self::assertSame(['READ', 'ACTION'], $result['permissions']);
+        self::assertSame('rejected', $result['status']);
     }
 
     public function testListReturnsAllEntriesWithoutPagination() {
@@ -142,7 +226,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
     public function testActionRejectsMissingAndOtherUsersEntries() {
         $otherUser = $this->createConfirmedUser(bin2hex(random_bytes(8)) . '@supla.org');
         $client = $this->createAuthenticatedClient($otherUser);
-        $snapshot = ['expectedStatus' => 'pending', 'permissions' => 1, 'revision' => 1];
+        $snapshot = ['expectedStatus' => 'pending', 'permissions' => ['READ'], 'revision' => 1];
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', $snapshot);
         $this->assertStatusCode(403, $client->getResponse());
         $client->apiRequestV24('POST', '/api/resource-access/2147483647/approve', $snapshot);
@@ -167,7 +251,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
             [],
             [],
             ['CONTENT_TYPE' => 'application/json'],
-            json_encode(['expectedStatus' => 'pending', 'permissions' => 1, 'revision' => 1])
+            json_encode(['expectedStatus' => 'pending', 'permissions' => ['READ'], 'revision' => 1])
         );
         $this->assertStatusCode(403, $client->getResponse());
     }
@@ -176,7 +260,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'rejected',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
 
@@ -204,7 +288,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
 
@@ -231,7 +315,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(200, $client->getResponse());
@@ -243,7 +327,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
 
@@ -259,12 +343,102 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         ));
     }
 
+    public function testActionApprovalProjectsActionAndRemovalPreservesIndependentRead() {
+        $this->createRequestFixture();
+        $connection = $this->getEntityManager()->getConnection();
+        $sourceChannel = $this->sourceDevice->getChannels()[0];
+        $sourceChannelId = $sourceChannel->getId();
+        $connection->executeStatement(
+            "UPDATE supla_dev_channel
+                SET type = 11000, func = 700,
+                    properties = JSON_OBJECT('actionTriggerCapabilities', JSON_ARRAY(1))
+              WHERE id = ?",
+            [$sourceChannelId]
+        );
+        $connection->executeStatement('DELETE FROM supla_suplan_acl WHERE id = ?', [$this->entryId]);
+        $this->getEntityManager()->refresh($sourceChannel);
+        $this->prepareSourcePeerIdentity($sourceChannelId, $this->destinationDevice->getId());
+        $readEntryId = $this->insertEntry(origin: 2, status: 2, peerRequested: false);
+
+        $this->inTransaction(function ($connection) use ($sourceChannelId) {
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(),
+                $this->destinationDevice->getId(),
+                $sourceChannelId,
+                4,
+                1,
+                1,
+            ]);
+        });
+        $actionEntryId = (int)$connection->fetchOne(
+            'SELECT id FROM supla_suplan_acl
+              WHERE user_id = ? AND destination_device_id = ? AND source_channel_id = ? AND open_request = 1',
+            [$this->user->getId(), $this->destinationDevice->getId(), $sourceChannelId]
+        );
+        self::assertNotSame($readEntryId, $actionEntryId);
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('GET', '/api/resource-access?deviceId=' . $this->destinationDevice->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        $itemsById = [];
+        foreach (json_decode($client->getResponse()->getContent(), true)['items'] as $item) {
+            $itemsById[$item['id']] = $item;
+        }
+        self::assertSame('accepted', $itemsById[$readEntryId]['status']);
+        self::assertSame(['READ'], $itemsById[$readEntryId]['permissions']);
+        self::assertSame('pending', $itemsById[$actionEntryId]['status']);
+        self::assertSame(['ACTION'], $itemsById[$actionEntryId]['permissions']);
+
+        $client->apiRequestV24('POST', '/api/resource-access/' . $actionEntryId . '/approve', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['ACTION'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        self::assertSame('accepted', json_decode($client->getResponse()->getContent(), true)['status']);
+        $peer = $connection->fetchAssociative(
+            'SELECT canonical_acl, acl_revision FROM supla_suplan_peer_state
+              WHERE user_id = ? AND source_device_id = ? AND destination_device_id = ?',
+            [$this->user->getId(), $this->sourceDevice->getId(), $this->destinationDevice->getId()]
+        );
+        self::assertSame(
+            bin2hex("\x01" . pack('N', $sourceChannelId) . "\x05"),
+            bin2hex($peer['canonical_acl'])
+        );
+        self::assertSame(1, (int)$peer['acl_revision']);
+
+        $client->apiRequestV24('POST', '/api/resource-access/' . $actionEntryId . '/remove', [
+            'expectedStatus' => 'accepted',
+            'permissions' => ['ACTION'],
+            'revision' => 2,
+        ]);
+        $this->assertStatusCode(204, $client->getResponse());
+        self::assertSame(0, (int)$connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?',
+            [$actionEntryId]
+        ));
+        self::assertSame(2, (int)$connection->fetchOne(
+            'SELECT status FROM supla_suplan_acl WHERE id = ?',
+            [$readEntryId]
+        ));
+        $peer = $connection->fetchAssociative(
+            'SELECT canonical_acl, acl_revision FROM supla_suplan_peer_state
+              WHERE user_id = ? AND source_device_id = ? AND destination_device_id = ?',
+            [$this->user->getId(), $this->sourceDevice->getId(), $this->destinationDevice->getId()]
+        );
+        self::assertSame(
+            bin2hex("\x01" . pack('N', $sourceChannelId) . "\x01"),
+            bin2hex($peer['canonical_acl'])
+        );
+        self::assertSame(2, (int)$peer['acl_revision']);
+    }
+
     public function testRejectReconsiderAndRemoveUseEntryLifecycleAndPhysicalDeletion() {
         $this->createRequestFixture();
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/reject', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(200, $client->getResponse());
@@ -278,7 +452,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
 
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'rejected',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 2,
         ]);
         $this->assertStatusCode(200, $client->getResponse());
@@ -288,7 +462,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
 
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/remove', [
             'expectedStatus' => 'accepted',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 3,
         ]);
         $this->assertStatusCode(204, $client->getResponse());
@@ -296,6 +470,230 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
             'SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?',
             [$this->entryId]
         ));
+    }
+
+    public function testControlExtensionLifecyclePreservesAcceptedManualReadAndReprojectsEffectivePermissions() {
+        $this->createRequestFixture();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['READ'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $readEntryId = $this->entryId;
+
+        $sourceChannelId = $this->sourceDevice->getChannels()[0]->getId();
+        $this->prepareSourcePeerIdentity($sourceChannelId, $this->destinationDevice->getId());
+        $this->inTransaction(function ($connection) use ($sourceChannelId) {
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(), $this->destinationDevice->getId(), $sourceChannelId, 2, 1, 1,
+            ]);
+        });
+        $connection = $this->getEntityManager()->getConnection();
+        $controlEntryId = (int)$connection->fetchOne(
+            'SELECT id FROM supla_suplan_acl
+              WHERE user_id = ? AND destination_device_id = ? AND source_channel_id = ? AND open_request = 1',
+            [$this->user->getId(), $this->destinationDevice->getId(), $sourceChannelId]
+        );
+        self::assertNotSame($readEntryId, $controlEntryId);
+
+        $client->apiRequestV24('GET', '/api/resource-access?deviceId=' . $this->destinationDevice->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        $itemsById = [];
+        foreach (json_decode($client->getResponse()->getContent(), true)['items'] as $item) {
+            $itemsById[$item['id']] = $item;
+        }
+        self::assertSame('accepted', $itemsById[$readEntryId]['status']);
+        self::assertSame(['READ'], $itemsById[$readEntryId]['permissions']);
+        self::assertSame('pending', $itemsById[$controlEntryId]['status']);
+        self::assertSame(['READ', 'CONTROL'], $itemsById[$controlEntryId]['permissions']);
+
+        $client->apiRequestV24('POST', '/api/resource-access/' . $controlEntryId . '/reject', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['READ', 'CONTROL'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        self::assertSame('rejected', json_decode($client->getResponse()->getContent(), true)['status']);
+        self::assertSame(2, (int)$connection->fetchOne(
+            'SELECT status FROM supla_suplan_acl WHERE id = ?',
+            [$readEntryId]
+        ));
+
+        $client->apiRequestV24('POST', '/api/resource-access/' . $controlEntryId . '/approve', [
+            'expectedStatus' => 'rejected',
+            'permissions' => ['READ', 'CONTROL'],
+            'revision' => 2,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        self::assertSame('accepted', json_decode($client->getResponse()->getContent(), true)['status']);
+        $peer = $connection->fetchAssociative(
+            'SELECT canonical_acl, acl_revision FROM supla_suplan_peer_state
+              WHERE user_id = ? AND source_device_id = ? AND destination_device_id = ?',
+            [$this->user->getId(), $this->sourceDevice->getId(), $this->destinationDevice->getId()]
+        );
+        self::assertSame(bin2hex("\x01" . pack('N', $sourceChannelId) . "\x02"), bin2hex($peer['canonical_acl']));
+        self::assertSame(1, (int)$peer['acl_revision']);
+
+        $client->apiRequestV24('POST', '/api/resource-access/' . $controlEntryId . '/remove', [
+            'expectedStatus' => 'accepted',
+            'permissions' => ['READ', 'CONTROL'],
+            'revision' => 3,
+        ]);
+        $this->assertStatusCode(204, $client->getResponse());
+        self::assertSame(0, (int)$connection->fetchOne(
+            'SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?',
+            [$controlEntryId]
+        ));
+        self::assertSame(2, (int)$connection->fetchOne(
+            'SELECT status FROM supla_suplan_acl WHERE id = ?',
+            [$readEntryId]
+        ));
+        $peer = $connection->fetchAssociative(
+            'SELECT canonical_acl, acl_revision FROM supla_suplan_peer_state
+              WHERE user_id = ? AND source_device_id = ? AND destination_device_id = ?',
+            [$this->user->getId(), $this->sourceDevice->getId(), $this->destinationDevice->getId()]
+        );
+        self::assertSame(bin2hex("\x01" . pack('N', $sourceChannelId) . "\x01"), bin2hex($peer['canonical_acl']));
+        self::assertSame(2, (int)$peer['acl_revision']);
+    }
+
+    public function testPermissionWideningMakesPreviouslyLoadedDecisionSnapshotStale() {
+        $this->createRequestFixture();
+        $sourceChannelId = $this->sourceDevice->getChannels()[0]->getId();
+        $this->prepareSourcePeerIdentity($sourceChannelId, $this->destinationDevice->getId());
+        $this->inTransaction(function ($connection) use ($sourceChannelId) {
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(), $this->destinationDevice->getId(), $sourceChannelId, 2, 1, 1,
+            ]);
+        });
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['READ'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(409, $client->getResponse());
+        self::assertSame(['refreshRequired' => true], json_decode($client->getResponse()->getContent(), true));
+        $request = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT status, permissions, revision FROM supla_suplan_acl WHERE id = ?',
+            [$this->entryId]
+        );
+        self::assertSame(1, (int)$request['status']);
+        self::assertSame(2, (int)$request['permissions']);
+        self::assertSame(2, (int)$request['revision']);
+    }
+
+    public function testDifferentPermissionSnapshotConflictsWithoutStatusOrRevisionChange() {
+        $this->createRequestFixture();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
+            'expectedStatus' => 'pending',
+            'permissions' => ['ACTION'],
+            'revision' => 1,
+        ]);
+        $this->assertStatusCode(409, $client->getResponse());
+        self::assertSame(['refreshRequired' => true], json_decode($client->getResponse()->getContent(), true));
+
+        $request = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT status, permissions, revision FROM supla_suplan_acl WHERE id = ?',
+            [$this->entryId]
+        );
+        self::assertSame(1, (int)$request['status']);
+        self::assertSame(1, (int)$request['permissions']);
+        self::assertSame(1, (int)$request['revision']);
+    }
+
+    public function testPeerControlAndStreamReadOrdersConvergeBeforeApiApproval() {
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement('DELETE FROM supla_suplan_acl WHERE id = ?', [$this->entryId]);
+
+        $sourceChannelId = $this->sourceDevice->getChannels()[0]->getId();
+        $peerFirstDestination = $this->destinationDevice;
+        $this->prepareSourcePeerIdentity($sourceChannelId, $peerFirstDestination->getId());
+        $this->inTransaction(function ($connection) use ($sourceChannelId, $peerFirstDestination) {
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(), $peerFirstDestination->getId(), $sourceChannelId, 2, 1, 1,
+            ]);
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(), $peerFirstDestination->getId(), $sourceChannelId, 1, 2, 1,
+            ]);
+        });
+        $peerFirst = $connection->fetchAssociative(
+            'SELECT id, permissions, revision, peer_requested FROM supla_suplan_acl
+              WHERE user_id = ? AND destination_device_id = ? AND source_channel_id = ? AND open_request = 1',
+            [$this->user->getId(), $peerFirstDestination->getId(), $sourceChannelId]
+        );
+        self::assertSame(2, (int)$peerFirst['permissions']);
+        self::assertSame(1, (int)$peerFirst['revision']);
+        self::assertSame(1, (int)$peerFirst['peer_requested']);
+
+        $streamFirstDestination = $this->createDevice($this->sourceDevice->getLocation(), [
+            [ChannelType::RELAY, ChannelFunction::LIGHTSWITCH],
+            [ChannelType::RELAY, ChannelFunction::LIGHTSWITCH],
+        ]);
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET flags = COALESCE(flags, 0) | ? WHERE id = ?',
+            [IoDeviceFlags::SUPLAN_SUPPORTED, $streamFirstDestination->getId()]
+        );
+        $this->prepareSourcePeerIdentity($sourceChannelId, $streamFirstDestination->getId());
+        $this->inTransaction(function ($connection) use ($sourceChannelId, $streamFirstDestination) {
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(), $streamFirstDestination->getId(), $sourceChannelId, 1, 2, 1,
+            ]);
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [
+                $this->user->getId(), $streamFirstDestination->getId(), $sourceChannelId, 2, 1, 1,
+            ]);
+        });
+        $streamFirst = $connection->fetchAssociative(
+            'SELECT id, permissions, revision, peer_requested FROM supla_suplan_acl
+              WHERE user_id = ? AND destination_device_id = ? AND source_channel_id = ? AND open_request = 1',
+            [$this->user->getId(), $streamFirstDestination->getId(), $sourceChannelId]
+        );
+        self::assertSame(2, (int)$streamFirst['permissions']);
+        self::assertSame(2, (int)$streamFirst['revision']);
+        self::assertSame(1, (int)$streamFirst['peer_requested']);
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('GET', '/api/resource-access');
+        $this->assertStatusCode(200, $client->getResponse());
+        $pendingByDestination = [];
+        foreach (json_decode($client->getResponse()->getContent(), true)['items'] as $item) {
+            if (
+                $item['status'] === 'pending'
+                && $item['source']['channelId'] === $sourceChannelId
+                && in_array($item['destination']['deviceId'], [
+                    $peerFirstDestination->getId(),
+                    $streamFirstDestination->getId(),
+                ], true)
+            ) {
+                $pendingByDestination[$item['destination']['deviceId']] = $item;
+            }
+        }
+        self::assertSame(['READ', 'CONTROL'], $pendingByDestination[$peerFirstDestination->getId()]['permissions']);
+        self::assertSame(['READ', 'CONTROL'], $pendingByDestination[$streamFirstDestination->getId()]['permissions']);
+
+        foreach ([[$peerFirstDestination, $peerFirst], [$streamFirstDestination, $streamFirst]] as [$destination, $request]) {
+            $client->apiRequestV24('POST', '/api/resource-access/' . $request['id'] . '/approve', [
+                'expectedStatus' => 'pending',
+                'permissions' => ['READ', 'CONTROL'],
+                'revision' => (int)$request['revision'],
+            ]);
+            $this->assertStatusCode(200, $client->getResponse());
+            self::assertSame('accepted', json_decode($client->getResponse()->getContent(), true)['status']);
+            $peer = $connection->fetchAssociative(
+                'SELECT canonical_acl FROM supla_suplan_peer_state
+                  WHERE user_id = ? AND source_device_id = ? AND destination_device_id = ?',
+                [$this->user->getId(), $this->sourceDevice->getId(), $destination->getId()]
+            );
+            self::assertNotFalse($peer);
+            self::assertSame(
+                bin2hex("\x01" . pack('N', $sourceChannelId) . "\x02"),
+                bin2hex($peer['canonical_acl'])
+            );
+        }
     }
 
     public function testFalseToTruePeerRequestWideningMakesLoadedDecisionSnapshotStale() {
@@ -316,7 +714,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(409, $client->getResponse());
@@ -359,13 +757,13 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(200, $client->getResponse());
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/remove', [
             'expectedStatus' => 'accepted',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 2,
         ]);
         $this->assertStatusCode(204, $client->getResponse());
@@ -389,7 +787,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $oldId = $this->entryId;
         $client->apiRequestV24('POST', '/api/resource-access/' . $oldId . '/remove', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(204, $client->getResponse());
@@ -412,7 +810,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
 
         $client->apiRequestV24('POST', '/api/resource-access/' . $oldId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(404, $client->getResponse());
@@ -461,7 +859,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/approve', [
             'expectedStatus' => 'pending',
-            'permissions' => 2,
+            'permissions' => ['READ', 'CONTROL'],
             'revision' => 1,
         ]);
 
@@ -522,7 +920,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         self::assertSame($this->entryId, $items[0]['id']);
         $client->apiRequestV24('POST', '/api/resource-access/' . $configurationEntryId . '/remove', [
             'expectedStatus' => 'accepted',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         self::assertContains($client->getResponse()->getStatusCode(), [404, 409]);
@@ -563,7 +961,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         self::assertNotContains($bindingEntryId, array_column($visibleItems, 'id'));
         $client->apiRequestV24('POST', '/api/resource-access/' . $bindingEntryId . '/remove', [
             'expectedStatus' => 'accepted',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         self::assertContains($client->getResponse()->getStatusCode(), [404, 409]);
@@ -584,7 +982,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $this->entryId . '/remove', [
             'expectedStatus' => 'pending',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
         $this->assertStatusCode(404, $client->getResponse());
@@ -606,7 +1004,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('POST', '/api/resource-access/' . $automaticEntryId . '/remove', [
             'expectedStatus' => 'accepted',
-            'permissions' => 1,
+            'permissions' => ['READ'],
             'revision' => 1,
         ]);
 

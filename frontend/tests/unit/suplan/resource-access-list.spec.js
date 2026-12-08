@@ -9,7 +9,7 @@ const manualEntry = {
   id: 'request-1',
   origin: 'MANUAL',
   status: 'PENDING',
-  permissions: 1,
+  permissions: ['READ'],
   revision: 3,
   createdAt: '2026-03-08T10:00:00Z',
   source: {deviceId: 20, deviceName: 'Source device', deviceUrl: '/devices/20', channelId: 42, channelCaption: 'Thermometer', channelUrl: '/channels/42'},
@@ -164,10 +164,15 @@ describe('Resource access list', () => {
     expect(wrapper.findAll('td:nth-child(4) .small')).toHaveLength(0);
   });
 
-  it('renders permission masks as permission names and includes READ for CONTROL', async () => {
+  it('renders canonical permission names without deriving additional permissions', async () => {
     const api = {
       list: vi.fn().mockResolvedValue({
-        items: [manualEntry, {...manualEntry, id: 'control', permissions: 2}, {...manualEntry, id: 'action', permissions: 4}],
+        items: [
+          manualEntry,
+          {...manualEntry, id: 'control', permissions: ['READ', 'CONTROL']},
+          {...manualEntry, id: 'control-only', permissions: ['CONTROL']},
+          {...manualEntry, id: 'action', permissions: ['ACTION']},
+        ],
         nextCursor: null,
       }),
     };
@@ -175,9 +180,79 @@ describe('Resource access list', () => {
     wrappers.push(wrapper);
     await flushPromises();
 
-    expect(wrapper.find('#resource-access-request-1 td:nth-child(3)').text()).toBe('Read');
-    expect(wrapper.find('#resource-access-control td:nth-child(3)').text()).toBe('Read, Control');
-    expect(wrapper.find('#resource-access-action td:nth-child(3)').text()).toBe('Action');
+    expect(wrapper.find('#resource-access-request-1 td:nth-child(3)').text()).toBe('Requested: supLanAclPermissions_label_READ');
+    expect(wrapper.find('#resource-access-control td:nth-child(3)').text()).toBe(
+      'Requested: supLanAclPermissions_label_READ, supLanAclPermissions_label_CONTROL'
+    );
+    expect(wrapper.find('#resource-access-control-only td:nth-child(3)').text()).toBe('Requested: supLanAclPermissions_label_CONTROL');
+    expect(wrapper.find('#resource-access-action td:nth-child(3)').text()).toBe('Requested: supLanAclPermissions_label_ACTION');
+  });
+
+  it('requires confirmation of the exact pending rights before approving them', async () => {
+    const acceptedRead = {...manualEntry, id: 'accepted-read', status: 'ACCEPTED', permissions: ['READ'], actions: ['remove']};
+    const controlRequest = {...manualEntry, id: 'pending-control', permissions: ['READ', 'CONTROL', 'ACTION']};
+    const api = {
+      list: vi.fn().mockResolvedValue({items: [acceptedRead, controlRequest], nextCursor: null}),
+      act: vi.fn().mockResolvedValue({}),
+    };
+    const translations = {
+      supLanAclPermissions_label_READ: 'Read',
+      supLanAclPermissions_label_CONTROL: 'Operate',
+      supLanAclPermissions_label_ACTION: 'Act',
+      supLanAclPermissions_description_READ: 'Read resource data.',
+      supLanAclPermissions_description_CONTROL: 'Change resource settings.',
+      supLanAclPermissions_description_ACTION: 'Trigger resource actions.',
+      'Control includes read access.': 'Control also grants read access.',
+    };
+    const wrapper = mountList(api, {}, (key) => translations[key] || key);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.find('#resource-access-accepted-read td:nth-child(3)').text()).toBe('Granted: Read');
+    expect(wrapper.find('#resource-access-pending-control td:nth-child(3)').text()).toBe('Requested: Read, Operate, Act');
+    await wrapper.get('button.btn-primary').trigger('click');
+    await flushPromises();
+
+    expect(api.act).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Approve these exact permissions?');
+    expect(wrapper.text()).toContain('Device receiving access (destination):');
+    expect(wrapper.text()).toContain('Device/channel being accessed (source):');
+    expect(wrapper.find('.modal-confirm').text()).toContain('Destination device');
+    expect(wrapper.find('.modal-confirm').text()).toContain('Source device');
+    expect(wrapper.find('.modal-confirm').text()).toContain('Thermometer');
+    expect(wrapper.find('.modal-confirm router-link-stub[to="/devices/30"]').exists()).toBe(true);
+    expect(wrapper.find('.modal-confirm router-link-stub[to="/devices/20"]').exists()).toBe(true);
+    expect(wrapper.find('.modal-confirm router-link-stub[to="/channels/42"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Read');
+    expect(wrapper.text()).toContain('Read resource data.');
+    expect(wrapper.text()).toContain('Operate');
+    expect(wrapper.text()).toContain('Change resource settings.');
+    expect(wrapper.text()).toContain('Act');
+    expect(wrapper.text()).toContain('Trigger resource actions.');
+    expect(wrapper.text()).toContain('Control also grants read access.');
+    expect(wrapper.findAll('.modal-confirm li')).toHaveLength(3);
+
+    await wrapper.get('.modal-confirm .confirm').trigger('click');
+    await flushPromises();
+    expect(api.act).toHaveBeenCalledWith('approve', controlRequest);
+  });
+
+  it('distinguishes granted rights from rejected rights', async () => {
+    const api = {
+      list: vi.fn().mockResolvedValue({
+        items: [
+          {...manualEntry, id: 'accepted', status: 'ACCEPTED', permissions: ['READ']},
+          {...manualEntry, id: 'rejected', status: 'REJECTED', permissions: ['ACTION']},
+        ],
+        nextCursor: null,
+      }),
+    };
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.find('#resource-access-accepted td:nth-child(3)').text()).toBe('Granted: supLanAclPermissions_label_READ');
+    expect(wrapper.find('#resource-access-rejected td:nth-child(3)').text()).toBe('Rejected: supLanAclPermissions_label_ACTION');
   });
 
   it('requests and displays all entries for the selected device without pagination', async () => {
@@ -212,6 +287,7 @@ describe('Resource access list', () => {
     wrappers.push(wrapper);
     await flushPromises();
     await wrapper.get('button.btn-primary').trigger('click');
+    await wrapper.get('.modal-confirm .confirm').trigger('click');
     await flushPromises();
 
     expect(api.act).toHaveBeenCalledWith('approve', manualEntry);
@@ -232,6 +308,7 @@ describe('Resource access list', () => {
     wrappers.push(wrapper);
     await flushPromises();
     await wrapper.get('button.btn-primary').trigger('click');
+    await wrapper.get('.modal-confirm .confirm').trigger('click');
     await flushPromises();
     await wrapper
       .findAll('button')

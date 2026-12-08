@@ -264,7 +264,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->flush();
         $before = self::$container->get(SubjectConfigTranslator::class)->getConfig($this->hvacChannel);
         $client = $this->createAuthenticatedClient($this->user);
-        $payload = ['config' => ['mainThermometerChannelId' => $remote->getChannels()[0]->getId()], 'configBefore' => $before];
+        $mainThermometerChannelId = $case === 'nonexistent' ? PHP_INT_MAX : $remote->getChannels()[0]->getId();
+        $payload = ['config' => ['mainThermometerChannelId' => $mainThermometerChannelId], 'configBefore' => $before];
         if ($case === 'apiV24') {
             $client->apiRequestV24('PUT', '/api/channels/' . $this->hvacChannel->getId(), $payload);
         } else {
@@ -284,7 +285,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
             ['supported', 200],
             ['sourceUnsupported', 400],
             ['destinationUnsupported', 400],
-            ['otherAccount', 404],
+            ['otherAccount', 400],
+            ['nonexistent', 400],
             ['incompatible', 400],
             ['virtual', 400],
             ['apiV24', 200],

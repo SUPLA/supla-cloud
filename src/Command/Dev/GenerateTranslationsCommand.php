@@ -19,6 +19,7 @@ namespace App\Command\Dev;
 
 use App\Enums\RgbwCommand;
 use App\Enums\SupLanAclOrigin;
+use App\Enums\SupLanAclPermissions;
 use App\Enums\SupLanAclStatus;
 use App\Kernel;
 use App\Model\VirtualChannel\EnergyPriceForecastVirtualChannelConfigurator;
@@ -51,6 +52,10 @@ class GenerateTranslationsCommand extends Command {
             fn(string $status) => 'supLanAclStatus_' . $status,
             SupLanAclStatus::keys()
         ));
+        foreach (SupLanAclPermissions::keys() as $permission) {
+            $translations[] = 'supLanAclPermissions_label_' . $permission;
+            $translations[] = 'supLanAclPermissions_description_' . $permission;
+        }
         $translations = array_merge($translations, array_map(
             fn(string $field) => 'energyPriceForecast_field_' . $field,
             EnergyPriceForecastVirtualChannelConfigurator::getSupportedFields()

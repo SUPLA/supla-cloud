@@ -40,8 +40,9 @@
                 ><span v-else>{{ entry.destination?.deviceName || '—' }}</span>
               </td>
               <td>
+                <span class="small text-muted">{{ $t(permissionStateLabel(entry)) }}: </span>
                 <template v-for="(permission, index) in permissionLabels(entry.permissions)" :key="`${entry.id}-${permission}`">
-                  <span v-if="index">, </span><span>{{ permission === '—' ? permission : $t(permission) }}</span>
+                  <span v-if="index">, </span><span>{{ permission === '—' ? permission : $t(permissionLabelKey(permission)) }}</span>
                 </template>
               </td>
               <td>
@@ -65,7 +66,7 @@
               </td>
               <td class="text-nowrap">
                 <template v-if="isManual(entry)">
-                  <button v-if="can(entry, 'approve')" class="btn btn-primary btn-sm mr-1" type="button" :disabled="loading" @click="mutate('approve', entry)">
+                  <button v-if="can(entry, 'approve')" class="btn btn-primary btn-sm mr-1" type="button" :disabled="loading" @click="approvalEntry = entry">
                     {{ String(entry.status).toLowerCase() === 'rejected' ? $t('Reconsider and approve') : $t('Approve') }}
                   </button>
                   <button v-if="can(entry, 'reject')" class="btn btn-default btn-sm mr-1" type="button" :disabled="loading" @click="mutate('reject', entry)">
@@ -84,6 +85,41 @@
         </table>
       </div>
     </template>
+
+    <ModalConfirm
+      v-if="approvalEntry"
+      :header="$t('Approve these exact permissions?')"
+      :loading="loading"
+      @confirm="mutate('approve', approvalEntry)"
+      @cancel="approvalEntry = null"
+    >
+      <p>{{ $t('Device receiving access (destination):') }}</p>
+      <p class="ml-3">
+        <router-link v-if="approvalEntry.destination?.deviceUrl" :to="approvalEntry.destination.deviceUrl">{{
+          approvalEntry.destination.deviceName || '—'
+        }}</router-link>
+        <span v-else>{{ approvalEntry.destination?.deviceName || '—' }}</span>
+      </p>
+      <p>{{ $t('Device/channel being accessed (source):') }}</p>
+      <p class="ml-3">
+        <router-link v-if="approvalEntry.source?.deviceUrl" :to="approvalEntry.source.deviceUrl">{{ approvalEntry.source.deviceName || '—' }}</router-link>
+        <span v-else>{{ approvalEntry.source?.deviceName || '—' }}</span>
+        /
+        <router-link v-if="approvalEntry.source?.channelUrl" :to="approvalEntry.source.channelUrl">{{ channelName(approvalEntry) }}</router-link>
+        <span v-else>{{ channelName(approvalEntry) }}</span>
+      </p>
+      <p>{{ $t('The following permissions will be approved:') }}</p>
+      <ul>
+        <li v-for="permission in permissionLabels(approvalEntry.permissions)" :key="`approval-${permission}`">
+          <template v-if="permission === '—'">{{ permission }}</template>
+          <template v-else>
+            <div>{{ $t(permissionLabelKey(permission)) }}</div>
+            <div class="small text-muted">{{ $t(permissionDescriptionKey(permission)) }}</div>
+          </template>
+        </li>
+      </ul>
+      <p v-if="hasControlPermission(approvalEntry.permissions)">{{ $t('Control includes read access.') }}</p>
+    </ModalConfirm>
 
     <ModalConfirm
       v-if="removeEntry"
@@ -126,6 +162,7 @@
   const actionError = ref('');
   const conflict = ref(false);
   const pendingAction = ref(null);
+  const approvalEntry = ref(null);
   const removeEntry = ref(null);
   let requestSequence = 0;
 
@@ -170,6 +207,7 @@
     conflict.value = false;
     try {
       await props.api.act(action, entry);
+      approvalEntry.value = null;
       removeEntry.value = null;
       pendingAction.value = null;
       await load();
@@ -177,6 +215,9 @@
       loading.value = false;
       if (action === 'remove') {
         removeEntry.value = null;
+      }
+      if (action === 'approve') {
+        approvalEntry.value = null;
       }
       if (error?.status === 409) {
         conflict.value = true;
@@ -194,51 +235,37 @@
   }
 
   function permissionLabels(permissions) {
-    if (Array.isArray(permissions)) {
-      return permissions.map(permissionName);
-    }
-    if (typeof permissions === 'string') {
-      if (/^\d+$/.test(permissions)) {
-        return permissionLabelsForMask(Number(permissions));
-      }
-      return permissions
-        .split(/[|, ]+/)
-        .filter(Boolean)
-        .map(permissionName);
-    }
-    if (typeof permissions === 'number') {
-      return permissionLabelsForMask(Number(permissions));
-    }
-    return permissions ? [String(permissions)] : ['—'];
+    return Array.isArray(permissions) && permissions.length ? permissions : ['—'];
   }
 
-  function permissionLabelsForMask(mask) {
-    const names = [];
-    if (mask & 1 || mask & 2) {
-      names.push(permissionName('READ'));
-    }
-    if (mask & 2) {
-      names.push(permissionName('CONTROL'));
-    }
-    if (mask & 4) {
-      names.push(permissionName('ACTION'));
-    }
-    return names.length ? names : ['—'];
+  function permissionLabelKey(permission) {
+    return `supLanAclPermissions_label_${permission}`;
   }
 
-  function permissionName(permission) {
-    return (
-      {
-        READ: 'Read', // i18n
-        CONTROL: 'Control', // i18n
-        ACTION: 'Action', // i18n
-      }[String(permission).toUpperCase()] || permission
-    );
+  function permissionDescriptionKey(permission) {
+    return `supLanAclPermissions_description_${permission}`;
   }
+
+  function hasControlPermission(permissions) {
+    return Array.isArray(permissions) && permissions.includes('CONTROL');
+  }
+
+  // i18n: ['supLanAclPermissions_label_READ', 'supLanAclPermissions_label_CONTROL', 'supLanAclPermissions_label_ACTION']
+  // i18n: ['supLanAclPermissions_description_READ', 'supLanAclPermissions_description_CONTROL', 'supLanAclPermissions_description_ACTION']
 
   function statusClass(status) {
     const normalized = String(status || '').toLowerCase();
     return {accepted: 'label-success', pending: 'label-warning', rejected: 'label-default'}[normalized] || 'label-default';
+  }
+
+  function permissionStateLabel(entry) {
+    if (!isManual(entry) || String(entry.status || '').toLowerCase() === 'accepted') {
+      return 'Granted'; // i18n
+    }
+    if (String(entry.status || '').toLowerCase() === 'rejected') {
+      return 'Rejected'; // i18n
+    }
+    return 'Requested'; // i18n
   }
 
   function can(entry, action) {

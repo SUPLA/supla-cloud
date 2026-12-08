@@ -211,6 +211,264 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
         }
     }
 
+    public function testManualControlExtensionKeepsAcceptedReadAndProjectsOnlyAcceptedRights() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+            $connection->executeStatement(
+                'INSERT INTO supla_suplan_acl
+                    (user_id, source_device_id, source_channel_id, destination_device_id, origin,
+                     permissions, status, source_type, source_function, created_at)
+                 SELECT 1, 1, id, ?, 2, 1, 2, type, func, UTC_TIMESTAMP()
+                   FROM supla_dev_channel WHERE id = 1',
+                [$destination->getId()]
+            );
+
+            // This eligible PEER demand asks only for the missing CONTROL bit.
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 2, 1, 1]
+            );
+
+            $entries = $connection->fetchAllAssociative(
+                'SELECT status, permissions, peer_requested FROM supla_suplan_acl
+                  WHERE destination_device_id = ? ORDER BY id',
+                [$destination->getId()]
+            );
+            self::assertCount(2, $entries);
+            self::assertSame([2, 1], array_map('intval', array_column($entries, 'status')));
+            self::assertSame([1, 2], array_map('intval', array_column($entries, 'permissions')));
+            self::assertSame(1, (int)$entries[1]['peer_requested']);
+
+            $connection->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, ?)',
+                [1, 1, $destination->getId(), 1]
+            );
+            $peer = $connection->fetchAssociative(
+                'SELECT canonical_acl, acl_revision FROM supla_suplan_peer_state
+                  WHERE user_id = 1 AND source_device_id = 1 AND destination_device_id = ?',
+                [$destination->getId()]
+            );
+            self::assertSame('010000000101', bin2hex($peer['canonical_acl']));
+            self::assertSame(1, (int)$peer['acl_revision']);
+
+            // Removing the unaccepted extension is an effective no-op; the READ
+            // contribution remains and no new peer replacement is generated.
+            $connection->executeStatement(
+                'DELETE FROM supla_suplan_acl WHERE destination_device_id = ? AND status = 1',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, ?)',
+                [1, 1, $destination->getId(), 0]
+            );
+            $after = $connection->fetchAssociative(
+                'SELECT canonical_acl, acl_revision, change_revision, dirty FROM supla_suplan_peer_state
+                  WHERE user_id = 1 AND source_device_id = 1 AND destination_device_id = ?',
+                [$destination->getId()]
+            );
+            self::assertSame($peer['canonical_acl'], $after['canonical_acl']);
+            self::assertSame((int)$peer['acl_revision'], (int)$after['acl_revision']);
+            self::assertSame(1, (int)$after['change_revision']);
+            self::assertSame(1, (int)$after['dirty']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testActionDemandRequiresActionTriggerCapabilities() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+
+            try {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $destination->getId(), 1, 4, 1, 1]
+                );
+                self::fail('ACTION must not be requested for an incompatible resource.');
+            } catch (Exception $e) {
+                self::assertStringContainsString('Invalid SupLAN resource', $e->getMessage());
+            }
+            self::assertSame(
+                0,
+                (int)$connection->fetchOne(
+                    'SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?',
+                    [$destination->getId()]
+                )
+            );
+
+            $connection->executeStatement(
+                "UPDATE supla_dev_channel
+                    SET type = 11000, func = 700,
+                        properties = JSON_OBJECT('actionTriggerCapabilities', JSON_ARRAY(1))
+                  WHERE id = 1"
+            );
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 4, 1, 1]
+            );
+            $action = $connection->fetchAssociative(
+                'SELECT permissions, status FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            );
+            self::assertSame(4, (int)$action['permissions']);
+            self::assertSame(1, (int)$action['status']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testInvalidActionCapabilitiesLeaveAcceptedReadContributionUntouched() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                "UPDATE supla_dev_channel SET type = 11000, func = 700, properties = JSON_OBJECT('other', 1) WHERE id = 1"
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+            $connection->executeStatement(
+                'INSERT INTO supla_suplan_acl
+                    (user_id, source_device_id, source_channel_id, destination_device_id, origin,
+                     permissions, status, peer_requested, source_type, source_function, revision, created_at)
+                 SELECT 1, 1, id, ?, 2, 1, 2, 0, type, func, 1, UTC_TIMESTAMP()
+                   FROM supla_dev_channel WHERE id = 1',
+                [$destination->getId()]
+            );
+
+            foreach (
+                [
+                "JSON_OBJECT('other', 1)",
+                "JSON_OBJECT('actionTriggerCapabilities', JSON_ARRAY())",
+                ] as $properties
+            ) {
+                $connection->executeStatement(
+                    "UPDATE supla_dev_channel SET properties = $properties WHERE id = 1"
+                );
+                try {
+                    $connection->executeStatement(
+                        'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                        [1, $destination->getId(), 1, 4, 1, 1]
+                    );
+                    self::fail('ACTION without advertised capabilities must be rejected.');
+                } catch (Exception $e) {
+                    self::assertStringContainsString('Invalid SupLAN resource', $e->getMessage());
+                }
+                self::assertSame(
+                    1,
+                    (int)$connection->fetchOne(
+                        'SELECT COUNT(*) FROM supla_suplan_acl
+                          WHERE destination_device_id = ? AND origin = 2 AND status = 2 AND permissions = 1',
+                        [$destination->getId()]
+                    )
+                );
+                self::assertSame(
+                    0,
+                    (int)$connection->fetchOne(
+                        'SELECT COUNT(*) FROM supla_suplan_acl
+                          WHERE destination_device_id = ? AND open_request = 1',
+                        [$destination->getId()]
+                    )
+                );
+            }
+
+            $connection->executeStatement(
+                "UPDATE supla_dev_channel
+                    SET properties = JSON_OBJECT('actionTriggerCapabilities', JSON_ARRAY(1))
+                  WHERE id = 1"
+            );
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 4, 1, 1]
+            );
+            $request = $connection->fetchAssociative(
+                'SELECT permissions, status FROM supla_suplan_acl
+                  WHERE destination_device_id = ? AND open_request = 1',
+                [$destination->getId()]
+            );
+            self::assertSame(4, (int)$request['permissions']);
+            self::assertSame(1, (int)$request['status']);
+            self::assertSame(
+                1,
+                (int)$connection->fetchOne(
+                    'SELECT COUNT(*) FROM supla_suplan_acl
+                      WHERE destination_device_id = ? AND status = 2 AND permissions = 1',
+                    [$destination->getId()]
+                )
+            );
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testIneligibleControlDemandCannotWidenEligibleReadRequest() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+
+            // A reconcile-only/configuration CONTROL demand must not leak into
+            // a separate approval-eligible DIY READ request.
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 2, 1, 0]
+            );
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 1, 1, 1]
+            );
+
+            $request = $connection->fetchAssociative(
+                'SELECT permissions, status, revision FROM supla_suplan_acl
+                  WHERE destination_device_id = ? AND open_request = 1',
+                [$destination->getId()]
+            );
+            self::assertSame(1, (int)$request['permissions']);
+            self::assertSame(1, (int)$request['status']);
+            self::assertSame(1, (int)$request['revision']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
     public function testPeerAndStreamReadRequestsAreOrderIndependentAndEquivalentCallsAreNoOps() {
         $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
         $firstDestination = $this->createDeviceFull($user->getLocations()[0]);
