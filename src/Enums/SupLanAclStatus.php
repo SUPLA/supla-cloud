@@ -10,6 +10,7 @@
 
 namespace App\Enums;
 
+use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
 
 /**
@@ -21,4 +22,19 @@ final class SupLanAclStatus extends Enum {
     const PENDING = 1;
     const ACCEPTED = 2;
     const REJECTED = 3;
+
+    public static function fromString(string $status): self {
+        $status = trim($status);
+        if (is_numeric($status)) {
+            if (self::isValid((int)$status)) {
+                return new self((int)$status);
+            }
+        } else {
+            $status = strtoupper($status);
+            if (self::isValidKey($status)) {
+                return self::$status();
+            }
+        }
+        throw new ApiException('Invalid status given: ' . $status, 400);
+    }
 }

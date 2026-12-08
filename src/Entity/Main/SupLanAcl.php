@@ -10,6 +10,7 @@
 
 namespace App\Entity\Main;
 
+use App\Entity\BelongsToUser;
 use App\Enums\SupLanAclOrigin;
 use App\Enums\SupLanAclStatus;
 use DateTime;
@@ -29,6 +30,8 @@ use Doctrine\ORM\Mapping as ORM;
  *     })
  */
 class SupLanAcl {
+    use BelongsToUser;
+
     /**
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
@@ -91,12 +94,51 @@ class SupLanAcl {
         return $this->id;
     }
 
+    public function getUser(): User {
+        return $this->user;
+    }
+
+    public function getConfigurationChannel(): ?IODeviceChannel {
+        return $this->configurationChannel;
+    }
+
+    public function getRevision(): int {
+        return $this->revision;
+    }
+
+    public function getCreatedAt(): DateTime {
+        return $this->createdAt;
+    }
+
+    public function getDecidedAt(): ?DateTime {
+        return $this->decidedAt;
+    }
+
+    public function getPeerRequested(): ?bool {
+        return $this->peerRequested;
+    }
+
+    public function getSourceType(): int {
+        return $this->sourceType;
+    }
+
+    public function getSourceFunction(): int {
+        return $this->sourceFunction;
+    }
+
     public function getOrigin(): SupLanAclOrigin {
         return new SupLanAclOrigin($this->origin);
     }
 
     public function getStatus(): SupLanAclStatus {
         return new SupLanAclStatus($this->status);
+    }
+
+    public function decide(SupLanAclStatus $status): void {
+        $this->status = $status->getValue();
+        $this->decidedAt = new DateTime();
+        ++$this->revision;
+        $this->openRequest = $this->status === SupLanAclStatus::ACCEPTED ? null : true;
     }
 
     public static function configurationRead(

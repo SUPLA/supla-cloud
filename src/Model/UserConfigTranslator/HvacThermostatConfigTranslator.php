@@ -404,7 +404,8 @@ class HvacThermostatConfigTranslator extends UserConfigTranslator {
     }
 
     private function readReference(IODeviceChannel $subject, int $channelId): IODeviceChannel {
-        $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUser($subject->getUser(), $channelId);
+        $candidate = $this->entityManager->getRepository(IODeviceChannel::class)->findForUserOrNull($subject->getUser(), $channelId);
+        Assertion::notNull($candidate, 'Invalid channel ID given: ' . $channelId);
         $candidate = $this->lockReference($subject, $candidate, $channelId);
         if ($candidate->getIoDevice()->getId() !== $subject->getIoDevice()->getId()) {
             $this->assertReferenceAccess($candidate);

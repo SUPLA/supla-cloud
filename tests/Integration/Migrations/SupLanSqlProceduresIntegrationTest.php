@@ -15,6 +15,7 @@ use App\Tests\Integration\Traits\UserFixtures;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\DriverManager;
 
 /** @small */
 class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
@@ -189,6 +190,11 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
             $entry = $connection->fetchAssociative('SELECT * FROM supla_suplan_acl WHERE source_channel_id = 1');
             $this->assertEquals(1, $entry['permissions']);
             $this->assertEquals(0, $entry['peer_requested']);
+            $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [1, $destination->getId(), 1, 2, 1, 0]);
+            $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_acl WHERE id = ?', [$entry['id']]);
+            $this->assertEquals(1, $after['permissions']);
+            $this->assertEquals(0, $after['peer_requested']);
+            $this->assertEquals(1, $after['revision']);
             $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [1, $destination->getId(), 1, 2, 1, 1]);
             $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_acl WHERE id = ?', [$entry['id']]);
             $this->assertEquals(2, $after['permissions']);
@@ -200,6 +206,511 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
             $connection->executeStatement('CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)', [1, $destination->getId(), 1, 1, 2, 1]);
             $this->assertEquals(3, $connection->fetchOne('SELECT status FROM supla_suplan_acl WHERE id = ?', [$entry['id']]));
             $this->assertEquals(2, $connection->fetchOne('SELECT revision FROM supla_suplan_acl WHERE id = ?', [$entry['id']]));
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testPeerAndStreamReadRequestsAreOrderIndependentAndEquivalentCallsAreNoOps() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $firstDestination = $this->createDeviceFull($user->getLocations()[0]);
+        $secondDestination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?, ?)',
+                [$firstDestination->getId(), $secondDestination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+
+            // PEER READ first: repeat and then add equivalent STREAM READ.
+            foreach ([1, 1, 2] as $mode) {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $firstDestination->getId(), 1, 1, $mode, 1]
+                );
+            }
+            $peerFirst = $connection->fetchAssociative(
+                'SELECT permissions, peer_requested, revision FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$firstDestination->getId()]
+            );
+            $this->assertEquals(1, $peerFirst['permissions']);
+            $this->assertEquals(1, $peerFirst['peer_requested']);
+            $this->assertEquals(1, $peerFirst['revision']);
+
+            // STREAM READ first: equivalent retry is a no-op; PEER READ changes
+            // only peer_requested and must therefore advance the revision.
+            foreach ([2, 2] as $mode) {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $secondDestination->getId(), 1, 1, $mode, 1]
+                );
+            }
+            $streamFirst = $connection->fetchAssociative(
+                'SELECT permissions, peer_requested, revision FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$secondDestination->getId()]
+            );
+            $this->assertEquals(1, $streamFirst['permissions']);
+            $this->assertEquals(0, $streamFirst['peer_requested']);
+            $this->assertEquals(1, $streamFirst['revision']);
+
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $secondDestination->getId(), 1, 1, 1, 1]
+            );
+            $peerAdded = $connection->fetchAssociative(
+                'SELECT permissions, peer_requested, revision FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$secondDestination->getId()]
+            );
+            $this->assertEquals(1, $peerAdded['permissions']);
+            $this->assertEquals(1, $peerAdded['peer_requested']);
+            $this->assertEquals(2, $peerAdded['revision']);
+
+            // Once PEER demand is recorded, equivalent requests in either mode
+            // must not revise the request again.
+            foreach ([1, 2, 1, 2] as $mode) {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $secondDestination->getId(), 1, 1, $mode, 1]
+                );
+            }
+            $equivalentNoOps = $connection->fetchAssociative(
+                'SELECT permissions, peer_requested, revision FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$secondDestination->getId()]
+            );
+            $this->assertEquals($peerFirst['permissions'], $equivalentNoOps['permissions']);
+            $this->assertEquals($peerFirst['peer_requested'], $equivalentNoOps['peer_requested']);
+            // The final state is transport-order independent, but STREAM-first
+            // must record the false-to-true peer_requested transition.
+            $this->assertEquals(2, $equivalentNoOps['revision']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testRejectedReadDoesNotWidenOrRecordLaterPeerDemand() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 1, 2, 1]
+            );
+            $connection->executeStatement(
+                'UPDATE supla_suplan_acl SET status = 3 WHERE destination_device_id = ?',
+                [$destination->getId()]
+            );
+
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 2, 1, 1]
+            );
+
+            $rejected = $connection->fetchAssociative(
+                'SELECT status, permissions, peer_requested, revision FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            );
+            $this->assertEquals(3, $rejected['status']);
+            $this->assertEquals(1, $rejected['permissions']);
+            $this->assertEquals(0, $rejected['peer_requested']);
+            $this->assertEquals(1, $rejected['revision']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testStreamReadSupportsUnflaggedLegacyAndVirtualSourceChannelsWithoutPeerRows() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $legacySource = $this->createDevice($user->getLocations()[0], [
+            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+        ]);
+        $virtualSource = $this->createDevice($user->getLocations()[0], [
+            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+        ]);
+        $legacyChannel = $legacySource->getChannels()[0];
+        $virtualChannel = $virtualSource->getChannels()[0];
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id = ?',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'UPDATE supla_dev_channel SET is_virtual = 1 WHERE id = ?',
+                [$virtualChannel->getId()]
+            );
+
+            foreach ([$legacyChannel, $virtualChannel] as $channel) {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $destination->getId(), $channel->getId(), 1, 2, 1]
+                );
+            }
+
+            $this->assertEquals(2, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            ));
+            $this->assertEquals(2, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ? AND peer_requested = 0',
+                [$destination->getId()]
+            ));
+            $this->assertEquals(0, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_peer_state WHERE destination_device_id = ?',
+                [$destination->getId()]
+            ));
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testPendingRequestUsesCurrentEntryAfterOlderRepeatableReadSnapshot() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $other = DriverManager::getConnection($connection->getParams());
+        $snapshotIsolationSetting = $connection->fetchAssociative(
+            "SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'"
+        );
+        $snapshotIsolationSetting = $snapshotIsolationSetting ? array_change_key_case($snapshotIsolationSetting) : [];
+        $snapshotIsolation = in_array(
+            strtoupper((string)($snapshotIsolationSetting['value'] ?? 'OFF')),
+            ['1', 'ON'],
+            true
+        );
+        $previousDevices = $connection->fetchAllAssociative(
+            'SELECT id, flags, suplan_root_epoch, suplan_accepted_channels
+             FROM supla_iodevice WHERE id IN (1, ?)',
+            [$destination->getId()]
+        );
+        try {
+            // Establish valid peer identity before the old snapshot. The competing
+            // transaction below changes only the pending ACL row; changing device
+            // identity concurrently makes MariaDB reject its later locking read
+            // with 1020, which is not the stale-ACL scenario this test targets.
+            $connection->beginTransaction();
+            $connection->executeStatement('UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)', [
+                $destination->getId(),
+            ]);
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+            $connection->commit();
+
+            $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $connection->beginTransaction();
+            $connection->executeQuery(
+                'SELECT id FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            )->fetchOne();
+            $this->assertEquals(0, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            ));
+
+            $other->beginTransaction();
+            try {
+                $other->fetchOne('SELECT id FROM supla_user WHERE id = ? FOR UPDATE', [1]);
+                $other->executeStatement(
+                    'INSERT INTO supla_suplan_acl
+                        (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                         peer_requested, source_type, source_function, revision, created_at, open_request)
+                     SELECT 1, 1, id, ?, 2, 1, 1, 0, type, func, 1, UTC_TIMESTAMP(), 1
+                     FROM supla_dev_channel WHERE id = 1',
+                    [$destination->getId()]
+                );
+                $other->commit();
+            } catch (\Throwable $e) {
+                $other->rollBack();
+                throw $e;
+            }
+
+            // The repeatable-read snapshot cannot see the inserted row. With
+            // innodb_snapshot_isolation=OFF, the procedure's locking current
+            // read sees and widens it. With it ON, MariaDB rejects the locking
+            // read with ER_CHECKREAD (1020); that transaction must fail closed
+            // and be retried from a fresh snapshot.
+            $this->assertEquals(0, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            ));
+            if ($snapshotIsolation) {
+                try {
+                    $connection->executeStatement(
+                        'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                        [1, $destination->getId(), 1, 2, 1, 1]
+                    );
+                    $this->fail('MariaDB snapshot isolation must reject the stale-snapshot locking read');
+                } catch (Exception $e) {
+                    $this->assertStringContainsString('1020', $e->getMessage());
+                    $this->assertStringContainsString('supla_suplan_acl', $e->getMessage());
+                }
+
+                // MariaDB rolls back the complete transaction for ER_CHECKREAD.
+                // Discard DBAL's stale transaction bookkeeping and inspect/retry
+                // on the second connection using a fresh transaction snapshot.
+                $connection->close();
+                $unchanged = $other->fetchAssociative(
+                    'SELECT status, permissions, peer_requested, revision FROM supla_suplan_acl
+                     WHERE destination_device_id = ? AND open_request = 1',
+                    [$destination->getId()]
+                );
+                $this->assertEquals(1, $unchanged['status']);
+                $this->assertEquals(1, $unchanged['permissions']);
+                $this->assertEquals(0, $unchanged['peer_requested']);
+                $this->assertEquals(1, $unchanged['revision']);
+
+                $other->beginTransaction();
+                try {
+                    $other->executeStatement(
+                        'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                        [1, $destination->getId(), 1, 2, 1, 1]
+                    );
+                    $retried = $other->fetchAssociative(
+                        'SELECT status, permissions, peer_requested, revision FROM supla_suplan_acl
+                         WHERE destination_device_id = ? AND open_request = 1',
+                        [$destination->getId()]
+                    );
+                    $other->commit();
+                } catch (\Throwable $e) {
+                    if ($other->isTransactionActive()) {
+                        $other->rollBack();
+                    }
+                    throw $e;
+                }
+                $this->assertEquals(1, $retried['status']);
+                $this->assertEquals(2, $retried['permissions']);
+                $this->assertEquals(1, $retried['peer_requested']);
+                $this->assertEquals(2, $retried['revision']);
+            } else {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $destination->getId(), 1, 2, 1, 1]
+                );
+                $current = $connection->fetchAssociative(
+                    'SELECT status, permissions, peer_requested, revision FROM supla_suplan_acl
+                     WHERE destination_device_id = ? FOR UPDATE',
+                    [$destination->getId()]
+                );
+                $this->assertEquals(1, $current['status']);
+                $this->assertEquals(2, $current['permissions']);
+                $this->assertEquals(1, $current['peer_requested']);
+                $this->assertEquals(2, $current['revision']);
+            }
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            // The concurrent connection committed the inserted open request;
+            // remove it and restore fixture device state so this test is isolated.
+            $other->beginTransaction();
+            try {
+                $other->executeStatement(
+                    'DELETE FROM supla_suplan_acl
+                     WHERE user_id = 1 AND destination_device_id = ? AND source_channel_id = 1
+                       AND origin = 2 AND open_request = 1',
+                    [$destination->getId()]
+                );
+                foreach ($previousDevices as $device) {
+                    $other->executeStatement(
+                        'UPDATE supla_iodevice
+                         SET flags = ?, suplan_root_epoch = ?, suplan_accepted_channels = ?
+                         WHERE id = ?',
+                        [
+                            $device['flags'],
+                            $device['suplan_root_epoch'],
+                            $device['suplan_accepted_channels'],
+                            $device['id'],
+                        ]
+                    );
+                }
+                $other->commit();
+            } catch (\Throwable $e) {
+                $other->rollBack();
+                throw $e;
+            }
+            $other->close();
+        }
+    }
+
+    public function testStreamPendingDoesNotRequireSourcePeerIdentity() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $source = $this->createDevice($user->getLocations()[0], [
+            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+        ]);
+        $channelId = $source->getChannels()[0]->getId();
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id = ?',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'UPDATE supla_iodevice
+                 SET flags = flags & ~524288, suplan_root_epoch = NULL, suplan_accepted_channels = NULL
+                 WHERE id = ?',
+                [$source->getId()]
+            );
+
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), $channelId, 1, 2, 1]
+            );
+            $entry = $connection->fetchAssociative('SELECT * FROM supla_suplan_acl WHERE destination_device_id = ?', [
+                $destination->getId(),
+            ]);
+            $this->assertNotFalse($entry);
+            $this->assertEquals(1, $entry['permissions']);
+            $this->assertEquals(0, $entry['peer_requested']);
+
+            try {
+                $connection->executeStatement(
+                    'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                    [1, $destination->getId(), $channelId, 1, 1, 1]
+                );
+                $this->fail('Peer demand without an accepted Source identity must be rejected');
+            } catch (Exception $e) {
+                $this->assertStringContainsString('Invalid SupLAN peer resource', $e->getMessage());
+            }
+            $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_acl WHERE id = ?', [$entry['id']]);
+            $this->assertEquals(1, $after['permissions']);
+            $this->assertEquals(0, $after['peer_requested']);
+            $this->assertEquals(1, $after['revision']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testAcceptedControlCoversManualStreamReadWithoutCreatingRequest() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id = ?',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'INSERT INTO supla_suplan_acl
+                    (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                     source_type, source_function, revision, created_at)
+                 SELECT 1, 1, id, ?, 2, 2, 2, type, func, 1, UTC_TIMESTAMP()
+                 FROM supla_dev_channel WHERE id = 1',
+                [$destination->getId()]
+            );
+            $accepted = $connection->fetchAssociative(
+                'SELECT * FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            );
+
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 1, 2, 1]
+            );
+
+            $this->assertEquals(1, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            ));
+            $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_acl WHERE id = ?', [$accepted['id']]);
+            $this->assertEquals(2, $after['permissions']);
+            $this->assertEquals($accepted['revision'], $after['revision']);
+            $this->assertEquals($accepted['created_at'], $after['created_at']);
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
+    public function testPeerDemandAfterStreamReadApprovalDoesNotMutateAcceptedEntry() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)',
+                [$destination->getId()]
+            );
+            $connection->executeStatement(
+                'CALL supla_suplan_accept_identity(?, ?, ?, ?)',
+                [1, 1, 7, pack('N', 1)]
+            );
+
+            // A STREAM-only READ request is accepted without creating a peer.
+            $connection->executeStatement(
+                'CALL supla_resource_access_pending(?, ?, ?, ?, ?, ?)',
+                [1, $destination->getId(), 1, 1, 2, 1]
+            );
+            $entry = $connection->fetchAssociative(
+                'SELECT id, permissions, status, peer_requested, revision, created_at, decided_at, open_request
+                 FROM supla_suplan_acl WHERE destination_device_id = ?',
+                [$destination->getId()]
+            );
+            $this->assertEquals(1, $entry['permissions']);
+            $this->assertEquals(0, $entry['peer_requested']);
+            $this->assertEquals(1, $entry['revision']);
+            $this->assertEquals(0, $connection->fetchOne(
+                'SELECT COUNT(*) FROM supla_suplan_peer_state WHERE destination_device_id = ?',
+                [$destination->getId()]
+            ));
+
+            // Simulate the Cloud approval transition; the subsequent calls are
+            // the actual Core peer-demand procedure calls under test.
+            $connection->executeStatement(
+                'UPDATE supla_suplan_acl
+                 SET status = 2, decided_at = UTC_TIMESTAMP(6), open_request = NULL
+                 WHERE id = ? AND status = 1',
+                [$entry['id']]
+            );
+            $acceptedBefore = $connection->fetchAssociative(
+                'SELECT id, permissions, status, peer_requested, revision, created_at, decided_at, open_request
+                 FROM supla_suplan_acl WHERE id = ?',
+                [$entry['id']]
+            );
+            $this->assertEquals(2, $acceptedBefore['status']);
+            $this->assertNull($acceptedBefore['open_request']);
+
+            $expectedAcl = "\x01" . pack('N', 1) . "\x01";
+            for ($attempt = 0; $attempt < 2; ++$attempt) {
+                // Repeated PEER use must remain a technical no-op for consent.
+                $connection->executeStatement(
+                    'CALL supla_suplan_peer_demand(?, ?, ?)',
+                    [1, $destination->getId(), 1]
+                );
+                $peer = $connection->fetchAssociative(
+                    'SELECT canonical_acl FROM supla_suplan_peer_state
+                     WHERE user_id = 1 AND source_device_id = 1 AND destination_device_id = ?',
+                    [$destination->getId()]
+                );
+                $this->assertNotFalse($peer);
+                $this->assertSame($expectedAcl, $peer['canonical_acl']);
+                $acceptedAfter = $connection->fetchAssociative(
+                    'SELECT id, permissions, status, peer_requested, revision, created_at, decided_at, open_request
+                     FROM supla_suplan_acl WHERE id = ?',
+                    [$entry['id']]
+                );
+                $this->assertSame($acceptedBefore, $acceptedAfter);
+            }
         } finally {
             $connection->rollBack();
         }

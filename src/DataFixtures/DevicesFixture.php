@@ -22,6 +22,7 @@ use App\Entity\Main\ChannelState;
 use App\Entity\Main\IODevice;
 use App\Entity\Main\IODeviceChannel;
 use App\Entity\Main\Location;
+use App\Entity\Main\SupLanAcl;
 use App\Entity\Main\SubDevice;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFlags as Flags;
@@ -30,6 +31,8 @@ use App\Enums\ChannelFlistRgbw;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use App\Enums\IoDeviceFlags;
+use App\Enums\SupLanAclOrigin;
+use App\Enums\SupLanAclStatus;
 use App\Tests\AnyFieldSetter;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
@@ -46,6 +49,7 @@ class DevicesFixture extends SuplaFixture {
     const DEVICE_RGB = 'deviceRgb';
     const DEVICE_HVAC = 'deviceHvac';
     const DEVICE_SUPLER = 'deviceSupler';
+    const DEVICE_SUPLAN_GATE = 'deviceSupLanGate';
     const DEVICE_EVERY_FUNCTION = 'ALL-IN-ONE MEGA DEVICE';
     const DEVICE_MEASUREMENTS = 'deviceMeasurements';
     const RANDOM_DEVICE_PREFIX = 'randomDevice';
@@ -75,7 +79,9 @@ class DevicesFixture extends SuplaFixture {
         $this->setReference(self::DEVICE_HVAC, $hvac);
         $this->createDeviceGeneralPurposeMeasurement($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
         $this->createDeviceGateway($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
-        $this->createDeviceSeptic($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
+        $septic = $this->createDeviceSeptic($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
+        $suplanGate = $this->createDeviceSupLanGate($location);
+        $this->createResourceAccessExamples($suplanGate, $hvac, $septic);
         $this->createDeviceModbus($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
         $this->createDevice('EMPTY DEVICE', $location, []);
         $device = $this->createEveryFunctionDevice($location, 'SECOND MEGA DEVICE');
@@ -486,7 +492,7 @@ class DevicesFixture extends SuplaFixture {
                     'NONE', 'TEMPERATURE', 'HUMIDITY', 'TIME', 'TIME_DATE', 'TEMPERATURE_TIME', 'MAIN_AND_AUX_TEMPERATURE',
                 ],
             ]),
-            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION,
+            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION | IoDeviceFlags::SUPLAN_SUPPORTED,
         ]);
         $this->entityManager->persist($hvac);
         $state = new ChannelState($hvac->getChannels()[3]);
@@ -788,7 +794,7 @@ class DevicesFixture extends SuplaFixture {
             'serialNumber' => $this->faker->uuid(),
         ]));
         AnyFieldSetter::set($device, [
-            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION,
+            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION | IoDeviceFlags::SUPLAN_SUPPORTED,
             'userConfig' => json_encode([
                 'buttonVolume' => 33,
                 'automaticTimeSync' => true,
@@ -797,6 +803,76 @@ class DevicesFixture extends SuplaFixture {
         ]);
         $this->entityManager->persist($device);
         return $device;
+    }
+
+    private function createDeviceSupLanGate(Location $location): IODevice {
+        $device = $this->createDevice('SupLAN Gate', $location, [
+            [ChannelType::RELAY, ChannelFunction::CONTROLLINGTHEGATE, ['funcList' => Functions::getAllFeaturesFlag()]],
+            [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATEWAY],
+            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+            [ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::HEATORCOLDSOURCESWITCH],
+            [
+                ChannelType::VALVEOPENCLOSE,
+                ChannelFunction::VALVEOPENCLOSE,
+                ['flags' => Flags::FLOOD_SENSORS_SUPPORTED | Flags::VALVE_MOTOR_ALARM_SUPPORTED],
+            ],
+        ], self::DEVICE_SUPLAN_GATE);
+        AnyFieldSetter::set($device, [
+            'flags' => $device->getFlagsInt() | IoDeviceFlags::SUPLAN_SUPPORTED,
+        ]);
+        $this->entityManager->persist($device);
+        return $device;
+    }
+
+    private function createResourceAccessExamples(IODevice $suplanGate, IODevice $hvac, IODevice $septic): void {
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $suplanGate->getChannels()[2],
+            $hvac,
+            SupLanAclStatus::PENDING,
+            1,
+            null
+        );
+        $this->createManualResourceAccessExample(
+            $hvac,
+            $hvac->getChannels()[0],
+            $septic,
+            SupLanAclStatus::REJECTED,
+            1,
+            new DateTime('-1 day')
+        );
+    }
+
+    private function createManualResourceAccessExample(
+        IODevice $sourceDevice,
+        IODeviceChannel $sourceChannel,
+        IODevice $destinationDevice,
+        int $status,
+        int $permissions,
+        ?DateTime $decidedAt
+    ): void {
+        $entry = AnyFieldSetter::set(new SupLanAcl(), [
+            'user' => $sourceDevice->getUser(),
+            'sourceDevice' => $sourceDevice,
+            'sourceChannel' => $sourceChannel,
+            'destinationDevice' => $destinationDevice,
+            'origin' => SupLanAclOrigin::MANUAL,
+            'configurationChannel' => null,
+            'configurationKey' => null,
+            'bindingTargetChannel' => null,
+            'permissions' => $permissions,
+            'status' => $status,
+            'peerRequested' => false,
+            'sourceType' => $sourceChannel->getType()->getId(),
+            'sourceFunction' => $sourceChannel->getFunction()->getId(),
+            'revision' => $decidedAt ? 2 : 1,
+            'createdAt' => new DateTime('-2 days'),
+            'decidedAt' => $decidedAt,
+            'openRequest' => true,
+        ]);
+        $this->entityManager->persist($entry);
     }
 
     public function createDeviceModbus(Location $location): IODevice {

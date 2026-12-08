@@ -17,8 +17,10 @@
 </template>
 
 <script setup>
-  import {computed, onMounted} from 'vue';
+  import {computed, watch} from 'vue';
   import {useRoute, useRouter} from 'vue-router';
+
+  defineOptions({compatConfig: {MODE: 3}});
 
   const props = defineProps({device: Object});
   const router = useRouter();
@@ -35,15 +37,23 @@
       if (props.device.relationsCount.managedNotifications) {
         tabs.push({header: 'Notifications', route: 'device.notifications'}); // i18n
       }
+      if (props.device.flags?.suplanSupported) {
+        tabs.push({header: 'Resource access', route: 'device.resourceAccess'}); // i18n
+      }
     }
     return tabs;
   });
 
-  onMounted(() => {
-    if (availableTabs.value.length) {
+  watch(
+    [() => route.name, () => route.params.id, () => props.device.id, availableTabs],
+    () => {
+      if (String(route.params.id) !== String(props.device.id)) {
+        return;
+      }
       if (route.name === 'device' || !availableTabs.value.map((t) => t.route).includes(route.name)) {
         router.replace({name: availableTabs.value[0].route, params: {id: props.device.id}});
       }
-    }
-  });
+    },
+    {immediate: true}
+  );
 </script>

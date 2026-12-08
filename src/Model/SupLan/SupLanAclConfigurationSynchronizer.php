@@ -56,11 +56,15 @@ readonly class SupLanAclConfigurationSynchronizer {
 
         uasort($pairs, fn(array $a, array $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
         foreach ($pairs as [$sourceId, $destinationId, $create]) {
-            $this->entityManager->getConnection()->executeStatement(
-                'CALL supla_suplan_project(?, ?, ?, ?)',
-                [$channel->getUser()->getId(), $sourceId, $destinationId, (int)$create]
-            );
+            $this->persistAclRules($channel->getUser()->getId(), $sourceId, $destinationId, $create);
         }
+    }
+
+    public function persistAclRules(int $userId, int $sourceId, int $destinationId, bool $createPeer): void {
+        $this->entityManager->getConnection()->executeStatement(
+            'CALL supla_suplan_project(?, ?, ?, ?)',
+            [$userId, $sourceId, $destinationId, (int)$createPeer]
+        );
     }
 
     private function synchronizeValveSlots(
@@ -467,10 +471,7 @@ readonly class SupLanAclConfigurationSynchronizer {
         }
         $this->entityManager->flush();
         foreach ($pairs as [$sourceId, $destinationId]) {
-            $this->entityManager->getConnection()->executeStatement(
-                'CALL supla_suplan_project(?, ?, ?, 0)',
-                [$source->getUser()->getId(), $sourceId, $destinationId]
-            );
+            $this->persistAclRules($source->getUser()->getId(), $sourceId, $destinationId, false);
         }
     }
 

@@ -18,6 +18,8 @@
 namespace App\Command\Dev;
 
 use App\Enums\RgbwCommand;
+use App\Enums\SupLanAclOrigin;
+use App\Enums\SupLanAclStatus;
 use App\Kernel;
 use App\Model\VirtualChannel\EnergyPriceForecastVirtualChannelConfigurator;
 use App\Model\VirtualChannel\OpenWeatherVirtualChannelConfigurator;
@@ -41,6 +43,14 @@ class GenerateTranslationsCommand extends Command {
         $translations = array_merge($translations, array_map(function (RgbwCommand $command) {
             return "rgbwCommand_label_{$command->name}";
         }, RgbwCommand::cases()));
+        $translations = array_merge($translations, array_map(
+            fn(string $origin) => 'supLanAclOrigin_' . $origin,
+            SupLanAclOrigin::keys()
+        ));
+        $translations = array_merge($translations, array_map(
+            fn(string $status) => 'supLanAclStatus_' . $status,
+            SupLanAclStatus::keys()
+        ));
         $translations = array_merge($translations, array_map(
             fn(string $field) => 'energyPriceForecast_field_' . $field,
             EnergyPriceForecastVirtualChannelConfigurator::getSupportedFields()

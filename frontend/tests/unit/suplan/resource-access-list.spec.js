@@ -1,0 +1,292 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {flushPromises, mount} from '@vue/test-utils';
+import {readFileSync} from 'node:fs';
+import {createTestingPinia} from '@pinia/testing';
+import {useChannelsStore} from '@/stores/channels-store';
+import ResourceAccessList from '@/suplan/resource-access-list.vue';
+
+const manualEntry = {
+  id: 'request-1',
+  origin: 'MANUAL',
+  status: 'PENDING',
+  permissions: 1,
+  revision: 3,
+  createdAt: '2026-03-08T10:00:00Z',
+  source: {deviceId: 20, deviceName: 'Source device', deviceUrl: '/devices/20', channelId: 42, channelCaption: 'Thermometer', channelUrl: '/channels/42'},
+  destination: {deviceId: 30, deviceName: 'Destination device', deviceUrl: '/devices/30'},
+  actions: ['approve', 'reject', 'remove'],
+};
+
+function mountList(api, props = {}, translate = (key) => key) {
+  return mount(ResourceAccessList, {
+    props: {api, ...props},
+    global: {
+      plugins: [createTestingPinia()],
+      directives: {title: () => {}},
+      mocks: {$t: translate},
+    },
+  });
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((resolver) => {
+    resolve = resolver;
+  });
+  return {promise, resolve};
+}
+
+describe('Resource access list', () => {
+  const wrappers = [];
+
+  afterEach(() => {
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+  });
+
+  it('shows the shared empty placeholder after an empty list loads', async () => {
+    const request = deferred();
+    const wrapper = mountList({list: vi.fn().mockReturnValue(request.promise)});
+    wrappers.push(wrapper);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.empty-list-placeholder').exists()).toBe(false);
+    request.resolve({items: []});
+    await flushPromises();
+    expect(wrapper.find('.empty-list-placeholder .empty').text()).toBe('Empty!');
+    expect(wrapper.find('.empty-list-placeholder .pe-7s-paint-bucket').exists()).toBe(true);
+    expect(wrapper.find('table').exists()).toBe(false);
+  });
+
+  it('shows manual and automatic entries together, with role links and status', async () => {
+    const automatic = {
+      ...manualEntry,
+      id: 'automatic-1',
+      origin: 'CONFIGURATION',
+      status: 'ACCEPTED',
+      actions: ['viewConfiguration'],
+      configuration: {channelCaption: 'Thermometer setting', channelUrl: '/channels/43'},
+    };
+    const api = {list: vi.fn().mockResolvedValue({items: [manualEntry, automatic], nextCursor: null})};
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.find('#resource-access-request-1 td:nth-child(4)').text()).toBe('supLanAclOrigin_MANUAL');
+    expect(wrapper.find('#resource-access-automatic-1 td:nth-child(4)').text()).toBe('supLanAclOrigin_CONFIGURATION');
+    expect(wrapper.find('#resource-access-automatic-1 td:nth-child(5)').text()).toBe('supLanAclOrigin_CONFIGURATION');
+    expect(wrapper.find('#resource-access-automatic-1 td:nth-child(5) .label-success').exists()).toBe(true);
+    expect(wrapper.find('#resource-access-request-1 td:nth-child(5)').text()).toBe('supLanAclStatus_PENDING');
+    expect(wrapper.text()).toContain('Source device');
+    expect(wrapper.text()).toContain('Destination device');
+    expect(wrapper.find('#resource-access-request-1').exists()).toBe(true);
+    const links = wrapper.findAll('router-link-stub');
+    expect(links.map((link) => link.attributes('to'))).toEqual([
+      '/channels/42',
+      '/devices/20',
+      '/devices/30',
+      '/channels/42',
+      '/devices/20',
+      '/devices/30',
+      '/channels/43',
+    ]);
+    expect(wrapper.text()).not.toContain('Open configuration');
+    expect(wrapper.text()).toContain('Manage configuration');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
+  });
+
+  it('displays channel names from the store without showing ACL IDs or sorting the API results', async () => {
+    const another = {...manualEntry, id: 'request-2', source: {...manualEntry.source, channelId: 43, channelCaption: '', channelUrl: '/channels/43'}};
+    const api = {list: vi.fn().mockResolvedValue({items: [manualEntry, another], nextCursor: null})};
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    const channels = useChannelsStore();
+    channels.all = {
+      42: {id: 42, caption: 'Zulu sensor'},
+      43: {id: 43, caption: 'Alpha sensor'},
+    };
+    await flushPromises();
+
+    expect(wrapper.find('thead th').text()).toBe('Source');
+    expect(wrapper.find('#resource-access-request-1 td router-link-stub[to="/channels/42"]').text()).toBe('Zulu sensor');
+    expect(wrapper.find('#resource-access-request-1 td .small router-link-stub[to="/devices/20"]').text()).toBe('Source device');
+    expect(wrapper.find('#resource-access-request-2 td router-link-stub[to="/channels/43"]').text()).toBe('Alpha sensor');
+    expect(wrapper.text()).not.toContain('#request-1');
+    expect(wrapper.find('thead button').exists()).toBe(false);
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-request-1', 'resource-access-request-2']);
+    channels.all[42].caption = 'Updated sensor';
+    await flushPromises();
+    expect(wrapper.find('#resource-access-request-1 td router-link-stub[to="/channels/42"]').text()).toBe('Updated sensor');
+  });
+
+  it('uses the channel function when it has no caption and never falls back to its ID', async () => {
+    const unnamed = {...manualEntry, source: {...manualEntry.source, channelCaption: ''}};
+    const missing = {...unnamed, id: 'missing', source: {...unnamed.source, channelId: 99}};
+    const api = {list: vi.fn().mockResolvedValue({items: [unnamed, missing], nextCursor: null})};
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    useChannelsStore().all = {42: {id: 42, caption: '', function: {caption: 'Thermometer'}}};
+    await flushPromises();
+
+    expect(wrapper.find('#resource-access-request-1 td router-link-stub').text()).toBe('Thermometer');
+    expect(wrapper.find('#resource-access-missing td router-link-stub').text()).toBe('—');
+  });
+
+  it('uses the rejected status translation key for a rejected manual entry', async () => {
+    const api = {list: vi.fn().mockResolvedValue({items: [{...manualEntry, status: 'rejected'}], nextCursor: null})};
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+    expect(wrapper.find('#resource-access-request-1 .label').text()).toBe('supLanAclStatus_REJECTED');
+  });
+
+  it.each([
+    ['mainThermometerChannelId', 'Main thermometer'],
+    ['auxThermometerChannelId', 'Aux thermometer'],
+    ['binarySensorChannelId', 'Binary sensor'],
+    ['masterThermostatChannelId', 'Master thermostat'],
+    ['pumpSwitchChannelId', 'Pump switch'],
+    ['heatOrColdSourceSwitchChannelId', 'Heat or cold source switch'],
+    ['floodSensor:2', 'Flood sensor'],
+    ['sensor:1', 'Level sensor'],
+  ])('shows the configuration field for %s', async (key, label) => {
+    const entry = {...manualEntry, origin: 'CONFIGURATION', configuration: {key}};
+    const wrapper = mountList({list: vi.fn().mockResolvedValue({items: [entry], nextCursor: null})});
+    wrappers.push(wrapper);
+    await flushPromises();
+    expect(wrapper.find('#resource-access-request-1 td:nth-child(4) .small').text()).toBe(label);
+  });
+
+  it('does not show an internal configuration key when it is unknown', async () => {
+    const entry = {...manualEntry, origin: 'CONFIGURATION', configuration: {key: 'unknown:0'}};
+    const wrapper = mountList({list: vi.fn().mockResolvedValue({items: [entry, {...manualEntry, id: 'manual'}], nextCursor: null})});
+    wrappers.push(wrapper);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('unknown:0');
+    expect(wrapper.findAll('td:nth-child(4) .small')).toHaveLength(0);
+  });
+
+  it('renders permission masks as permission names and includes READ for CONTROL', async () => {
+    const api = {
+      list: vi.fn().mockResolvedValue({
+        items: [manualEntry, {...manualEntry, id: 'control', permissions: 2}, {...manualEntry, id: 'action', permissions: 4}],
+        nextCursor: null,
+      }),
+    };
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.find('#resource-access-request-1 td:nth-child(3)').text()).toBe('Read');
+    expect(wrapper.find('#resource-access-control td:nth-child(3)').text()).toBe('Read, Control');
+    expect(wrapper.find('#resource-access-action td:nth-child(3)').text()).toBe('Action');
+  });
+
+  it('requests and displays all entries for the selected device without pagination', async () => {
+    const items = Array.from({length: 105}, (_, index) => ({...manualEntry, id: `request-${index}`}));
+    const api = {list: vi.fn().mockResolvedValue({items})};
+    const wrapper = mountList(api, {deviceId: 30});
+    wrappers.push(wrapper);
+    await flushPromises();
+    expect(api.list).toHaveBeenCalledOnce();
+    expect(api.list).toHaveBeenCalledWith({deviceId: 30});
+    expect(wrapper.findAll('tbody tr')).toHaveLength(105);
+    expect(wrapper.text()).not.toContain('Page {page}');
+    expect(wrapper.findAll('button').some((button) => ['Next', 'Previous'].includes(button.text()))).toBe(false);
+  });
+
+  it('renders load failures as errors instead of a successful empty state', async () => {
+    const api = {list: vi.fn().mockRejectedValue(new Error('offline'))};
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Resource access entries could not be loaded');
+    expect(wrapper.text()).not.toContain('No resource access entries.');
+  });
+
+  it('asks the API for the guarded decision and exposes refresh on stale conflicts', async () => {
+    const api = {
+      list: vi.fn().mockResolvedValue({items: [manualEntry], nextCursor: null}),
+      act: vi.fn().mockRejectedValue({status: 409}),
+    };
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('button.btn-primary').trigger('click');
+    await flushPromises();
+
+    expect(api.act).toHaveBeenCalledWith('approve', manualEntry);
+    expect(wrapper.text()).toContain('This entry changed since it was loaded');
+    expect(wrapper.text()).toContain('Refresh entries');
+  });
+
+  it('reloads the list after a stale decision', async () => {
+    const updatedEntry = {...manualEntry, status: 'ACCEPTED', revision: manualEntry.revision + 1, actions: ['remove']};
+    const api = {
+      list: vi
+        .fn()
+        .mockResolvedValueOnce({items: [manualEntry]})
+        .mockResolvedValueOnce({items: [updatedEntry]}),
+      act: vi.fn().mockRejectedValue({status: 409}),
+    };
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('button.btn-primary').trigger('click');
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Refresh entries')
+      .trigger('click');
+    await flushPromises();
+
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('#resource-access-request-1 .label').text()).toBe('supLanAclStatus_ACCEPTED');
+  });
+
+  it('explains independent access and delayed device application before removal', async () => {
+    const api = {list: vi.fn().mockResolvedValue({items: [manualEntry], nextCursor: null})};
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('button.btn-danger').trigger('click');
+
+    expect(wrapper.text()).toContain('Source and destination devices receive updates independently');
+    expect(wrapper.text()).toContain('may apply the change later');
+  });
+
+  it('passes the security withdrawal explanation through i18n as a literal translation key', async () => {
+    const explanation =
+      'Source and destination devices receive updates independently. The source applies the withdrawal that prevents a modified destination from continuing to use access.';
+    const componentSource = readFileSync('src/suplan/resource-access-list.vue', 'utf8');
+    const collectorPattern = /\$t\(["'](.+?)["']\s*(,.+?)?[){]/;
+    const collectorMarkerPattern = /["'](.+?)["'].*\/\/\s*i18n/;
+    const extractedKey = componentSource
+      .split('\n')
+      .map((line) => line.match(collectorPattern)?.[1] || line.match(collectorMarkerPattern)?.[1])
+      .find((key) => key === explanation);
+    const api = {list: vi.fn().mockResolvedValue({items: [manualEntry], nextCursor: null})};
+    const wrapper = mountList(api, {}, (key) => `translated:${key}`);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('button.btn-danger').trigger('click');
+
+    expect(extractedKey).toBe(explanation);
+    expect(wrapper.text()).toContain(`translated:${explanation}`);
+  });
+
+  it('closes the remove confirmation after a failed request and leaves recovery controls visible', async () => {
+    const api = {
+      list: vi.fn().mockResolvedValue({items: [manualEntry], nextCursor: null}),
+      act: vi.fn().mockRejectedValue({status: 409}),
+    };
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('button.btn-danger').trigger('click');
+    await wrapper.get('.modal-confirm .confirm').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('.modal-mask').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Refresh entries');
+  });
+});

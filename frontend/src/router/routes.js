@@ -85,6 +85,12 @@ const routes = [
         props: true,
       },
       {
+        path: 'resource-access',
+        component: () => import('@/suplan/resource-access-list.vue'),
+        name: 'device.resourceAccess',
+        props: ({params}) => ({deviceId: Number.parseInt(params.id)}),
+      },
+      {
         path: 'unlock',
         component: () => import('@/devices/details/device-unlock.vue'),
         name: 'device.unlock',
@@ -314,6 +320,11 @@ const routes = [
         path: 'log',
         component: () => import('@/account/safety/security-log.vue'),
         name: 'safety.log',
+      },
+      {
+        path: 'resource-access',
+        component: () => import('@/account/safety/security-resource-access.vue'),
+        name: 'safety.resourceAccess',
       },
       {
         path: 'access-tokens',

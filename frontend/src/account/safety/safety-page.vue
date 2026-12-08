@@ -9,6 +9,9 @@
             <router-link :to="{name: 'safety.log'}" class="btn">
               {{ $t('Security log') }}
             </router-link>
+            <router-link :to="{name: 'safety.resourceAccess'}" class="btn">
+              {{ $t('Resource access') }}
+            </router-link>
             <router-link :to="{name: 'safety.accessTokens'}" class="btn">
               {{ $t('Active sessions') }}
             </router-link>
@@ -31,6 +34,8 @@
 
 <script setup>
   import {useCurrentUserStore} from '@/stores/current-user-store.js';
+
+  defineOptions({compatConfig: {MODE: 3}});
 
   const currentUser = useCurrentUserStore();
 </script>
