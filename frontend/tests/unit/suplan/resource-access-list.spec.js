@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {flushPromises, mount} from '@vue/test-utils';
 import {readFileSync} from 'node:fs';
 import {createTestingPinia} from '@pinia/testing';
+import {createMemoryHistory, createRouter} from 'vue-router';
 import {useChannelsStore} from '@/stores/channels-store';
 import ResourceAccessList from '@/suplan/resource-access-list.vue';
 
@@ -17,11 +18,22 @@ const manualEntry = {
   actions: ['approve', 'reject', 'remove'],
 };
 
-function mountList(api, props = {}, translate = (key) => key) {
+function resourceAccessRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {path: '/resource-access', name: 'resource-access', component: {render: () => null}},
+      {path: '/:pathMatch(.*)*', name: 'fallback', component: {render: () => null}},
+    ],
+  });
+}
+
+function mountList(api, props = {}, translate = (key) => key, router = resourceAccessRouter()) {
   return mount(ResourceAccessList, {
     props: {api, ...props},
     global: {
-      plugins: [createTestingPinia()],
+      plugins: [createTestingPinia(), router],
+      stubs: {RouterLink: true},
       directives: {title: () => {}},
       mocks: {$t: translate},
     },
@@ -110,7 +122,7 @@ describe('Resource access list', () => {
     expect(wrapper.find('#resource-access-request-1 td .small router-link-stub[to="/devices/20"]').text()).toBe('Source device');
     expect(wrapper.find('#resource-access-request-2 td router-link-stub[to="/channels/43"]').text()).toBe('Alpha sensor');
     expect(wrapper.text()).not.toContain('#request-1');
-    expect(wrapper.find('thead button').exists()).toBe(false);
+    expect(wrapper.find('thead th').attributes('aria-sort')).toBe('none');
     expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-request-1', 'resource-access-request-2']);
     channels.all[42].caption = 'Updated sensor';
     await flushPromises();
@@ -268,6 +280,238 @@ describe('Resource access list', () => {
     expect(wrapper.findAll('button').some((button) => ['Next', 'Previous'].includes(button.text()))).toBe(false);
   });
 
+  it('filters the loaded list by requested status, both device roles, and effective READ permission', async () => {
+    const entries = [
+      {...manualEntry, id: 'source-pending-read'},
+      {
+        ...manualEntry,
+        id: 'destination-pending-control',
+        permissions: ['READ', 'CONTROL'],
+        source: {...manualEntry.source, deviceId: 31, deviceName: 'Other source'},
+        destination: {...manualEntry.destination, deviceId: 20, deviceName: 'Selected destination'},
+      },
+      {
+        ...manualEntry,
+        id: 'other-device-pending',
+        source: {...manualEntry.source, deviceId: 32, deviceName: 'Other device source'},
+        destination: {...manualEntry.destination, deviceId: 33, deviceName: 'Other device destination'},
+      },
+      {
+        ...manualEntry,
+        id: 'destination-rejected-action',
+        status: 'REJECTED',
+        permissions: ['ACTION'],
+        destination: {...manualEntry.destination, deviceId: 20, deviceName: 'Selected destination'},
+      },
+      {...manualEntry, id: 'automatic', origin: 'CONFIGURATION', status: 'ACCEPTED', destination: {...manualEntry.destination, deviceId: 20}},
+    ];
+    const api = {list: vi.fn().mockResolvedValue({items: entries})};
+    const wrapper = mountList(api, {}, (key, values) => key.replace('{count}', values?.count ?? '{count}'));
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('3 pending');
+    await wrapper.get('#resource-access-device-filter').setValue('20');
+    expect(wrapper.text()).toContain('2 pending');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
+      'resource-access-source-pending-read',
+      'resource-access-destination-pending-control',
+      'resource-access-destination-rejected-action',
+      'resource-access-automatic',
+    ]);
+
+    await wrapper.get('#resource-access-permission-filter').setValue('READ');
+    expect(wrapper.text()).toContain('2 pending');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
+      'resource-access-source-pending-read',
+      'resource-access-destination-pending-control',
+      'resource-access-automatic',
+    ]);
+
+    await wrapper.get('#resource-access-status-filter').setValue('rejected');
+    expect(wrapper.text()).toContain('2 pending');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+    await wrapper.get('#resource-access-status-filter').setValue('all');
+    await wrapper.get('#resource-access-permission-filter').setValue('all');
+    await wrapper.get('button.pending-filter').trigger('click');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual([
+      'resource-access-source-pending-read',
+      'resource-access-destination-pending-control',
+    ]);
+    expect(api.list).toHaveBeenCalledOnce();
+  });
+
+  it('sorts the currently loaded entries and marks the active sort direction', async () => {
+    const entries = [
+      {...manualEntry, id: 'zulu', source: {...manualEntry.source, deviceName: 'Zulu'}},
+      {...manualEntry, id: 'alpha', source: {...manualEntry.source, deviceName: 'Alpha'}},
+    ];
+    const wrapper = mountList({list: vi.fn().mockResolvedValue({items: entries})});
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    await wrapper.get('button.sort-source').trigger('click');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-alpha', 'resource-access-zulu']);
+    expect(wrapper.get('thead th:nth-child(1)').attributes('aria-sort')).toBe('ascending');
+    expect(wrapper.get('thead th:nth-child(5)').attributes('aria-sort')).toBe('none');
+    expect(wrapper.get('thead th:nth-child(6)').attributes('aria-sort')).toBe('none');
+    expect(wrapper.get('button.sort-source').attributes('aria-sort')).toBeUndefined();
+    expect(wrapper.findAll('thead button').every((button) => button.attributes('aria-sort') === undefined)).toBe(true);
+    expect(wrapper.text()).toContain('Sorting applies to the loaded list only.');
+  });
+
+  it('selects and scrolls to an entry addressed by its resource-access hash', async () => {
+    const router = resourceAccessRouter();
+    await router.push('/resource-access#resource-access-request-1');
+    const scrollIntoView = vi.fn();
+    const getElementById = vi.spyOn(document, 'getElementById').mockImplementation((id) => (id === 'resource-access-request-1' ? {scrollIntoView} : null));
+    const api = {list: vi.fn().mockResolvedValue({items: [manualEntry]})};
+    const wrapper = mountList(api, {}, (key) => key, router);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.get('#resource-access-request-1').classes()).toContain('resource-access-selected');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    await wrapper.get('#resource-access-status-filter').setValue('rejected');
+    await wrapper.get('button.refresh-entries').trigger('click');
+    await flushPromises();
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('#resource-access-status-filter').element.value).toBe('rejected');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    wrapper.unmount();
+    wrappers.pop();
+    getElementById.mockRestore();
+  });
+
+  it('reacts to same-route hash navigation, revealing the target and clearing obsolete selection', async () => {
+    const otherEntry = {...manualEntry, id: 'request-2', status: 'ACCEPTED', permissions: ['ACTION']};
+    const router = resourceAccessRouter();
+    await router.push('/resource-access');
+    const wrapper = mountList({list: vi.fn().mockResolvedValue({items: [manualEntry, otherEntry]})}, {}, (key) => key, router);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('#resource-access-status-filter').setValue('rejected');
+    await wrapper.get('#resource-access-device-filter').setValue('30');
+    await wrapper.get('#resource-access-permission-filter').setValue('ACTION');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+
+    await router.push('/resource-access#resource-access-request-1');
+    await flushPromises();
+    expect(wrapper.get('#resource-access-status-filter').element.value).toBe('all');
+    expect(wrapper.get('#resource-access-device-filter').element.value).toBe('all');
+    expect(wrapper.get('#resource-access-permission-filter').element.value).toBe('all');
+    expect(wrapper.get('#resource-access-request-1').classes()).toContain('resource-access-selected');
+
+    await router.push('/resource-access#resource-access-request-2');
+    await flushPromises();
+    expect(wrapper.get('#resource-access-request-1').classes()).not.toContain('resource-access-selected');
+    expect(wrapper.get('#resource-access-request-2').classes()).toContain('resource-access-selected');
+  });
+
+  it('explains when a deep-linked entry is missing from the scoped list', async () => {
+    const router = resourceAccessRouter();
+    await router.push('/resource-access#resource-access-deleted-entry');
+    const wrapper = mountList({list: vi.fn().mockResolvedValue({items: [manualEntry]})}, {}, (key) => key, router);
+    wrappers.push(wrapper);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('The linked entry is not in this Resource access list.');
+    expect(wrapper.text()).toContain('It may have been removed or may be outside the current device scope.');
+  });
+
+  it('revalidates a missing hash target when a pending refresh loads it', async () => {
+    const linkedEntry = {...manualEntry, id: 'appeared-during-refresh', permissions: ['ACTION']};
+    const refreshRequest = deferred();
+    const router = resourceAccessRouter();
+    await router.push('/resource-access');
+    const api = {
+      list: vi
+        .fn()
+        .mockResolvedValueOnce({items: [manualEntry]})
+        .mockReturnValueOnce(refreshRequest.promise),
+    };
+    const wrapper = mountList(api, {}, (key) => key, router);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('#resource-access-status-filter').setValue('rejected');
+    await wrapper.get('#resource-access-device-filter').setValue('30');
+    await wrapper.get('#resource-access-permission-filter').setValue('ACTION');
+
+    await wrapper.get('button.refresh-entries').trigger('click');
+    await flushPromises();
+    await router.push('/resource-access#resource-access-appeared-during-refresh');
+    await flushPromises();
+    expect(wrapper.text()).toContain('The linked entry is not in this Resource access list.');
+    expect(wrapper.get('#resource-access-status-filter').element.value).toBe('rejected');
+
+    refreshRequest.resolve({items: [manualEntry, linkedEntry]});
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('The linked entry is not in this Resource access list.');
+    expect(wrapper.get('#resource-access-status-filter').element.value).toBe('all');
+    expect(wrapper.get('#resource-access-device-filter').element.value).toBe('all');
+    expect(wrapper.get('#resource-access-permission-filter').element.value).toBe('all');
+    expect(wrapper.get('#resource-access-appeared-during-refresh').classes()).toContain('resource-access-selected');
+  });
+
+  it('refreshes normally, preserves filters, and exposes retry after a refresh error', async () => {
+    const api = {
+      list: vi
+        .fn()
+        .mockResolvedValueOnce({items: [manualEntry, {...manualEntry, id: 'other', permissions: ['ACTION']}]})
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({items: [manualEntry, {...manualEntry, id: 'other', permissions: ['ACTION']}]}),
+    };
+    const wrapper = mountList(api, {deviceId: 30});
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('#resource-access-device-filter').setValue('30');
+    await wrapper.get('#resource-access-permission-filter').setValue('READ');
+    await wrapper.get('#resource-access-status-filter').setValue('pending');
+    await wrapper.get('button.refresh-entries').trigger('click');
+    await flushPromises();
+
+    expect(api.list).toHaveBeenNthCalledWith(2, {deviceId: 30});
+    expect(wrapper.text()).toContain('Resource access entries could not be loaded');
+    await wrapper.get('.alert button').trigger('click');
+    await flushPromises();
+
+    expect(api.list).toHaveBeenCalledTimes(3);
+    expect(api.list).toHaveBeenNthCalledWith(3, {deviceId: 30});
+    expect(wrapper.get('#resource-access-device-filter').element.value).toBe('30');
+    expect(wrapper.get('#resource-access-permission-filter').element.value).toBe('READ');
+    expect(wrapper.get('#resource-access-status-filter').element.value).toBe('pending');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-request-1']);
+  });
+
+  it('resets the device filter when the device scope changes', async () => {
+    const scopedEntry = {...manualEntry, source: {...manualEntry.source, deviceId: 20}};
+    const newScopedEntry = {
+      ...manualEntry,
+      id: 'new-scope',
+      source: {...manualEntry.source, deviceId: 40},
+      destination: {...manualEntry.destination, deviceId: 50},
+    };
+    const api = {
+      list: vi
+        .fn()
+        .mockResolvedValueOnce({items: [scopedEntry]})
+        .mockResolvedValueOnce({items: [newScopedEntry]}),
+    };
+    const wrapper = mountList(api, {deviceId: 10});
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('#resource-access-device-filter').setValue('20');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+
+    await wrapper.setProps({deviceId: 40});
+    await flushPromises();
+
+    expect(api.list).toHaveBeenNthCalledWith(2, {deviceId: 40});
+    expect(wrapper.get('#resource-access-device-filter').element.value).toBe('all');
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('id'))).toEqual(['resource-access-new-scope']);
+  });
+
   it('renders load failures as errors instead of a successful empty state', async () => {
     const api = {list: vi.fn().mockRejectedValue(new Error('offline'))};
     const wrapper = mountList(api);
@@ -292,6 +536,22 @@ describe('Resource access list', () => {
 
     expect(api.act).toHaveBeenCalledWith('approve', manualEntry);
     expect(wrapper.text()).toContain('This entry changed since it was loaded');
+    expect(wrapper.text()).toContain('Refresh entries');
+  });
+
+  it('asks the user to refresh when an action targets an entry that was removed', async () => {
+    const api = {
+      list: vi.fn().mockResolvedValue({items: [manualEntry]}),
+      act: vi.fn().mockRejectedValue({status: 404}),
+    };
+    const wrapper = mountList(api);
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('button.btn-danger').trigger('click');
+    await wrapper.get('.modal-confirm .confirm').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('This entry is no longer available. Refresh the entries.');
     expect(wrapper.text()).toContain('Refresh entries');
   });
 
