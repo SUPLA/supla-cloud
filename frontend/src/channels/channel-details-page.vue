@@ -4,7 +4,7 @@
       <div v-if="channel" class="container">
         <BreadcrumbList :current="channelTitle">
           <router-link :to="{name: 'me'}">{{ $t('My SUPLA') }}</router-link>
-          <router-link :to="{name: 'device', params: {id: channel.iodeviceId}}">{{ deviceTitle(devices[channel.iodeviceId]) }} </router-link>
+          <router-link :to="{name: 'device', params: {id: channel.iodeviceId}}">{{ deviceTitle(channelDevice) }} </router-link>
           <template #alt v-if="channel.isVirtual">
             <router-link :to="{name: 'integrations.dataSources'}"> « {{ $t('Data sources') }} </router-link>
           </template>
@@ -95,7 +95,7 @@
             <div class="details-page-block">
               <h3 class="text-center">{{ $t('Device') }}</h3>
               <div class="form-group">
-                <device-tile :device="channel.iodevice"></device-tile>
+                <device-tile :device="channelDevice"></device-tile>
               </div>
             </div>
             <div class="details-page-block">
@@ -238,6 +238,7 @@
   import {useThrottleFn} from '@vueuse/core';
   import {mergeChannelConfig} from '@/channels/merge-channel-config';
   import isEqual from 'lodash/isEqual';
+  import {useLocationsStore} from '@/stores/locations-store.js';
 
   const storeConfigUpdate = Symbol('storeConfigUpdate');
 
@@ -340,7 +341,7 @@
         }
       },
       channelRequest() {
-        return api.get(`channels/${this.id}?include=iodevice,location,supportedFunctions,iodevice.location,actionTriggers`, {skipErrorHandler: [403, 404]});
+        return api.get(`channels/${this.id}?include=location,supportedFunctions,actionTriggers`, {skipErrorHandler: [403, 404]});
       },
       fetchChannel() {
         this.channel = undefined;
@@ -431,7 +432,7 @@
             this.changeLocationConfirmationObject = undefined;
             this.channel.inheritedLocation = !location;
             if (!location) {
-              location = this.channel.iodevice.location;
+              location = this.locations[this.channelDevice.locationId];
             }
             this.channel.location = location;
           })
@@ -444,7 +445,7 @@
           .finally(() => (this.loading = false));
       },
       afterSave() {
-        if (this.channel.iodevice.sleepModeEnabled) {
+        if (this.channelDevice.sleepModeEnabled) {
           this.sleepingDeviceWarning = true;
         }
         return this.channelsStore.fetchAll(true);
@@ -483,7 +484,11 @@
         const noApiActionFunctions = ['VALVEPERCENTAGE'];
         return this.channel.possibleActions?.length && !noApiActionFunctions.includes(this.channel.function.name);
       },
+      channelDevice() {
+        return this.devices[this.channel.iodeviceId];
+      },
       ...mapStores(useChannelsStore),
+      ...mapStores(useLocationsStore),
       ...mapState(useDevicesStore, {devices: 'all'}),
     },
   };
