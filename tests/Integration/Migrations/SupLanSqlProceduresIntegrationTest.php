@@ -176,6 +176,72 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
         }
     }
 
+    public function testRemovingSourcePreservesProvisionedEpochUntilDestinationAcknowledgesEmptyAcl() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        foreach ([true, false] as $provisioned) {
+            $connection->beginTransaction();
+            try {
+                $connection->executeStatement('UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)', [$destination->getId()]);
+                $connection->executeStatement('CALL supla_suplan_accept_identity(?, ?, ?, ?)', [1, 1, 123, pack('N', 1)]);
+                $connection->executeStatement(
+                    'INSERT INTO supla_suplan_acl
+                        (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                         source_type, source_function, created_at)
+                     SELECT 1, 1, id, ?, 2, 1, 2, type, func, UTC_TIMESTAMP() FROM supla_dev_channel WHERE id = 1',
+                    [$destination->getId()]
+                );
+                $connection->executeStatement('CALL supla_suplan_project(?, ?, ?, ?)', [1, 1, $destination->getId(), 1]);
+                $peer = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE source_device_id = 1');
+                $this->assertSame('010000000101', bin2hex($peer['canonical_acl']));
+                if ($provisioned) {
+                    $connection->executeStatement('CALL supla_suplan_peer_prepare(?, ?, ?, ?, ?)', [1, $peer['id'], 1, 1, 123]);
+                    $connection->executeStatement('CALL supla_suplan_peer_ack(?, ?, ?, ?, ?, ?, ?)', [1, $peer['id'], 123, 1, 1, 1, 0]);
+                    $connection->executeStatement('CALL supla_suplan_peer_ack(?, ?, ?, ?, ?, ?, ?)', [1, $peer['id'], 123, 1, 1, 2, 0]);
+                }
+                $connection->executeStatement('DELETE FROM supla_iodevice WHERE id = 1');
+                $connection->executeStatement('CALL supla_suplan_cleanup(?, ?)', [1, 1]);
+                $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
+                if (!$provisioned) {
+                    $this->assertFalse($after);
+                    continue;
+                }
+                $this->assertSame('', $after['canonical_acl']);
+                $this->assertEquals(2, $after['lifecycle']);
+                $this->assertEquals(1, $after['source_removed']);
+                $this->assertEquals(0, $after['destination_removed']);
+                $this->assertEquals(123, $after['provisioned_root_epoch']);
+                $this->assertEquals(1, $after['source_empty_acked']);
+                $this->assertEquals(0, $after['destination_empty_acked']);
+                $this->assertEquals(1, $after['dirty']);
+                $this->assertEquals(2, $after['change_revision']);
+
+                // A disconnected destination can acknowledge later, but only with the exact context.
+                foreach ([[124, 1, 2], [123, 2, 2], [123, 1, 1], [0, 1, 2]] as [$root, $generation, $revision]) {
+                    try {
+                        $connection->executeStatement('CALL supla_suplan_peer_ack(?, ?, ?, ?, ?, ?, ?)', [
+                            1, $peer['id'], $root, $generation, $revision, 2, 1,
+                        ]);
+                        $this->fail('An invalid or stale ACK must be rejected');
+                    } catch (Exception $e) {
+                        $this->assertStringContainsString($root ? 'Stale SupLAN ACK' : 'Invalid SupLAN ACK', $e->getMessage());
+                    }
+                    $this->assertEquals($after, $connection->fetchAssociative(
+                        'SELECT * FROM supla_suplan_peer_state WHERE id = ?',
+                        [$peer['id']]
+                    ));
+                }
+                $connection->executeStatement('CALL supla_suplan_peer_ack(?, ?, ?, ?, ?, ?, ?)', [
+                    1, $peer['id'], 123, $after['peer_generation'], $after['acl_revision'], 2, 1,
+                ]);
+                $this->assertFalse($connection->fetchOne('SELECT id FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]));
+            } finally {
+                $connection->rollBack();
+            }
+        }
+    }
+
     public function testPendingRequestWidensWithoutChangingAcceptedEntries() {
         $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
         $destination = $this->createDeviceFull($user->getLocations()[0]);

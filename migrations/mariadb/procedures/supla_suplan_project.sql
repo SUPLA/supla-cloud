@@ -18,7 +18,7 @@ proc: BEGIN
     DECLARE v_offset INT;
     DECLARE v_member BOOLEAN;
     DECLARE v_channels VARBINARY(512);
-    DECLARE v_root BIGINT UNSIGNED DEFAULT 0;
+    DECLARE v_root BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_acl VARBINARY(534) DEFAULT X'';
     DECLARE v_old VARBINARY(534);
     DECLARE v_lifecycle INT;
@@ -136,6 +136,6 @@ proc: BEGIN
     UPDATE supla_suplan_peer_state SET lifecycle = v_lifecycle, peer_generation = v_generation,
         acl_revision = v_revision, canonical_acl = v_acl, dirty = 1, change_revision = change_revision + 1,
         source_empty_acked = 0, destination_empty_acked = 0,
-        provisioned_root_epoch = IF(OCTET_LENGTH(v_acl) = 0 AND v_root IS NOT NULL, v_root, provisioned_root_epoch)
+        provisioned_root_epoch = IF(OCTET_LENGTH(v_acl) = 0 AND v_root BETWEEN 1 AND 4294967294, v_root, provisioned_root_epoch)
         WHERE id = v_id;
 END
