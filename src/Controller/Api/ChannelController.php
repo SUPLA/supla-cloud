@@ -441,6 +441,8 @@ class ChannelController extends RestController {
                 }
                 if ($newFunction) {
                     $paramConfigTranslator->clearConfig($channel);
+                    // The previous function's device-reported setting cannot establish support for the new function.
+                    unset($newConfigToSet['localAlarmIndication']);
                     try {
                         $channelDependencies->clearDependencies($channel, false, $newFunction);
                     } catch (InvalidArgumentException $e) {

@@ -286,6 +286,46 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         ];
     }
 
+    public function testLocalAlarmIndicationApiPersistsAndSynchronizes() {
+        $device = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        $channel = $device->getChannels()[0];
+        $channel->setUserConfig(['localAlarmIndication' => false, 'invertedLogic' => true, 'sensitivity' => 50]);
+        $this->getEntityManager()->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $channel->getId();
+        $client->apiRequestV24('GET', $url);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertFalse(json_decode($client->getResponse()->getContent(), true)['config']['localAlarmIndication']);
+        SuplaServerMock::reset();
+        $client->apiRequestV24('PUT', $url, ['config' => ['localAlarmIndication' => true]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->getEntityManager()->refresh($channel);
+        $this->assertSame(['localAlarmIndication' => true, 'invertedLogic' => true, 'sensitivity' => 50], $channel->getUserConfig());
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,1000,70,%d',
+            $device->getId(),
+            $channel->getId(),
+            ChannelConfigChangeScope::JSON_BASIC
+        ));
+        $client->apiRequestV24('GET', $url);
+        $this->assertTrue(json_decode($client->getResponse()->getContent(), true)['config']['localAlarmIndication']);
+    }
+
+    public function testLocalAlarmIndicationApiOmitsNullAndMissing() {
+        $device = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        $channel = $device->getChannels()[0];
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $channel->getId();
+        foreach ([[], ['localAlarmIndication' => null]] as $userConfig) {
+            $channel->setUserConfig($userConfig);
+            $this->getEntityManager()->flush();
+            $client->apiRequestV24('GET', $url);
+            $this->assertStatusCode(200, $client->getResponse());
+            $body = json_decode($client->getResponse()->getContent(), true);
+            $this->assertArrayNotHasKey('localAlarmIndication', $body['config']);
+        }
+    }
+
     /** @medium */
     public function testAlarmSensorDisconnectedState() {
         $device = $this->createDevice($this->location, [[ChannelType::SENSORNC, ChannelFunction::GAS_SENSOR]]);
