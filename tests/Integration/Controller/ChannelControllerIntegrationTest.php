@@ -299,12 +299,14 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         SuplaServerMock::reset();
         $client->apiRequestV24('PUT', $url, ['config' => ['localAlarmIndication' => true]]);
         $this->assertStatusCode(200, $client->getResponse());
-        $this->getEntityManager()->refresh($channel);
+        $channel = $this->freshEntity($channel);
         $this->assertSame(['localAlarmIndication' => true, 'invertedLogic' => true, 'sensitivity' => 50], $channel->getUserConfig());
         $this->assertSuplaCommandExecuted(sprintf(
-            'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,1000,70,%d',
+            'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,%d,%d,%d',
             $device->getId(),
             $channel->getId(),
+            ChannelType::SENSORNO,
+            ChannelFunction::SMOKE_SENSOR,
             ChannelConfigChangeScope::JSON_BASIC
         ));
         $client->apiRequestV24('GET', $url);
@@ -317,10 +319,13 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $url = '/api/channels/' . $channel->getId();
         foreach ([[], ['localAlarmIndication' => null]] as $userConfig) {
+            $channel = $this->freshEntity($channel);
             $channel->setUserConfig($userConfig);
             $this->getEntityManager()->flush();
             $client->apiRequestV24('GET', $url);
             $this->assertStatusCode(200, $client->getResponse());
+            $channel = $this->freshEntity($channel);
+            $this->assertSame($userConfig, $channel->getUserConfig());
             $body = json_decode($client->getResponse()->getContent(), true);
             $this->assertArrayNotHasKey('localAlarmIndication', $body['config']);
         }
