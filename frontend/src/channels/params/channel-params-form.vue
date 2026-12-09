@@ -18,7 +18,6 @@
 
 <script>
   import * as changeCase from 'change-case';
-  import EventBus from '@/common/event-bus';
   import ChannelParamsNone from './channel-params-none.vue';
   import ChannelParamsControllingthedoorlock from './channel-params-controllingthedoorlock.vue';
   import ChannelParamsControllingthegatewaylock from './channel-params-controllingthegatewaylock.vue';
@@ -59,7 +58,6 @@
   import ChannelParamsBinaryTimeout from '@/channels/params/channel-params-binary-timeout.vue';
   import ChannelParamsBinarySensitivity from '@/channels/params/channel-params-binary-sensitivity.vue';
   import ChannelParamsLocalAlarmIndication from '@/channels/params/channel-params-local-alarm-indication.vue';
-  import {api} from '@/api/api.js';
 
   export default {
     compatConfig: {MODE: 3},
@@ -114,11 +112,6 @@
       ChannelParamsContainer: ChannelParamsSepticTank,
     },
     props: ['channel'],
-    data() {
-      return {
-        configWaiterInterval: undefined,
-      };
-    },
     computed: {
       additionalChannelParamsComponent() {
         const fncName = changeCase.camelCase(this.channel.function.name);
@@ -128,24 +121,6 @@
           return componentName;
         } else {
           return 'channel-params-none';
-        }
-      },
-    },
-    beforeMount() {
-      this.configWaiterInterval = setInterval(() => this.fetchConfigIfWaiting(), 5000);
-    },
-    beforeUnmount() {
-      clearInterval(this.configWaiterInterval);
-    },
-    methods: {
-      fetchConfigIfWaiting() {
-        if (this.channel.config.waitingForConfigInit) {
-          api.get(`channels/${this.channel.id}`).then((response) => {
-            if (!response.body.config?.waitingForConfigInit) {
-              this.channel.config = response.body.config;
-              EventBus.$emit('channel-updated');
-            }
-          });
         }
       },
     },
