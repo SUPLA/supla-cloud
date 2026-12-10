@@ -358,4 +358,65 @@ class IODeviceConfigTranslatorTest extends TestCase {
         $this->expectException(\InvalidArgumentException::class);
         $this->translator->setConfig($device, ['thermalProtection' => ['enabled' => true]]);
     }
+
+    private function inputActivationDevice($current, $available): IODevice {
+        $device = new IODevice();
+        $device->setUserConfig(['inputActivation' => $current, 'buttonVolume' => 20]);
+        EntityUtils::setField($device, 'properties', json_encode(['inputActivationAvailable' => $available]));
+        return $device;
+    }
+
+    /** @dataProvider validInputActivationModes */
+    public function testInputActivationValidModes($available, $mode) {
+        $device = $this->inputActivationDevice('GND', $available);
+        $this->assertSame($available, $this->translator->getConfig($device)['inputActivationAvailable']);
+        $this->translator->setConfig($device, ['inputActivation' => $mode]);
+        $this->assertSame($mode, $device->getUserConfigValue('inputActivation'));
+    }
+
+    public static function validInputActivationModes() {
+        return [
+            [['GND'], 'GND'],
+            [['GND', 'VCC'], 'VCC'],
+            [['GND', 'VCC', 'GND_OR_VCC'], 'GND_OR_VCC'],
+        ];
+    }
+
+    /** @dataProvider invalidInputActivationModes */
+    public function testInputActivationRejectsInvalidModes($available, $mode) {
+        $device = $this->inputActivationDevice('GND', $available);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($device, ['inputActivation' => $mode]);
+    }
+
+    public static function invalidInputActivationModes() {
+        return [
+            [['GND'], 'VCC'], [['GND', 'VCC'], 'GND_OR_VCC'], [['GND'], 'UNKNOWN'],
+            [['GND'], []], [['GND'], 1], [['GND'], null], [[], 'GND'], [null, 'GND'],
+            ['GND', 'GND'], [['unexpected' => 'GND'], 'GND'],
+        ];
+    }
+
+    public function testInputActivationFiltersUnknownModesAndAllowsRepair() {
+        $device = $this->inputActivationDevice('UNKNOWN', ['UNKNOWN', 'GND', 1, 'VCC']);
+        $this->assertSame(['GND', 'VCC'], $this->translator->getConfig($device)['inputActivationAvailable']);
+        $this->translator->setConfig($device, ['inputActivation' => 'VCC']);
+        $this->assertSame('VCC', $device->getUserConfigValue('inputActivation'));
+    }
+
+    public function testInputActivationPartialUpdateAndReadOnlyCapability() {
+        $device = $this->inputActivationDevice('GND', ['GND']);
+        $this->translator->setConfig($device, ['buttonVolume' => 30, 'inputActivationAvailable' => ['VCC']]);
+        $this->assertSame('GND', $device->getUserConfigValue('inputActivation'));
+        $this->assertSame(['GND'], $this->translator->getConfig($device)['inputActivationAvailable']);
+        $this->assertArrayNotHasKey('inputActivationAvailable', $device->getUserConfig());
+    }
+
+    public function testInputActivationRequiresCurrentConfiguration() {
+        $device = new IODevice();
+        EntityUtils::setField($device, 'properties', json_encode(['inputActivationAvailable' => ['GND']]));
+        $this->assertArrayNotHasKey('inputActivationAvailable', $this->translator->getConfig($device));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($device, ['inputActivation' => 'GND']);
+    }
 }

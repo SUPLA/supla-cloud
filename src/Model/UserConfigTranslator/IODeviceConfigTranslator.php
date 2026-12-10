@@ -25,6 +25,8 @@ use OpenApi\Spec as OAS;
         'userInterfaceConstraints' => new OAS\Schema(type: 'object', properties: ['minAllowedTemperatureSetpoint' => OAS\Type::Number, 'maxAllowedTemperatureSetpoint' => OAS\Type::Number]),
         'homeScreenContentAvailable' => OAS\Type::String,
         'firmwareUpdatePolicy' => OAS\Type::String,
+        'inputActivation' => new OAS\Schema(type: 'string', enum: ['GND', 'VCC', 'GND_OR_VCC'], description: 'Optional device input activation mode. Only modes reported in inputActivationAvailable can be selected.'),
+        'inputActivationAvailable' => new OAS\Schema(type: 'array', readOnly: true, description: 'Optional device-reported modes. Missing or empty means editing is unavailable.', items: new OAS\Schema\Items(type: 'string', enum: ['GND', 'VCC', 'GND_OR_VCC'])),
         'thermalProtection' => new OAS\Schema(
             type: 'object',
             description: 'Optional; present when reported by the device.',
@@ -43,12 +45,19 @@ use OpenApi\Spec as OAS;
     ]
 )]
 readonly class IODeviceConfigTranslator {
+    private const INPUT_ACTIVATION_MODES = ['GND', 'VCC', 'GND_OR_VCC'];
+
     public function __construct(private HvacThermostatConfigTranslator $hvacConfigTranslator, private TimeProvider $timeProvider) {
     }
 
     public function getConfig(IODevice $device): array {
         $config = $device->getUserConfig();
         $props = $device->getProperties();
+        unset($config['inputActivationAvailable']);
+        $availableModes = $this->getInputActivationAvailable($device);
+        if (is_string($config['inputActivation'] ?? null) && $availableModes) {
+            $config['inputActivationAvailable'] = $availableModes;
+        }
         if (array_key_exists('thermalProtection', $config)) {
             $thermal = $config['thermalProtection'];
             $constraints = $this->getThermalProtectionConstraints($device);
@@ -105,6 +114,7 @@ readonly class IODeviceConfigTranslator {
 
     public function setConfig(IODevice $device, array $config): void {
         $currentConfig = $this->getConfig($device);
+        unset($config['inputActivationAvailable']);
         if (array_key_exists('thermalProtectionConstraints', $config)) {
             Assertion::true(
                 isset($currentConfig['thermalProtectionConstraints'])
@@ -124,6 +134,11 @@ readonly class IODeviceConfigTranslator {
             Assertion::keyExists($currentConfig, $settingName, 'Cannot set this setting in this device: ' . $settingName);
             if ($settingName === 'statusLed') {
                 Assertion::inArray($value, ['OFF_WHEN_CONNECTED', 'ALWAYS_OFF', 'ON_WHEN_CONNECTED'], null, 'statusLed');
+            }
+            if ($settingName === 'inputActivation') {
+                Assertion::string($value, null, 'inputActivation');
+                Assertion::inArray($value, self::INPUT_ACTIVATION_MODES, null, 'inputActivation');
+                Assertion::inArray($value, $currentConfig['inputActivationAvailable'] ?? [], 'Input activation mode is not available on this device.');
             }
             if ($settingName === 'powerStatusLed') {
                 Assertion::inArray($value, ['DISABLED', 'ENABLED'], null, 'statusLed');
@@ -212,6 +227,14 @@ readonly class IODeviceConfigTranslator {
             }
             $device->setUserConfigValue($settingName, $value);
         }
+    }
+
+    private function getInputActivationAvailable(IODevice $device): array {
+        $modes = $device->getProperties()['inputActivationAvailable'] ?? null;
+        if (!is_array($modes) || !array_is_list($modes)) {
+            return [];
+        }
+        return array_values(array_filter($modes, fn ($mode) => is_string($mode) && in_array($mode, self::INPUT_ACTIVATION_MODES, true)));
     }
 
     private function getThermalProtectionConstraints(IODevice $device): ?array {

@@ -90,6 +90,40 @@ describe('device settings and remote controls boundary', () => {
       },
     });
     expect(wrapper.text()).not.toContain('Thermal protection');
+    expect(wrapper.find('#input-activation').exists()).toBe(false);
+  });
+
+  it('saves an input activation change and retains it after an API error', async () => {
+    const inputDevice = {
+      ...device,
+      config: {inputActivation: 'GND', inputActivationAvailable: ['GND', 'VCC'], buttonVolume: 20},
+    };
+    useDevicesStore().all[device.id] = inputDevice;
+    const wrapper = mount(DeviceDetailsTabSettings, {
+      props: {device: inputDevice},
+      global: {
+        plugins: [pinia],
+        mocks: {$t: (value) => value},
+        stubs: {
+          DeviceDetailsTabBasicSettings: true,
+          DeviceDetailsTabSettingsUserInterface: true,
+          AccordionRoot: {template: '<div><slot /></div>'},
+          AccordionItem: {template: '<div><slot /></div>'},
+          TransitionExpand: {template: '<div><slot /></div>'},
+        },
+      },
+    });
+    await wrapper.get('#input-activation').setValue('VCC');
+    devicesApi.update.mockRejectedValueOnce({status: 400});
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Save changes');
+    expect(devicesApi.update.mock.calls[0][1].config.inputActivation).toBe('VCC');
+    expect(devicesApi.update.mock.calls[0][1].config.inputActivationAvailable).toBeUndefined();
+    expect(devicesApi.update.mock.calls[0][1].config.buttonVolume).toBe(20);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Save changes');
   });
 
   it('saves thermal protection and retains pending changes after an API error', async () => {

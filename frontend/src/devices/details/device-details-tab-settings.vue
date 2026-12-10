@@ -56,6 +56,7 @@
   import DeviceDetailsTabSettingsUpdates from '@/devices/details/device-details-tab-settings-updates.vue';
   import DeviceDetailsTabSettingsDatetime from '@/devices/details/device-details-tab-settings-datetime.vue';
   import DeviceDetailsTabSettingsThermalProtection from '@/devices/details/device-details-tab-settings-thermal-protection.vue';
+  import DeviceDetailsTabSettingsInputActivation from '@/devices/details/device-details-tab-settings-input-activation.vue';
 
   const props = defineProps({device: Object});
   const emit = defineEmits(['pending-change']);
@@ -94,6 +95,11 @@
       title: 'Thermal protection', // i18n
       component: DeviceDetailsTabSettingsThermalProtection,
       show: props.device.config?.thermalProtection !== undefined,
+    },
+    {
+      title: 'Input activation', // i18n
+      component: DeviceDetailsTabSettingsInputActivation,
+      show: Array.isArray(props.device.config?.inputActivationAvailable) && props.device.config.inputActivationAvailable.length > 0,
     },
   ];
 
@@ -136,6 +142,13 @@
       };
       delete request.config.comment;
       delete request.config.enabled;
+      delete request.config.inputActivationAvailable;
+      if (
+        request.config.inputActivation === originalConfig.value.inputActivation &&
+        !originalConfig.value.inputActivationAvailable?.includes(request.config.inputActivation)
+      ) {
+        delete request.config.inputActivation;
+      }
       delete request.configBefore.comment;
       delete request.configBefore.enabled;
       await devicesApi.update(props.device.id, request, safe);

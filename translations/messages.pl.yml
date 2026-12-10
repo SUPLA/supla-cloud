@@ -343,6 +343,7 @@ Currency: Waluta
 Current: Prąd
 Current Overload: Przeciążenie
 Current Password: Aktualne hasło
+Current mode is not available: Aktualny tryb jest niedostępny
 Current password is incorrect: Aktualne hasło jest niepoprawne
 Curtain: Zasłona
 Custom: Niestandardowy
@@ -378,16 +379,15 @@ Dependencies: Zależności
 Depth: Głębokość
 Depth sensor: Czujnik głębokości
 Description: Opis
-Destination: Urządzenie uzyskujące dostęp
 Details: Szczegóły
 Device: Urządzenie
 'Device GUID: %deviceGuid%': 'GUID urządzenia: %deviceGuid%'
 'Device ID: %deviceId%': 'Identyfikator urządzenia: %deviceId%'
 Device battery status: Stan baterii urządzenia
+Device being granted access: Urządzenie uzyskujące dostęp
 Device date and time: Data i godzina na urządzeniu
 Device identification is unsupported in the firmware.: Identyfikacja urządzenia nie jest wspierana przez oprogramowanie
 Device interface: Interfejs urządzenia
-Device being granted access: Urządzenie uzyskujące dostęp
 Device is disconnected.: Urządzenie jest rozłączone.
 Device might be sleeping: Urządzenie może być w trybie uśpienia
 'Device name: %deviceName%': 'Nazwa urządzenia: %deviceName%'
@@ -635,6 +635,8 @@ Increment and decrement: Rosnący i malejący
 Incremental: Przyrostowe
 Info: Informacja
 Inherit I/O Device location: Korzystaj z lokalizacji urządzenia
+Input activation: Aktywacja wejścia
+Input activation mode: Tryb aktywacji wejścia
 Installer e-mail address: Adres e-mail instalatora
 Integration with MQTT Broker has been disabled.: Integracja z brokerem MQTT została wyłączona.
 Integration with MQTT Broker has been enabled.: Integracja z brokerem MQTT została włączona.
@@ -657,7 +659,6 @@ Invalid token.: Niepoprawny token.
 Invalid unlock code.: Niepoprawny link odblokowujący.
 Invalid username or password: Niepoprawna nazwa użytkownika lub hasło
 Inverted logic: Odwrócona logika
-Local alarm indication: Sygnalizacja lokalnego alarmu
 Invisible: Niewidoczne
 It is possible that another user have entered your email address by mistake while resetting password to their own account.: Jest możliwe, że inny użytkownik wprowadził przez pomyłkę Twój adres email w celu zresetowania hasła do własnego konta.
 Java: Java
@@ -686,6 +687,7 @@ Liquid, Temp: Ciecz, Temperatura
 List of available variables: Lista dostępnych zmiennych
 Loading authorization details…: Ładowanie szczegółów autoryzacji…
 Loading...: Ładowanie...
+Local alarm indication: Sygnalizacja lokalnego alarmu
 Local communication: Komunikacja lokalna
 Location: Lokalizacja
 Location Identifier: Identyfikator Lokalizacji
@@ -879,7 +881,6 @@ Percentage of closing (e.g. {example}): Procent zamknięcia (np. {example})
 Percentage of extension: Procent rozwinięcia
 Percentage of opening (e.g. {example}): Procent otwarcia (np. {example})
 Perform firmware update: Zaktualizuj firmware
-Permission: Uprawnienie
 Permissions: Uprawnienia
 Personal access tokens: Osobiste tokeny dostępowe
 Personal access tokens function like ordinary OAuth access tokens but they have no expiration time.: Osobiste tokeny dostępowe działają tak jak zwykłe z tą różnicą, że działają bezterminowo.
@@ -986,7 +987,6 @@ Requested: Żądane
 Reset Your Password: Ustaw nowe hasło
 Reset counter: Resetuj licznik
 Reset to defaults: Przywróć domyślne wartości
-Resource access: Dostęp do zasobów
 Resource access entries could not be loaded. Try again.: Nie udało się wczytać wpisów dostępu do zasobów. Spróbuj ponownie.
 Restart device: Zrestartuj urządzenie
 Restart the device: Zrestartuj urządzenie
@@ -1102,7 +1102,6 @@ Some features depend on this device: Niektóre funkcjonalności zależą od tego
 Some features depend on this scene: Niektóre funkcjonalności zależą od tej sceny.
 Some of the data collected for your account will be automatically cleared after certain period of time. Please find the details below.: Część danych gromadzonych dla twojego konta będzie cyklicznie usuwana po upłynięciu określonego czasu. Zapoznaj się z limitami poniżej.
 Some of the features you have configured depend on channels from this device.: Niektóre funkcjonalności używają kanałów z tego urządzenia.
-Sorting applies to the loaded list only.: Sortowanie dotyczy tylko wczytanej listy.
 Sound alarm on: Dźwiękowy alarm włączony
 Source: Źródło
 Source and destination devices receive updates independently. The source applies the withdrawal that prevents a modified destination from continuing to use access.: Urządzenia źródłowe i docelowe otrzymują aktualizacje niezależnie. Urządzenie źródłowe stosuje cofnięcie dostępu, które uniemożliwia zmodyfikowanemu urządzeniu docelowemu dalsze korzystanie z niego.
@@ -1766,6 +1765,7 @@ openWeatherAttribute_field_tempHumidity: Temperatura i wilgotność
 openWeatherAttribute_field_visibility: Widoczność
 openWeatherAttribute_field_windGust: Podmuchy wiatru
 openWeatherAttribute_field_windSpeed: Prędkość wiatru
+or: lub
 or another element: lub inny element
 password: hasło
 previous month: poprzedni miesiąc
@@ -1932,7 +1932,6 @@ yesterday: wczoraj
 '{count} minutes after sunset': '{count} minut po zachodzie słońca'
 '{count} minutes before sunrise': '{count} minut przed wschodem słońca'
 '{count} minutes before sunset': '{count} minut przed zachodem słońca'
-'{count} pending': '{count} oczekujących'
 '{days} days': '{days} dniach'
 '{minutes} minutes after sunrise': '{minutes} minut po wschodzie słońca'
 '{minutes} minutes after sunset': '{minutes} minut po zachodzie słońca'
@@ -1985,6 +1984,7 @@ DISABLED: WYŁĄCZONE
 Days: Dni
 Decline: Odmów
 Deleting your account will result also in deletion of all your data, including your connected devices, configured channels, direct links and measurement history. Deleting an account is irreversible.: Usunięcie Twojego konta spowoduje także usunięcie wszystkich Twoich danych, między innymi Twoich połączonych urządzeń, skonfigurowanych kanałów, linków bezpośrednich i historii pomiarów. Usunięcie konta jest nieodwracalne.
+Destination: Urządzenie uzyskujące dostęp
 Device channel value: Wartość z urządzenia
 Device settings: Ustawienia urządzenia
 Differential: Różnicowy
@@ -2046,6 +2046,7 @@ Password change will result in clearing all active sessions. However, apps that 
 Password must be at least 5 characters long.: Hasło musi mieć co najmniej 5 znaków
 Password was set successfully.: Hasło zostało ustawione pomyślnie
 Passwords do not match.: Hasła nie są identyczne
+Permission: Uprawnienie
 Please select an action: Proszę wybrać akcję
 Power supply: Zasilanie
 Previous login: Poprzednie logowanie
@@ -2056,6 +2057,7 @@ Read the following channel's state: Odczytaj stan poniższego kanału
 Registration: Rejestracja
 Remaining: Pozostało
 Requests limit: Limit żądań
+Resource access: Dostęp do zasobów
 Reverse active energy balance: Bilans czynnej energii zwróconej
 Save changes to see Access IDs: Zapisz zmiany by wyświetlić identyfikatory dostępu
 Schedule cannot be enabled: Nie udało się włączyć harmonogramu
@@ -2066,6 +2068,7 @@ Sensor (normal open): Czujnik (normalnie otwarty)
 Set initial values: Ustaw wartości początkowe
 Show days with issues only: Pokaż tylko dni, w których odnotowano naruszenia
 Shut the roller until it touches the bottom and type the percentage of closing in. This is not required but will improve the visualization of the roller state in the mobile application when provided.: Zamknij roletę do momentu, aż dotknie dolnej krawędzi i przepisz jej procent zamknięcia w to pole. Ta operacja nie jest wymagana, ale jej podanie poprawi wizualizację położenia rolety w aplikacji mobilnej.
+Sorting applies to the loaded list only.: Sortowanie dotyczy tylko wczytanej listy.
 Sources available from: Źródła dostępne w
 Standard: Standardowe
 Subject: Podmiot
@@ -2110,6 +2113,7 @@ prefix: prefiks
 reset chart view: wróć do początkowego widoku
 suffix: sufiks
 '{clientName} wants to access your account.': '{clientName} chce uzyskać dostęp do Twojego konta.'
+'{count} pending': '{count} oczekujących'
 
 #</editor-fold>
 #<editor-fold desc="Missing translations">
