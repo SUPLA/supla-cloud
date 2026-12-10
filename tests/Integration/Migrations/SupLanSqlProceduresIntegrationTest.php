@@ -242,6 +242,73 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
         }
     }
 
+    public function testValidAclViewUsesCurrentResourceAndDoesNotRequirePeerEligibility() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $otherUser = $this->createConfirmedUser('other-suplan@example.org');
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement(
+                'INSERT INTO supla_suplan_acl
+                    (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                     source_type, source_function, created_at)
+                 SELECT 1, 1, id, ?, 2, 1, 2, type, func, UTC_TIMESTAMP() FROM supla_dev_channel WHERE id = 1',
+                [$destination->getId()]
+            );
+            $id = (int)$connection->lastInsertId();
+            $findEntry = fn() => $connection->fetchAssociative(
+                'SELECT * FROM supla_v_suplan_valid_acl WHERE user_id = ? AND destination_device_id = ? AND source_channel_id = ?',
+                [1, $destination->getId(), 1]
+            );
+            $entry = $findEntry();
+            $this->assertEquals($id, $entry['id']);
+            $this->assertEquals(1, $entry['permissions']);
+            $this->assertEquals(2, $entry['origin']);
+            $this->assertNull($entry['binding_target_channel_id']);
+
+            // Legacy and virtual sources remain valid for Stream, independently of PEER.
+            $connection->executeStatement('UPDATE supla_iodevice SET flags = 0, is_virtual = 1 WHERE id = 1');
+            $connection->executeStatement('UPDATE supla_dev_channel SET is_virtual = 1 WHERE id = 1');
+            $this->assertNotFalse($findEntry());
+
+            foreach (['type', 'func'] as $column) {
+                $connection->executeStatement("SAVEPOINT change_resource");
+                $connection->executeStatement("UPDATE supla_dev_channel SET $column = $column + 100000 WHERE id = 1");
+                $this->assertFalse($findEntry(), "Changed $column must invalidate the entry");
+                $connection->executeStatement('ROLLBACK TO SAVEPOINT change_resource');
+            }
+            $connection->executeStatement('SAVEPOINT change_resource');
+            $connection->executeStatement('UPDATE supla_dev_channel SET iodevice_id = ?, channel_number = 100 WHERE id = 1', [$destination->getId()]);
+            $this->assertFalse($findEntry(), 'Changing the source device must invalidate the entry');
+            $connection->executeStatement('ROLLBACK TO SAVEPOINT change_resource');
+            $connection->executeStatement('SAVEPOINT change_resource');
+            $connection->executeStatement('UPDATE supla_dev_channel SET user_id = ? WHERE id = 1', [$otherUser->getId()]);
+            $this->assertFalse($findEntry(), 'Changing the channel owner must invalidate the entry');
+            $connection->executeStatement('ROLLBACK TO SAVEPOINT change_resource');
+            foreach ([1, 3] as $status) {
+                $connection->executeStatement('UPDATE supla_suplan_acl SET status = ? WHERE id = ?', [$status, $id]);
+                $this->assertFalse($findEntry());
+            }
+            $connection->executeStatement('UPDATE supla_suplan_acl SET status = 2 WHERE id = ?', [$id]);
+            $this->assertNotFalse($findEntry());
+
+            $connection->executeStatement(
+                "UPDATE supla_dev_channel SET type = 11000, func = 700, properties = JSON_OBJECT('other', 1) WHERE id = 1"
+            );
+            $connection->executeStatement('UPDATE supla_suplan_acl SET source_type = 11000, source_function = 700, permissions = 4 WHERE id = ?', [$id]);
+            $this->assertFalse($findEntry());
+            $connection->executeStatement(
+                "UPDATE supla_dev_channel SET properties = JSON_OBJECT('actionTriggerCapabilities', JSON_ARRAY(1)) WHERE id = 1"
+            );
+            $this->assertNotFalse($findEntry());
+            $connection->executeStatement("UPDATE supla_dev_channel SET properties = JSON_OBJECT('actionTriggerCapabilities', JSON_ARRAY()) WHERE id = 1");
+            $this->assertFalse($findEntry());
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
     public function testPendingRequestWidensWithoutChangingAcceptedEntries() {
         $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
         $destination = $this->createDeviceFull($user->getLocations()[0]);
@@ -701,6 +768,60 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
             ));
         } finally {
             $connection->rollBack();
+        }
+    }
+
+    public function testProjectionReadsAcceptedAclAfterOlderRepeatableReadSnapshot() {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $destination = $this->createDeviceFull($user->getLocations()[0]);
+        $connection = $this->getEntityManager()->getConnection();
+        $other = DriverManager::getConnection($connection->getParams());
+        $original = $connection->fetchAssociative(
+            'SELECT flags, suplan_root_epoch, suplan_accepted_channels FROM supla_iodevice WHERE id = 1'
+        );
+        $snapshotSetting = $connection->fetchAssociative("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'");
+        $snapshotSetting = $snapshotSetting ? array_change_key_case($snapshotSetting) : [];
+        $snapshotIsolation = in_array(strtoupper((string)($snapshotSetting['value'] ?? 'OFF')), ['1', 'ON'], true);
+        try {
+            $connection->executeStatement('UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (1, ?)', [$destination->getId()]);
+            $connection->executeStatement(
+                'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = 1',
+                [pack('N', 1)]
+            );
+            $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $connection->beginTransaction();
+            $this->assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?', [$destination->getId()]));
+            $other->executeStatement(
+                'INSERT INTO supla_suplan_acl
+                    (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                     source_type, source_function, created_at)
+                 SELECT 1, 1, id, ?, 2, 1, 2, type, func, UTC_TIMESTAMP() FROM supla_dev_channel WHERE id = 1',
+                [$destination->getId()]
+            );
+            $this->assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE destination_device_id = ?', [$destination->getId()]));
+            try {
+                $connection->executeStatement('CALL supla_suplan_project(?, ?, ?, ?)', [1, 1, $destination->getId(), 1]);
+                $this->assertSame("010000000101", bin2hex($connection->fetchOne(
+                    'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = 1 AND destination_device_id = ?',
+                    [$destination->getId()]
+                )));
+            } catch (Exception $e) {
+                if (!$snapshotIsolation) {
+                    throw $e;
+                }
+                $this->assertStringContainsString('1020', $e->getMessage());
+                $connection->close();
+            }
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            $other->executeStatement('DELETE FROM supla_suplan_acl WHERE destination_device_id = ?', [$destination->getId()]);
+            $other->executeStatement(
+                'UPDATE supla_iodevice SET flags = ?, suplan_root_epoch = ?, suplan_accepted_channels = ? WHERE id = 1',
+                array_values($original)
+            );
+            $other->close();
         }
     }
 

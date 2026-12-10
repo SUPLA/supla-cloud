@@ -357,6 +357,15 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $this->assertStatusCode(200, $client->getResponse());
 
         $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, origin, permissions, status,
+                 source_type, source_function, created_at)
+             SELECT user_id, source_device_id, source_channel_id, destination_device_id, 2, 1, 2,
+                 source_type, source_function, created_at FROM supla_suplan_acl
+              WHERE configuration_channel_id = ? AND configuration_key = ?',
+            [$hvac->getId(), $key]
+        );
         $connection->beginTransaction();
         try {
             $connection->executeStatement('CALL supla_suplan_share_demand(?, ?, ?, ?)', [
