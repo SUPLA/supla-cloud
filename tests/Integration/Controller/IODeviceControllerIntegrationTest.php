@@ -873,7 +873,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
         $client->apiRequestV3('PUT', '/api/iodevices/' . $this->device->getId() . '?safe=false', [
             'config' => ['thermalProtection' => ['threshold' => 22]],
         ]);
-        $this->assertStatusCode(404, $client->getResponse());
+        $this->assertStatusCode(403, $client->getResponse());
     }
 
     /** @depends testUpdatingConfigWithComparison */
