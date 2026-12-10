@@ -1,6 +1,6 @@
 services:
   mariadb:
-    image: mariadb:11.7.2
+    image: mariadb:12.3.3
     container_name: supla-db
     ports:
       - '3306:3306'
@@ -9,6 +9,7 @@ services:
       MYSQL_DATABASE: supla
       MYSQL_USER: supla
       MYSQL_PASSWORD: php
+      MARIADB_AUTO_UPGRADE: '1'
       TZ: Europe/Warsaw
     volumes:
       - supla_db_data:/var/lib/mysql
