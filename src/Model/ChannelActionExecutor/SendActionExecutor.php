@@ -7,15 +7,13 @@ use App\Enums\ChannelFunction;
 use App\Enums\ChannelFunctionAction;
 use App\Repository\AccessIdRepository;
 use Assert\Assertion;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelActionParamsSend",
- *     description="Action params for `SEND` action.",
- *     @OA\Property(property="title", type="string"),
- *     @OA\Property(property="body", type="string"),
- *     @OA\Property(property="accessIds", type="array", @OA\Items(type="integer")),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelActionParamsSend',
+    description: 'Action params for `SEND` action.',
+    properties: ['title' => OAS\Type::String, 'body' => OAS\Type::String, 'accessIds' => new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))]
+)]
 class SendActionExecutor extends SingleChannelActionExecutor {
     /**
      * @var AccessIdRepository

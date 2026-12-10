@@ -36,36 +36,34 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="ChannelGroup", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="caption", type="string", description="Caption"),
- *   @OA\Property(property="altIcon", type="integer", description="Chosen alternative icon idenifier. Should not be greater than the `function.maxAlternativeIconIndex`."),
- *   @OA\Property(property="hidden", type="boolean", description="Whether this channel group is shown on client apps or not"),
- *   @OA\Property(property="ownSubjectType", type="string", enum={"channelGroup"}),
- *   @OA\Property(property="functionId", type="integer", example=60),
- *   @OA\Property(property="function", ref="#/components/schemas/ChannelFunction"),
- *   @OA\Property(property="locationId", type="integer"),
- *   @OA\Property(property="location", description="Channel group location, if requested by the `include` param", ref="#/components/schemas/Location"),
- *   @OA\Property(property="channels", type="array", description="Channel group channels, if requested by the `include` param", @OA\Items(ref="#/components/schemas/Channel")),
- *   @OA\Property(property="userIconId", type="integer"),
- *   @OA\Property(property="possibleActions", type="array", description="What action can you execute on this subject?", @OA\Items(ref="#/components/schemas/ChannelFunctionAction")),
- *   @OA\Property(property="state", type="object", @OA\AdditionalProperties(ref="#/components/schemas/ChannelState"), example="{2: {connected: true}, 45: {connected: true, on: false}}"),
- *   @OA\Property(property="relationsCount", description="Counts of related entities.",
- *     @OA\Property(property="channels", type="integer"),
- *     @OA\Property(property="directLinks", type="integer"),
- *     @OA\Property(property="schedules", type="integer"),
- *     @OA\Property(property="scenes", type="integer"),
- *     @OA\Property(property="sceneOperations", type="integer"),
- *   ),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelGroup',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'caption' => new OAS\Schema(type: 'string', description: 'Caption'),
+        'altIcon' => new OAS\Schema(type: 'integer', description: 'Chosen alternative icon idenifier. Should not be greater than the `function.maxAlternativeIconIndex`.'),
+        'hidden' => new OAS\Schema(type: 'boolean', description: 'Whether this channel group is shown on client apps or not'),
+        'ownSubjectType' => new OAS\Schema(type: 'string', enum: ['channelGroup']),
+        'functionId' => new OAS\Schema(type: 'integer', example: 60),
+        'function' => new OAS\Schema(ref: '#/components/schemas/ChannelFunction'),
+        'locationId' => OAS\Type::Integer,
+        'location' => new OAS\Schema(description: 'Channel group location, if requested by the `include` param', ref: '#/components/schemas/Location'),
+        'channels' => new OAS\Schema(type: 'array', description: 'Channel group channels, if requested by the `include` param', items: new OAS\Schema\Items(ref: '#/components/schemas/Channel')),
+        'userIconId' => OAS\Type::Integer,
+        'possibleActions' => new OAS\Schema(type: 'array', description: 'What action can you execute on this subject?', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionAction')),
+        'state' => new OAS\Schema(type: 'object', example: '{2: {connected: true}, 45: {connected: true, on: false}}', additionalProperties: new OAS\Schema\AdditionalProperties(ref: '#/components/schemas/ChannelState')),
+        'relationsCount' => new OAS\Schema(
+            description: 'Counts of related entities.',
+            properties: ['channels' => OAS\Type::Integer, 'directLinks' => OAS\Type::Integer, 'schedules' => OAS\Type::Integer, 'scenes' => OAS\Type::Integer, 'sceneOperations' => OAS\Type::Integer]
+        )
+    ]
+)]
 class ChannelGroupController extends RestController {
     use Transactional;
     use SuplaServerAware;
@@ -104,19 +102,20 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channel-groups", operationId="getChannelGroups", summary="Get Channel Groups", tags={"Channel Groups"},
-     *     @OA\Parameter(name="function", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(ref="#/components/schemas/ChannelFunctionEnumNames"))),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "state", "relationsCount", "userIcon"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/ChannelGroup"))),
-     * )
      * @Rest\Get(path="/channel-groups", name="channelGroups_list")
      * @Security("is_granted('ROLE_CHANNELGROUPS_R')")
      */
+    #[OAS\Operation\Get(path: '/channel-groups', operationId: 'getChannelGroups', summary: 'Get Channel Groups', tags: ['Channel Groups'])]
+    #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'state', 'relationsCount', 'userIcon']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelGroup')))]
     public function getChannelGroupsAction(Request $request) {
         $filters = function (QueryBuilder $builder, string $alias) use ($request) {
             if (($function = $request->get('function')) !== null) {
@@ -128,19 +127,20 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{id}/channel-groups", operationId="getChannelChannelGroups", summary="Get Channel Groups that the given channel belongs to", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "state", "relationsCount", "userIcon"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/ChannelGroup"))),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
      * @Rest\Get("/channels/{channel}/channel-groups", name="channels_channelGroups_list")
      */
+    #[OAS\Operation\Get(path: '/channels/{id}/channel-groups', operationId: 'getChannelChannelGroups', summary: 'Get Channel Groups that the given channel belongs to', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'state', 'relationsCount', 'userIcon']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelGroup')))]
     public function getChannelChannelGroupsAction(IODeviceChannel $channel, Request $request) {
         $channelGroups = $this->returnChannelGroups()
             ->filter(function (IODeviceChannelGroup $channelGroup) use ($channel) {
@@ -150,43 +150,49 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channel-groups/{id}", operationId="getChannelGroup", summary="Get Channel Group", tags={"Channel Groups"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "state", "relationsCount", "channels", "userIcon"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/ChannelGroup")),
-     * )
      * @Rest\Get("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R') and is_granted('accessIdContains', channelGroup)")
      */
+    #[OAS\Operation\Get(path: '/channel-groups/{id}', operationId: 'getChannelGroup', summary: 'Get Channel Group', tags: ['Channel Groups'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'state', 'relationsCount', 'channels', 'userIcon']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/ChannelGroup'))]
     public function getChannelGroupAction(Request $request, IODeviceChannelGroup $channelGroup) {
         return $this->serializedView($channelGroup, $request, ['location.relationsCount', 'channelGroup.relationsCount']);
     }
 
     /**
-     * @OA\Post(
-     *     path="/channel-groups", operationId="createChannelGroup", summary="Create a new channel group", tags={"Channel Groups"},
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="channelsIds", type="array", @OA\Items(type="integer"), description="Channels identifiers that share the same function."),
-     *          @OA\Property(property="locationId", type="integer", nullable=true),
-     *          @OA\Property(property="userIconId", type="integer", nullable=true),
-     *          @OA\Property(property="caption", type="string", nullable=true),
-     *          @OA\Property(property="altIcon", type="integer", nullable=true),
-     *          @OA\Property(property="hidden", type="boolean", nullable=true),
-     *       ),
-     *     ),
-     *     @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/ChannelGroup")),
-     * )
      * @Rest\Post("/channel-groups")
      * @Security("is_granted('ROLE_CHANNELGROUPS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(
+        path: '/channel-groups',
+        operationId: 'createChannelGroup',
+        summary: 'Create a new channel group',
+        tags: ['Channel Groups'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'channelsIds' => new OAS\Schema(type: 'array', description: 'Channels identifiers that share the same function.', items: new OAS\Schema\Items(type: 'integer')),
+                    'locationId' => new OAS\Schema(type: 'integer', nullable: true),
+                    'userIconId' => new OAS\Schema(type: 'integer', nullable: true),
+                    'caption' => new OAS\Schema(type: 'string', nullable: true),
+                    'altIcon' => new OAS\Schema(type: 'integer', nullable: true),
+                    'hidden' => new OAS\Schema(type: 'boolean', nullable: true)
+                ]
+            )
+        )
+    )]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/ChannelGroup'))]
     public function postChannelGroupAction(Request $request, ChannelGroupRequestFiller $channelGroupFiller) {
         $user = $this->getUser();
         Assertion::lessThan(
@@ -217,26 +223,31 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/channel-groups/{id}", operationId="updateChannelGroup", summary="Update the channel group", tags={"Channel Groups"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="channelsIds", type="array", @OA\Items(type="integer"), description="Channels identifiers that share the same function."),
-     *          @OA\Property(property="locationId", type="integer", nullable=true),
-     *          @OA\Property(property="userIconId", type="integer", nullable=true),
-     *          @OA\Property(property="caption", type="string", nullable=true),
-     *          @OA\Property(property="altIcon", type="integer", nullable=true),
-     *          @OA\Property(property="hidden", type="boolean", nullable=true),
-     *       ),
-     *     ),
-     *     @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/ChannelGroup")),
-     * )
      * @Rest\Put("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', channelGroup)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/channel-groups/{id}',
+        operationId: 'updateChannelGroup',
+        summary: 'Update the channel group',
+        tags: ['Channel Groups'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'channelsIds' => new OAS\Schema(type: 'array', description: 'Channels identifiers that share the same function.', items: new OAS\Schema\Items(type: 'integer')),
+                    'locationId' => new OAS\Schema(type: 'integer', nullable: true),
+                    'userIconId' => new OAS\Schema(type: 'integer', nullable: true),
+                    'caption' => new OAS\Schema(type: 'string', nullable: true),
+                    'altIcon' => new OAS\Schema(type: 'integer', nullable: true),
+                    'hidden' => new OAS\Schema(type: 'boolean', nullable: true)
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/ChannelGroup'))]
     public function putChannelGroupAction(
         IODeviceChannelGroup $channelGroup,
         ChannelGroupRequestFiller $channelGroupFiller,
@@ -252,15 +263,13 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/channel-groups/{id}", operationId="deleteChannelGroup", summary="Delete the channel group", tags={"Channel Groups"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Response(response="204", description="Success"),
-     * )
      * @Rest\Delete("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', channelGroup)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/channel-groups/{id}', operationId: 'deleteChannelGroup', summary: 'Delete the channel group', tags: ['Channel Groups'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '204', description: 'Success')]
     public function deleteChannelGroupAction(
         Request $request,
         IODeviceChannelGroup $channelGroup,
@@ -287,29 +296,32 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channel-groups/{id}", operationId="executeActionOnChannelGroup", tags={"Channel Groups"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          description="Defines an action to execute on channel group. The `action` key is always required. The rest of the keys are params depending on the chosen action.",
-     *          externalDocs={"description": "Github Wiki", "url":"https://github.com/SUPLA/supla-cloud/wiki/Channel-Actions"},
-     *          allOf={
-     *            @OA\Schema(@OA\Property(property="action", ref="#/components/schemas/ChannelFunctionActionEnumNames")),
-     *            @OA\Schema(ref="#/components/schemas/ChannelActionParams"),
-     *         }
-     *       ),
-     *     ),
-     *     @OA\Response(response="202", description="Action has been committed."),
-     *     @OA\Response(response="400", description="Invalid request", @OA\JsonContent(
-     *          @OA\Property(property="status", type="integer", example="400"),
-     *          @OA\Property(property="message", type="string", example="Cannot execute requested action on this channel group."),
-     *     )),
-     * )
      * @Rest\Patch("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_EA') and is_granted('accessIdContains', channelGroup)")
      */
+    #[OAS\Operation\Patch(
+        path: '/channel-groups/{id}',
+        operationId: 'executeActionOnChannelGroup',
+        tags: ['Channel Groups'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                schema: new OAS\Schema(
+                    description: 'Defines an action to execute on channel group. The `action` key is always required. '
+                        . 'The rest of the keys are params depending on the chosen action.',
+                    externalDocs: new OAS\ExternalDocumentation(description: 'Github Wiki', url: 'https://github.com/SUPLA/supla-cloud/wiki/Channel-Actions'),
+                    allOf: [new OAS\Schema(properties: ['action' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionEnumNames')]), new OAS\Schema(ref: '#/components/schemas/ChannelActionParams')]
+                )
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '202', description: 'Action has been committed.')]
+    #[OAS\Response(
+        response: '400',
+        description: 'Invalid request',
+        content: new OAS\MediaType\Json(properties: ['status' => new OAS\Schema(type: 'integer', example: '400'), 'message' => new OAS\Schema(type: 'string', example: 'Cannot execute requested action on this channel group.')])
+    )]
     public function patchChannelGroupAction(Request $request, IODeviceChannelGroup $channelGroup) {
         $params = json_decode($request->getContent(), true);
         Assertion::keyExists($params, 'action', 'Missing action.');

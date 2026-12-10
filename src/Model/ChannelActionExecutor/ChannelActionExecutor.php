@@ -10,21 +10,21 @@ use App\Exception\ApiException;
 use App\Exception\ApiExceptionWithDetails;
 use App\Supla\SuplaServerAware;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelActionParams", description="Parameters required to execute an action.",
- *   oneOf={
- *     @OA\Schema(type="object"),
- *     @OA\Schema(ref="#/components/schemas/ChannelActionParamsPercentage"),
- *     @OA\Schema(ref="#/components/schemas/ChannelActionParamsDimmer"),
- *     @OA\Schema(ref="#/components/schemas/ChannelActionParamsRgbw"),
- *     @OA\Schema(ref="#/components/schemas/ChannelActionParamsCopy"),
- *     @OA\Schema(ref="#/components/schemas/ChannelActionParamsSend"),
- *     @OA\Schema(ref="#/components/schemas/ChannelActionParamsDuration"),
- *   }
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelActionParams',
+    description: 'Parameters required to execute an action.',
+    oneOf: [
+        new OAS\Schema(type: 'object'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsPercentage'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsDimmer'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsRgbw'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsCopy'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsSend'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsDuration')
+    ]
+)]
 class ChannelActionExecutor {
     use SuplaServerAware;
 

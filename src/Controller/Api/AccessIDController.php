@@ -30,36 +30,41 @@ use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="ActiveHoursDef", type="object",
- *   @OA\Property(property="1", type="array", @OA\Items(type="integer")),
- *   @OA\Property(property="2", type="array", @OA\Items(type="integer")),
- *   @OA\Property(property="3", type="array", @OA\Items(type="integer")),
- *   @OA\Property(property="4", type="array", @OA\Items(type="integer")),
- *   @OA\Property(property="5", type="array", @OA\Items(type="integer")),
- *   @OA\Property(property="6", type="array", @OA\Items(type="integer")),
- *   @OA\Property(property="7", type="array", @OA\Items(type="integer")),
- * )
- * @OA\Schema(
- *   schema="AccessIdentifier", type="object", description="Access Identifier object (AID).",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="caption", type="string", description="Caption"),
- *   @OA\Property(property="enabled", type="boolean", description="`true` if enabled"),
- *   @OA\Property(property="activeFrom", type="string", format="date-time"),
- *   @OA\Property(property="activeTo", type="string", format="date-time"),
- *   @OA\Property(property="activeHours", ref="#/components/schemas/ActiveHoursDef"),
- *   @OA\Property(property="activeNow", type="boolean", description="`true` if active now. Returned only if requested by the `include` parameter."),
- *   @OA\Property(property="relationsCount", description="Counts of related entities.", @OA\Property(property="locations", type="integer"), @OA\Property(property="clientApps", type="integer")),
- *   @OA\Property(property="password", type="string", description="Location password (plain text). Returned only if requested by the `include` parameter."),
- *   @OA\Property(property="locations", type="array", description="Array of locations, if requested by the `include` param", @OA\Items(ref="#/components/schemas/Location")),
- * )
- */
+#[OAS\Schema(
+    component: 'ActiveHoursDef',
+    type: 'object',
+    properties: [
+        new OAS\Property(property: '1', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))),
+        new OAS\Property(property: '2', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))),
+        new OAS\Property(property: '3', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))),
+        new OAS\Property(property: '4', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))),
+        new OAS\Property(property: '5', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))),
+        new OAS\Property(property: '6', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer'))),
+        new OAS\Property(property: '7', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))
+    ]
+)]
+#[OAS\Schema(
+    component: 'AccessIdentifier',
+    type: 'object',
+    description: 'Access Identifier object (AID).',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'caption' => new OAS\Schema(type: 'string', description: 'Caption'),
+        'enabled' => new OAS\Schema(type: 'boolean', description: '`true` if enabled'),
+        'activeFrom' => new OAS\Schema(type: 'string', format: 'date-time'),
+        'activeTo' => new OAS\Schema(type: 'string', format: 'date-time'),
+        'activeHours' => new OAS\Schema(ref: '#/components/schemas/ActiveHoursDef'),
+        'activeNow' => new OAS\Schema(type: 'boolean', description: '`true` if active now. Returned only if requested by the `include` parameter.'),
+        'relationsCount' => new OAS\Schema(description: 'Counts of related entities.', properties: ['locations' => OAS\Type::Integer, 'clientApps' => OAS\Type::Integer]),
+        'password' => new OAS\Schema(type: 'string', description: 'Location password (plain text). Returned only if requested by the `include` parameter.'),
+        'locations' => new OAS\Schema(type: 'array', description: 'Array of locations, if requested by the `include` param', items: new OAS\Schema\Items(ref: '#/components/schemas/Location'))
+    ]
+)]
 class AccessIDController extends RestController {
     use Transactional;
     use SuplaServerAware;
@@ -110,18 +115,19 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/accessids", operationId="getAccessIdentifiers", summary="Get Access Identifiers", tags={"Access Identifiers"},
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"locations", "clientApps", "password", "activeNow"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/AccessIdentifier"))),
-     * )
      * @Rest\Get("/accessids")
      * @Security("is_granted('ROLE_ACCESSIDS_R')")
      */
+    #[OAS\Operation\Get(path: '/accessids', operationId: 'getAccessIdentifiers', summary: 'Get Access Identifiers', tags: ['Access Identifiers'])]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['locations', 'clientApps', 'password', 'activeNow']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/AccessIdentifier')))]
     public function getAccessidsAction(Request $request) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             $accessIds = $this->accessIdRepository->findAllForUser($this->getUser());
@@ -132,32 +138,31 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/accessids/{id}", operationId="getAccessIdentifier", summary="Get AID by ID", tags={"Access Identifiers"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"locations", "clientApps", "password", "activeNow"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/AccessIdentifier")),
-     * )
      * @Rest\Get("/accessids/{accessId}")
      * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_R')")
      */
+    #[OAS\Operation\Get(path: '/accessids/{id}', operationId: 'getAccessIdentifier', summary: 'Get AID by ID', tags: ['Access Identifiers'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['locations', 'clientApps', 'password', 'activeNow']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessIdentifier'))]
     public function getAccessidAction(Request $request, AccessID $accessId) {
         return $this->serializedView($accessId, $request, ['accessId.relationsCount']);
     }
 
     /**
-     * @OA\Post(
-     *     path="/accessids", operationId="createAccessIdentifier", summary="Create a new Access Identifier", tags={"Access Identifiers"},
-     *     @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/AccessIdentifier")),
-     * )
      * @Rest\Post("/accessids")
      * @Security("is_granted('ROLE_ACCESSIDS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(path: '/accessids', operationId: 'createAccessIdentifier', summary: 'Create a new Access Identifier', tags: ['Access Identifiers'])]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessIdentifier'))]
     public function postAccessidAction(Request $request) {
         $user = $this->getUser();
         $accessIdCount = $user->getAccessIDS()->count();
@@ -175,15 +180,13 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/accessids/{id}", operationId="deleteAccessIdentifier", summary="Delete the access identifier", tags={"Access Identifiers"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Response(response="204", description="Success"),
-     * )
      * @Rest\Delete("/accessids/{accessId}")
      * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/accessids/{id}', operationId: 'deleteAccessIdentifier', summary: 'Delete the access identifier', tags: ['Access Identifiers'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '204', description: 'Success')]
     public function deleteAccessidAction(AccessID $accessId) {
         Assertion::greaterThan($this->getUser()->getAccessIDS()->count(), 1, 'You cannot delete your last access identifier.'); //i18n
         $result = $this->transactional(function (EntityManagerInterface $em) use ($accessId) {
@@ -195,28 +198,38 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/accessids/{id}", operationId="updateAccessIdentifier", summary="Update the access identifier", tags={"Access Identifiers"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="enabled", type="boolean"),
-     *          @OA\Property(property="caption", type="string"),
-     *          @OA\Property(property="password", type="string", description="Provide new password if you want to change it."),
-     *          @OA\Property(property="activeFrom", type="string", format="date-time"),
-     *          @OA\Property(property="activeTo", type="string", format="date-time"),
-     *          @OA\Property(property="activeHours", ref="#/components/schemas/ActiveHoursDef"),
-     *          @OA\Property(property="locationsIds", type="array", description="Location identifiers to assign to this AID.", @OA\Items(type="integer")),
-     *          @OA\Property(property="clientAppsIds", type="array", description="Client Apps identifiers to assign to this Access Identifier. If client app is connected to any other AID, it will be disconnected from the old one before assigning.", @OA\Items(type="integer")),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/AccessIdentifier")),
-     * )
      * @Rest\Put("/accessids/{accessId}")
      * @Security("accessId.belongsToUser(user)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/accessids/{id}',
+        operationId: 'updateAccessIdentifier',
+        summary: 'Update the access identifier',
+        tags: ['Access Identifiers'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'enabled' => OAS\Type::Boolean,
+                    'caption' => OAS\Type::String,
+                    'password' => new OAS\Schema(type: 'string', description: 'Provide new password if you want to change it.'),
+                    'activeFrom' => new OAS\Schema(type: 'string', format: 'date-time'),
+                    'activeTo' => new OAS\Schema(type: 'string', format: 'date-time'),
+                    'activeHours' => new OAS\Schema(ref: '#/components/schemas/ActiveHoursDef'),
+                    'locationsIds' => new OAS\Schema(type: 'array', description: 'Location identifiers to assign to this AID.', items: new OAS\Schema\Items(type: 'integer')),
+                    'clientAppsIds' => new OAS\Schema(
+                        type: 'array',
+                        description: 'Client Apps identifiers to assign to this Access Identifier. If client app is connected to any other AID, '
+                                . 'it will be disconnected from the old one before assigning.',
+                        items: new OAS\Schema\Items(type: 'integer')
+                    )
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessIdentifier'))]
     public function putAccessidAction(
         Request $request,
         AccessID $accessId,

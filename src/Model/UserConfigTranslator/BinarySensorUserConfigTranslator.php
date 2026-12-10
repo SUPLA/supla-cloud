@@ -6,18 +6,19 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigInvertedLogic", description="Config for sensors.",
- *   @OA\Property(property="invertedLogic", type="boolean"),
- *   @OA\Property(property="filteringTimeMs", type="integer", minimum=30, maximum=3000),
- *   @OA\Property(property="timeoutS", type="number", minimum=0.1, maximum=3600),
- *   @OA\Property(property="sensitivity", type="integer", minimum=0, maximum=100),
- *   @OA\Property(property="localAlarmIndication", type="boolean",
- *     description="Local alarm indication, present only when the device reports a boolean value."),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigInvertedLogic',
+    description: 'Config for sensors.',
+    properties: [
+        'invertedLogic' => OAS\Type::Boolean,
+        'filteringTimeMs' => new OAS\Schema(type: 'integer', minimum: 30, maximum: 3000),
+        'timeoutS' => new OAS\Schema(type: 'number', minimum: 0.1, maximum: 3600),
+        'sensitivity' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100),
+        'localAlarmIndication' => new OAS\Schema(type: 'boolean', description: 'Local alarm indication, present only when the device reports a boolean value.')
+    ]
+)]
 class BinarySensorUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

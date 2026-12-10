@@ -46,12 +46,12 @@ use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use OpenApi\Spec as OAS;
 
 class ChannelMeasurementLogsController extends RestController {
     use SuplaServerAware;
@@ -425,87 +425,111 @@ class ChannelMeasurementLogsController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{channel}/measurement-logs", operationId="getChannelMeasurementLogs",
-     *     summary="Get channel measurement logs.", tags={"Channels"},
-     *     @OA\Parameter(name="channel", description="ID", in="path", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(name="afterTimestamp", description="Fetch log items created after this timestamp.", in="query", @OA\Schema(type="integer")),
-     *     @OA\Parameter(name="beforeTimestamp", description="Fetch log items created before this timestamp.", in="query", @OA\Schema(type="integer")),
-     *     @OA\Parameter(name="order", description="Whether to order items ascending or descending by creation date.", in="query", @OA\Schema(type="string", default="DESC", enum={"ASC", "DESC"})),
-     *     @OA\Parameter(name="logsType", description="Type of the logs to return. Some devices may gather multiple log types.", in="query", @OA\Schema(type="string", enum={"default", "voltageHistory", "powerActiveHistory", "currentHistory", "voltageAberrations"})),
-     *     @OA\Parameter(name="limit", description="Maximum items count in response, from 1 to 5000.", in="query", @OA\Schema(type="integer", default=5000, minimum=1, maximum=5000)),
-     *     @OA\Parameter(name="offset", description="Pagination offset.", in="query", @OA\Schema(type="integer", default=0)),
-     *     @OA\Response(response="200", description="Success",
-     *       headers={
-     *         @OA\Header(header="X-Total-Count", description="Total count of logs for this channel.", @OA\Schema(type="integer")),
-     *         @OA\Header(header="X-Count", description="Total count of logs for this channel, considering the supplied filters.", @OA\Schema(type="integer")),
-     *         @OA\Header(header="X-Min-Timestamp", description="Minimum timestamp of the log items, considering the supplied filters.", @OA\Schema(type="integer")),
-     *         @OA\Header(header="X-Max-Timestamp", description="Maximum timestamp of the log items, considering the supplied filters.", @OA\Schema(type="integer")),
-     *       },
-     *       @OA\JsonContent(oneOf={
-     *          @OA\Schema(type="array", description="Log item for `THERMOMETER`.", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="temperature", type="number", format="float"),
-     *          )),
-     *          @OA\Schema(type="array", description="Log item for `HUMIDITYANDTEMPERATURE`.", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="humidity", type="number", format="float"),
-     *            @OA\Property(property="temperature", type="number", format="float"),
-     *          )),
-     *          @OA\Schema(type="array", description="Log item for `HUMIDITY`.", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="humidity", type="number", format="float"),
-     *          )),
-     *          @OA\Schema(type="array", description="Log item for `ELECTRICITYMETER`.", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="phase1_fae", type="integer", nullable=true),
-     *            @OA\Property(property="phase1_rae", type="integer", nullable=true),
-     *            @OA\Property(property="phase1_fre", type="integer", nullable=true),
-     *            @OA\Property(property="phase1_rre", type="integer", nullable=true),
-     *            @OA\Property(property="phase2_fae", type="integer", nullable=true),
-     *            @OA\Property(property="phase2_rae", type="integer", nullable=true),
-     *            @OA\Property(property="phase2_fre", type="integer", nullable=true),
-     *            @OA\Property(property="phase2_rre", type="integer", nullable=true),
-     *            @OA\Property(property="phase3_fae", type="integer", nullable=true),
-     *            @OA\Property(property="phase3_rae", type="integer", nullable=true),
-     *            @OA\Property(property="phase3_fre", type="integer", nullable=true),
-     *            @OA\Property(property="phase3_rre", type="integer", nullable=true),
-     *            @OA\Property(property="fae_balanced", type="integer", nullable=true),
-     *            @OA\Property(property="rae_balanced", type="integer", nullable=true),
-     *          )),
-     *          @OA\Schema(type="array", description="Log item for `ELECTRICITYMETER` voltage log.", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="phaseNo", type="integer"),
-     *            @OA\Property(property="countTotal", type="integer"),
-     *            @OA\Property(property="countAbove", type="integer"),
-     *            @OA\Property(property="countBelow", type="integer"),
-     *            @OA\Property(property="secAbove", type="integer"),
-     *            @OA\Property(property="secBelow", type="integer"),
-     *            @OA\Property(property="maxSecAbove", type="integer"),
-     *            @OA\Property(property="maxSecBelow", type="integer"),
-     *            @OA\Property(property="measurementTimeSec", type="integer"),
-     *            @OA\Property(property="avgVoltage", type="number"),
-     *            @OA\Property(property="minVoltage", type="number"),
-     *            @OA\Property(property="maxVoltage", type="number"),
-     *          )),
-     *          @OA\Schema(type="array", description="Log item for impulse counters (`IC_*`).", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="counter", type="integer"),
-     *            @OA\Property(property="calculated_value", type="number", format="float"),
-     *          )),
-     *          @OA\Schema(type="array", description="Log item for thermostats (`THERMOSTAT*`).", @OA\Items(
-     *            @OA\Property(property="date_timestamp", type="integer"),
-     *            @OA\Property(property="on", type="boolean"),
-     *            @OA\Property(property="measured_temperature", type="number", format="float"),
-     *            @OA\Property(property="preset_temperature", type="number", format="float"),
-     *          )),
-     *       }),
-     *     ),
-     *     @OA\Response(response="400", description="Unsupported function", @OA\JsonContent(ref="#/components/schemas/ErrorResponse")),
-     * )
      * @Rest\Get("/channels/{channel}/measurement-logs")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Get(path: '/channels/{channel}/measurement-logs', operationId: 'getChannelMeasurementLogs', summary: 'Get channel measurement logs.', tags: ['Channels'])]
+    #[OAS\Parameter(name: 'channel', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'afterTimestamp', description: 'Fetch log items created after this timestamp.', in: 'query', schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'beforeTimestamp', description: 'Fetch log items created before this timestamp.', in: 'query', schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'order', description: 'Whether to order items ascending or descending by creation date.', in: 'query', schema: new OAS\Schema(type: 'string', default: 'DESC', enum: ['ASC', 'DESC']))]
+    #[OAS\Parameter(
+        name: 'logsType',
+        description: 'Type of the logs to return. Some devices may gather multiple log types.',
+        in: 'query',
+        schema: new OAS\Schema(type: 'string', enum: ['default', 'voltageHistory', 'powerActiveHistory', 'currentHistory', 'voltageAberrations'])
+    )]
+    #[OAS\Parameter(name: 'limit', description: 'Maximum items count in response, from 1 to 5000.', in: 'query', schema: new OAS\Schema(type: 'integer', default: 5000, minimum: 1, maximum: 5000))]
+    #[OAS\Parameter(name: 'offset', description: 'Pagination offset.', in: 'query', schema: new OAS\Schema(type: 'integer', default: 0))]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success',
+        headers: [
+                    new OAS\Header(header: 'X-Total-Count', description: 'Total count of logs for this channel.', schema: new OAS\Schema(type: 'integer')),
+                    new OAS\Header(header: 'X-Count', description: 'Total count of logs for this channel, considering the supplied filters.', schema: new OAS\Schema(type: 'integer')),
+                    new OAS\Header(header: 'X-Min-Timestamp', description: 'Minimum timestamp of the log items, considering the supplied filters.', schema: new OAS\Schema(type: 'integer')),
+                    new OAS\Header(header: 'X-Max-Timestamp', description: 'Maximum timestamp of the log items, considering the supplied filters.', schema: new OAS\Schema(type: 'integer'))
+                ],
+        content: new OAS\MediaType\Json(
+            schema: new OAS\Schema(
+                oneOf: [
+                            new OAS\Schema(
+                                type: 'array',
+                                description: 'Log item for `THERMOMETER`.',
+                                items: new OAS\Schema\Items(properties: ['date_timestamp' => OAS\Type::Integer, 'temperature' => new OAS\Schema(type: 'number', format: 'float')])
+                            ),
+                            new OAS\Schema(
+                                type: 'array',
+                                description: 'Log item for `HUMIDITYANDTEMPERATURE`.',
+                                items: new OAS\Schema\Items(properties: ['date_timestamp' => OAS\Type::Integer, 'humidity' => new OAS\Schema(type: 'number', format: 'float'), 'temperature' => new OAS\Schema(type: 'number', format: 'float')])
+                            ),
+                            new OAS\Schema(type: 'array', description: 'Log item for `HUMIDITY`.', items: new OAS\Schema\Items(properties: ['date_timestamp' => OAS\Type::Integer, 'humidity' => new OAS\Schema(type: 'number', format: 'float')])),
+                            new OAS\Schema(
+                                type: 'array',
+                                description: 'Log item for `ELECTRICITYMETER`.',
+                                items: new OAS\Schema\Items(
+                                    properties: [
+                                        'date_timestamp' => OAS\Type::Integer,
+                                        'phase1_fae' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase1_rae' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase1_fre' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase1_rre' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase2_fae' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase2_rae' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase2_fre' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase2_rre' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase3_fae' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase3_rae' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase3_fre' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'phase3_rre' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'fae_balanced' => new OAS\Schema(type: 'integer', nullable: true),
+                                        'rae_balanced' => new OAS\Schema(type: 'integer', nullable: true)
+                                    ]
+                                )
+                            ),
+                            new OAS\Schema(
+                                type: 'array',
+                                description: 'Log item for `ELECTRICITYMETER` voltage log.',
+                                items: new OAS\Schema\Items(
+                                    properties: [
+                                        'date_timestamp' => OAS\Type::Integer,
+                                        'phaseNo' => OAS\Type::Integer,
+                                        'countTotal' => OAS\Type::Integer,
+                                        'countAbove' => OAS\Type::Integer,
+                                        'countBelow' => OAS\Type::Integer,
+                                        'secAbove' => OAS\Type::Integer,
+                                        'secBelow' => OAS\Type::Integer,
+                                        'maxSecAbove' => OAS\Type::Integer,
+                                        'maxSecBelow' => OAS\Type::Integer,
+                                        'measurementTimeSec' => OAS\Type::Integer,
+                                        'avgVoltage' => OAS\Type::Number,
+                                        'minVoltage' => OAS\Type::Number,
+                                        'maxVoltage' => OAS\Type::Number
+                                    ]
+                                )
+                            ),
+                            new OAS\Schema(
+                                type: 'array',
+                                description: 'Log item for impulse counters (`IC_*`).',
+                                items: new OAS\Schema\Items(properties: ['date_timestamp' => OAS\Type::Integer, 'counter' => OAS\Type::Integer, 'calculated_value' => new OAS\Schema(type: 'number', format: 'float')])
+                            ),
+                            new OAS\Schema(
+                                type: 'array',
+                                description: 'Log item for thermostats (`THERMOSTAT*`).',
+                                items: new OAS\Schema\Items(
+                                    properties: [
+                                        'date_timestamp' => OAS\Type::Integer,
+                                        'on' => OAS\Type::Boolean,
+                                        'measured_temperature' => new OAS\Schema(type: 'number', format: 'float'),
+                                        'preset_temperature' => new OAS\Schema(type: 'number', format: 'float')
+                                    ]
+                                )
+                            )
+                        ]
+            )
+        )
+    )]
+    #[OAS\Response(response: '400', description: 'Unsupported function', content: new OAS\MediaType\Json(ref: '#/components/schemas/ErrorResponse'))]
     public function getMeasurementLogsAction(Request $request, IODeviceChannel $channel) {
         if (!ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -662,18 +686,20 @@ class ChannelMeasurementLogsController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/channels/{channel}/measurement-logs", operationId="deleteChannelMeasurementLogs",
-     *     summary="Delete channel measurement logs.", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(name="logsType", description="Type of the logs to delete. Some devices may gather multiple log types.", in="query", @OA\Schema(type="string", enum={"default", "voltageHistory", "powerActiveHistory", "currentHistory", "voltageAberrations"})),
-     *     @OA\Response(response="204", description="Success"),
-     *     @OA\Response(response="400", description="Unsupported function", @OA\JsonContent(ref="#/components/schemas/ErrorResponse")),
-     * )
      * @Rest\Delete("/channels/{channel}/measurement-logs")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/channels/{channel}/measurement-logs', operationId: 'deleteChannelMeasurementLogs', summary: 'Delete channel measurement logs.', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        name: 'logsType',
+        description: 'Type of the logs to delete. Some devices may gather multiple log types.',
+        in: 'query',
+        schema: new OAS\Schema(type: 'string', enum: ['default', 'voltageHistory', 'powerActiveHistory', 'currentHistory', 'voltageAberrations'])
+    )]
+    #[OAS\Response(response: '204', description: 'Success')]
+    #[OAS\Response(response: '400', description: 'Unsupported function', content: new OAS\MediaType\Json(ref: '#/components/schemas/ErrorResponse'))]
     public function deleteMeasurementLogsAction(Request $request, IODeviceChannel $channel) {
         if (!ApiVersions::V2_3()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -722,17 +748,19 @@ class ChannelMeasurementLogsController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{channel}/measurement-logs-csv", operationId="downloadChannelMeasurementLogs",
-     *     summary="Get measurement logs as a zipped CSV file.", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(name="logsType", description="Type of the logs to delete. Some devices may gather multiple log types.", in="query", @OA\Schema(type="string", enum={"default", "voltageAberrations", "voltageHistory", "powerActiveHistory", "currentHistory"})),
-     *     @OA\Response(response="200", description="Success", @OA\MediaType(mediaType="application/zip")),
-     *     @OA\Response(response="400", description="Unsupported function", @OA\JsonContent(ref="#/components/schemas/ErrorResponse")),
-     * )
      * @Rest\Get("/channels/{channel}/measurement-logs-csv")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Get(path: '/channels/{channel}/measurement-logs-csv', operationId: 'downloadChannelMeasurementLogs', summary: 'Get measurement logs as a zipped CSV file.', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        name: 'logsType',
+        description: 'Type of the logs to delete. Some devices may gather multiple log types.',
+        in: 'query',
+        schema: new OAS\Schema(type: 'string', enum: ['default', 'voltageAberrations', 'voltageHistory', 'powerActiveHistory', 'currentHistory'])
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType(mediaType: 'application/zip'))]
+    #[OAS\Response(response: '400', description: 'Unsupported function', content: new OAS\MediaType\Json(ref: '#/components/schemas/ErrorResponse'))]
     public function channelItemGetCSVAction(Request $request, IODeviceChannel $channel, MeasurementCsvExporter $measurementCsvExporter) {
         $logsType = $this->getLogsType($request);
         $filePath = $measurementCsvExporter->createZipArchiveWithLogs($channel, $logsType);

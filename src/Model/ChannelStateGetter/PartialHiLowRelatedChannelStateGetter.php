@@ -5,16 +5,13 @@ use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Repository\IODeviceChannelRepository;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateSensorPartial",
- *     description="State of channels with paired partial sensors, e.g. `CONTROLLINGTHEGATE`, `CONTROLLINGTHEGARAGEDOOR`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="hi", type="boolean"),
- *     @OA\Property(property="partial_hi", type="boolean"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateSensorPartial',
+    description: 'State of channels with paired partial sensors, e.g. `CONTROLLINGTHEGATE`, `CONTROLLINGTHEGARAGEDOOR`.',
+    properties: ['connected' => OAS\Type::Boolean, 'hi' => OAS\Type::Boolean, 'partial_hi' => OAS\Type::Boolean]
+)]
 class PartialHiLowRelatedChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

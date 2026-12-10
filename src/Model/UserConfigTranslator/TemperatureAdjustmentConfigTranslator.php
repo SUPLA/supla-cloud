@@ -5,23 +5,21 @@ namespace App\Model\UserConfigTranslator;
 use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigThermometer", description="Config for `THERMOMETER`",
- *   @OA\Property(property="temperatureAdjustment", type="number"),
- *   @OA\Property(property="minTemperatureAdjustment", type="number"),
- *   @OA\Property(property="maxTemperatureAdjustment", type="number"),
- * )
- * @OA\Schema(schema="ChannelConfigHumidityAndThermometer", description="Config for `HUMIDITYANDTEMPERATURE`",
- *   @OA\Property(property="temperatureAdjustment", type="number"),
- *   @OA\Property(property="humidityAdjustment", type="number"),
- *   @OA\Property(property="minTemperatureAdjustment", type="number"),
- *   @OA\Property(property="maxTemperatureAdjustment", type="number"),
- *   @OA\Property(property="minHumidityAdjustment", type="number"),
- *   @OA\Property(property="maxHumidityAdjustment", type="number"),
- * )
- */
+#[OAS\Schema(component: 'ChannelConfigThermometer', description: 'Config for `THERMOMETER`', properties: ['temperatureAdjustment' => OAS\Type::Number, 'minTemperatureAdjustment' => OAS\Type::Number, 'maxTemperatureAdjustment' => OAS\Type::Number])]
+#[OAS\Schema(
+    component: 'ChannelConfigHumidityAndThermometer',
+    description: 'Config for `HUMIDITYANDTEMPERATURE`',
+    properties: [
+        'temperatureAdjustment' => OAS\Type::Number,
+        'humidityAdjustment' => OAS\Type::Number,
+        'minTemperatureAdjustment' => OAS\Type::Number,
+        'maxTemperatureAdjustment' => OAS\Type::Number,
+        'minHumidityAdjustment' => OAS\Type::Number,
+        'maxHumidityAdjustment' => OAS\Type::Number
+    ]
+)]
 class TemperatureAdjustmentConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

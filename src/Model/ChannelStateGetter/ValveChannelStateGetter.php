@@ -5,17 +5,9 @@ use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Enums\ValveStateBits;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateValve",
- *     description="State of `VALVEOPENCLOSE`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="closed", type="boolean"),
- *     @OA\Property(property="manuallyClosed", type="boolean"),
- *     @OA\Property(property="flooding", type="boolean"),
- * )
- */
+#[OAS\Schema(component: 'ChannelStateValve', description: 'State of `VALVEOPENCLOSE`.', properties: ['connected' => OAS\Type::Boolean, 'closed' => OAS\Type::Boolean, 'manuallyClosed' => OAS\Type::Boolean, 'flooding' => OAS\Type::Boolean])]
 class ValveChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

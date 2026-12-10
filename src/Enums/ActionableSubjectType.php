@@ -20,16 +20,9 @@ namespace App\Enums;
 use App\Entity\ActionableSubject;
 use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
 /**
- * @OA\Schema(schema="ActionableSubjectTypeNames", type="string", enum={"channel","channelGroup","scene","schedule","notification","other"})
- * @OA\Schema(schema="ActionableSubject", oneOf={
- *    @OA\Schema(ref="#/components/schemas/Channel"),
- *    @OA\Schema(ref="#/components/schemas/ChannelGroup"),
- *    @OA\Schema(ref="#/components/schemas/Scene"),
- *    @OA\Schema(ref="#/components/schemas/Schedule"),
- * })
  *
  * @method static ActionableSubjectType CHANNEL()
  * @method static ActionableSubjectType CHANNEL_GROUP()
@@ -38,6 +31,11 @@ use OpenApi\Annotations as OA;
  * @method static ActionableSubjectType NOTIFICATION()
  * @method static ActionableSubjectType OTHER()
  */
+#[OAS\Schema(component: 'ActionableSubjectTypeNames', type: 'string', enum: ['channel', 'channelGroup', 'scene', 'schedule', 'notification', 'other'])]
+#[OAS\Schema(
+    component: 'ActionableSubject',
+    oneOf: [new OAS\Schema(ref: '#/components/schemas/Channel'), new OAS\Schema(ref: '#/components/schemas/ChannelGroup'), new OAS\Schema(ref: '#/components/schemas/Scene'), new OAS\Schema(ref: '#/components/schemas/Schedule')]
+)]
 final class ActionableSubjectType extends Enum {
     const CHANNEL = 'channel'; // i18n:['actionableSubjectType_channel']
     const CHANNEL_GROUP = 'channelGroup'; // i18n:['actionableSubjectType_channelGroup']

@@ -5,16 +5,9 @@ use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Enums\RelayStateBits;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateRelay",
- *     description="State of `POWERSWITCH`, `LIGHTSWITCH`, `STAIRCASETIMER`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="on", type="boolean"),
- *     @OA\Property(property="currentOverload", type="boolean"),
- * )
- */
+#[OAS\Schema(component: 'ChannelStateRelay', description: 'State of `POWERSWITCH`, `LIGHTSWITCH`, `STAIRCASETIMER`.', properties: ['connected' => OAS\Type::Boolean, 'on' => OAS\Type::Boolean, 'currentOverload' => OAS\Type::Boolean])]
 class RelayChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

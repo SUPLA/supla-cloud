@@ -24,9 +24,9 @@ use App\Supla\SuplaServerAware;
 use App\Twig\FrontendConfig;
 use DateTime;
 use FOS\RestBundle\Controller\Annotations\Get;
-use OpenApi\Annotations as OA;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
 class ServerController extends RestController {
     use SuplaServerAware;
@@ -57,28 +57,28 @@ class ServerController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/server-info",
-     *     operationId="getServerInfo",
-     *     summary="Get the server info",
-     *     security={},
-     *     tags={"Server"},
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(
-     *       @OA\Property(property="address", type="string", description="SUPLA Server address (to be used in smartphones)"),
-     *       @OA\Property(property="time", type="string", format="date-time", description="Current server time"),
-     *       @OA\Property(property="timezone", @OA\Property(property="name", type="string", example="UTC"), @OA\Property(property="offset", type="integer")),
-     *       @OA\Property(property="authenticated", type="boolean"),
-     *       @OA\Property(property="cloudVersion", type="string"),
-     *       @OA\Property(property="cloudVersionFull", type="string"),
-     *       @OA\Property(property="apiVersion", type="string"),
-     *       @OA\Property(property="serverStatus", type="string", description="SUPLA Server status"),
-     *       @OA\Property(property="supportedApiVersions", type="array", @OA\Items(type="string"), example={"2.1.0", "2.2.0", "2.3.0"}),
-     *       @OA\Property(property="oauthAuthorizationApiVersion", type="integer", description="Version of the internal OAuth authorization API implemented by this instance"),
-     *       @OA\Property(property="config", type="object", description="Configuration options for frontend webapp"),
-     *     ))
-     * )
      * @Get("/server-info")
      */
+    #[OAS\Operation\Get(path: '/server-info', operationId: 'getServerInfo', summary: 'Get the server info', security: [], tags: ['Server'])]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success',
+        content: new OAS\MediaType\Json(
+            properties: [
+                        'address' => new OAS\Schema(type: 'string', description: 'SUPLA Server address (to be used in smartphones)'),
+                        'time' => new OAS\Schema(type: 'string', format: 'date-time', description: 'Current server time'),
+                        'timezone' => new OAS\Schema(properties: ['name' => new OAS\Schema(type: 'string', example: 'UTC'), 'offset' => OAS\Type::Integer]),
+                        'authenticated' => OAS\Type::Boolean,
+                        'cloudVersion' => OAS\Type::String,
+                        'cloudVersionFull' => OAS\Type::String,
+                        'apiVersion' => OAS\Type::String,
+                        'serverStatus' => new OAS\Schema(type: 'string', description: 'SUPLA Server status'),
+                        'supportedApiVersions' => new OAS\Schema(type: 'array', example: ['2.1.0', '2.2.0', '2.3.0'], items: new OAS\Schema\Items(type: 'string')),
+                        'oauthAuthorizationApiVersion' => new OAS\Schema(type: 'integer', description: 'Version of the internal OAuth authorization API implemented by this instance'),
+                        'config' => new OAS\Schema(type: 'object', description: 'Configuration options for frontend webapp')
+                    ]
+        )
+    )]
     public function getServerInfoAction(Request $request, RealClientIpResolver $clientIpResolver, string $appEnv) {
         $dt = new DateTime();
         $result = [
@@ -127,17 +127,11 @@ class ServerController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/server-status",
-     *     operationId="getSuplaServerStatus",
-     *     summary="Get the SUPLA Server status",
-     *     security={},
-     *     tags={"Server"},
-     *     @OA\Response(response="200", description="Supla Server is alive", @OA\JsonContent(@OA\Property(property="status", type="string", example="OK"))),
-     *     @OA\Response(response="503", description="Supla Server is down", @OA\JsonContent(@OA\Property(property="status", type="string"))),
-     * )
      * @Get("/server-status")
      */
+    #[OAS\Operation\Get(path: '/server-status', operationId: 'getSuplaServerStatus', summary: 'Get the SUPLA Server status', security: [], tags: ['Server'])]
+    #[OAS\Response(response: '200', description: 'Supla Server is alive', content: new OAS\MediaType\Json(properties: ['status' => new OAS\Schema(type: 'string', example: 'OK')]))]
+    #[OAS\Response(response: '503', description: 'Supla Server is down', content: new OAS\MediaType\Json(properties: ['status' => OAS\Type::String]))]
     public function getServerStatusAction() {
         $serverStatus = $this->suplaServer->getServerStatus();
         $responseStatus = $serverStatus === 'OK' ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE;

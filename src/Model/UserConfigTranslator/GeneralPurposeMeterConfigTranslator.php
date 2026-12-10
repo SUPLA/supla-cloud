@@ -21,21 +21,16 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use Assert\Assert;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigGeneralPurposeMeter", description="Config for `GENERAL_PURPOSE_METER` function.",
- *   allOf={
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigGeneralPurposeMeasurement"),
- *     @OA\Schema(
- *       @OA\Property(property="includeValueAddedInHistory", type="boolean"),
- *       @OA\Property(property="fillMissingData", type="boolean"),
- *       @OA\Property(property="allowCounterReset", type="boolean"),
- *       @OA\Property(property="alwaysDecrement", type="boolean"),
- *    ),
- *   }
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigGeneralPurposeMeter',
+    description: 'Config for `GENERAL_PURPOSE_METER` function.',
+    allOf: [
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigGeneralPurposeMeasurement'),
+        new OAS\Schema(properties: ['includeValueAddedInHistory' => OAS\Type::Boolean, 'fillMissingData' => OAS\Type::Boolean, 'allowCounterReset' => OAS\Type::Boolean, 'alwaysDecrement' => OAS\Type::Boolean])
+    ]
+)]
 class GeneralPurposeMeterConfigTranslator extends GeneralPurposeMeasurementConfigTranslator {
     use FixedRangeParamsTranslator;
 

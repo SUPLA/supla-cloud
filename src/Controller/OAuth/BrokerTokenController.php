@@ -22,11 +22,12 @@ use App\Model\TargetSuplaCloudRequestForwarder;
 use FOS\OAuthServerBundle\Controller\TokenController;
 use OAuth2\OAuth2;
 use OAuth2\OAuth2ServerException;
-use OpenApi\Annotations as OA;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
+use OpenApi\Spec as OAS;
 
+#[OAS\Components]
 class BrokerTokenController extends TokenController {
     /** @var TargetSuplaCloudRequestForwarder */
     private $suplaCloudRequestForwarder;
@@ -37,37 +38,46 @@ class BrokerTokenController extends TokenController {
     }
 
     /**
-     * @OA\Schema(schema="AccessTokenRequestBody", required={"grant_type", "client_id", "client_secret"},
-     *     @OA\Property(property="grant_type", type="string", enum={"authorization_code", "refresh_token"}),
-     *     @OA\Property(property="client_id", type="string"),
-     *     @OA\Property(property="client_secret", type="string"),
-     *     @OA\Property(property="redirect_uri", type="string"),
-     *     @OA\Property(property="code", type="string"),
-     *     @OA\Property(property="refresh_token", type="string"),
-     * )
-     * @OA\Post(
-     *     path="/oauth/v2/token",
-     *     operationId="issueAccessToken",
-     *     summary="Issues an access token based on authorization_code or refresh_token.",
-     *     security={},
-     *     tags={"OAuth"},
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(ref="#/components/schemas/AccessTokenRequestBody"),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(
-     *       @OA\Property(property="access_token", type="string"),
-     *       @OA\Property(property="expires_in", type="integer"),
-     *       @OA\Property(property="token_type", type="string", enum={"bearer"}),
-     *       @OA\Property(property="scope", type="string"),
-     *       @OA\Property(property="refresh_token", type="string"),
-     *       @OA\Property(property="target_url", type="string"),
-     *     ))
-     * )
      * @Route("/oauth/v2/token", name="fos_oauth_server_token", methods={"GET", "POST"})
      * @Route("/api/{version}/oauth/v2/token", methods={"GET", "POST"})
      * @Route("/api/oauth/v2/token", methods={"GET", "POST"})
      */
+    #[OAS\Schema(
+        component: 'AccessTokenRequestBody',
+        required: ['grant_type', 'client_id', 'client_secret'],
+        properties: [
+            'grant_type' => new OAS\Schema(type: 'string', enum: ['authorization_code', 'refresh_token']),
+            'client_id' => OAS\Type::String,
+            'client_secret' => OAS\Type::String,
+            'redirect_uri' => OAS\Type::String,
+            'code' => OAS\Type::String,
+            'refresh_token' => OAS\Type::String,
+        ]
+    )]
+    #[OAS\Operation\Post(
+        path: '/oauth/v2/token',
+        operationId: 'issueAccessToken',
+        summary: 'Issues an access token based on authorization_code or refresh_token.',
+        security: [],
+        tags: ['OAuth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessTokenRequestBody')),
+        responses: [
+            new OAS\Response(
+                response: '200',
+                description: 'Success',
+                content: new OAS\MediaType\Json(
+                    properties: [
+                        'access_token' => OAS\Type::String,
+                        'expires_in' => OAS\Type::Integer,
+                        'token_type' => new OAS\Schema(type: 'string', enum: ['bearer']),
+                        'scope' => OAS\Type::String,
+                        'refresh_token' => OAS\Type::String,
+                        'target_url' => OAS\Type::String,
+                    ]
+                )
+            ),
+        ]
+    )]
     public function tokenAction(Request $request): Response {
         if ($request->query->has('code_verifier')) {
             return (new OAuth2ServerException((string)Response::HTTP_BAD_REQUEST, OAuth2::ERROR_INVALID_REQUEST))

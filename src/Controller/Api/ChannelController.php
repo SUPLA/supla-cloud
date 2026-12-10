@@ -53,48 +53,45 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="Channel", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="channelNumber", type="integer", description="Channel ordinal number in its IO Device"),
- *   @OA\Property(property="caption", type="string", description="Caption"),
- *   @OA\Property(property="altIcon", type="integer", description="Chosen alternative icon idenifier. Should not be greater than the `function.maxAlternativeIconIndex`."),
- *   @OA\Property(property="hidden", type="boolean", description="Whether this channel is shown on client apps or not"),
- *   @OA\Property(property="inheritedLocation", type="boolean", description="Whether this channel inherits its IO Device's location (`true`) or not (`false`)"),
- *   @OA\Property(property="iodeviceId", type="integer"),
- *   @OA\Property(property="iodevice", ref="#/components/schemas/Device", description="Only if requested by the `include` param."),
- *   @OA\Property(property="locationId", type="integer"),
- *   @OA\Property(property="location", description="Channel location, if requested by the `include` param", ref="#/components/schemas/Location"),
- *   @OA\Property(property="functionId", type="integer", example=60),
- *   @OA\Property(property="function", ref="#/components/schemas/ChannelFunction"),
- *   @OA\Property(property="possibleActions", type="array", description="What action can you execute on this subject?", @OA\Items(ref="#/components/schemas/ChannelFunctionAction")),
- *   @OA\Property(property="typeId", type="integer", example=1000),
- *   @OA\Property(property="type", ref="#/components/schemas/ChannelType"),
- *   @OA\Property(property="ownSubjectType", type="string", enum={"channel"}),
- *   @OA\Property(property="state", ref="#/components/schemas/ChannelState"),
- *   @OA\Property(property="config", ref="#/components/schemas/ChannelConfig"),
- *   @OA\Property(property="conflictDetails", type="object"),
- *   @OA\Property(property="userIconId", type="integer"),
- *   @OA\Property(property="userIcon", ref="#/components/schemas/UserIcon", description="User Icon, if requested by the `include` param"),
- *   @OA\Property(property="connected", type="boolean"),
- *   @OA\Property(property="deletable", type="boolean"),
- *   @OA\Property(property="relationsCount", description="Counts of related entities.",
- *     @OA\Property(property="channelGroups", type="integer"),
- *     @OA\Property(property="directLinks", type="integer"),
- *     @OA\Property(property="schedules", type="integer"),
- *     @OA\Property(property="scenes", type="integer"),
- *     @OA\Property(property="sceneOperations", type="integer"),
- *     @OA\Property(property="actionTriggers", type="integer"),
- * ),
- *   @OA\Property(property="supportedFunctions", nullable=true, type="array", @OA\Items(ref="#/components/schemas/ChannelFunction")),
- * )
- */
+#[OAS\Schema(
+    component: 'Channel',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'channelNumber' => new OAS\Schema(type: 'integer', description: 'Channel ordinal number in its IO Device'),
+        'caption' => new OAS\Schema(type: 'string', description: 'Caption'),
+        'altIcon' => new OAS\Schema(type: 'integer', description: 'Chosen alternative icon idenifier. Should not be greater than the `function.maxAlternativeIconIndex`.'),
+        'hidden' => new OAS\Schema(type: 'boolean', description: 'Whether this channel is shown on client apps or not'),
+        'inheritedLocation' => new OAS\Schema(type: 'boolean', description: "Whether this channel inherits its IO Device's location (`true`) or not (`false`)"),
+        'iodeviceId' => OAS\Type::Integer,
+        'iodevice' => new OAS\Schema(ref: '#/components/schemas/Device', description: 'Only if requested by the `include` param.'),
+        'locationId' => OAS\Type::Integer,
+        'location' => new OAS\Schema(description: 'Channel location, if requested by the `include` param', ref: '#/components/schemas/Location'),
+        'functionId' => new OAS\Schema(type: 'integer', example: 60),
+        'function' => new OAS\Schema(ref: '#/components/schemas/ChannelFunction'),
+        'possibleActions' => new OAS\Schema(type: 'array', description: 'What action can you execute on this subject?', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionAction')),
+        'typeId' => new OAS\Schema(type: 'integer', example: 1000),
+        'type' => new OAS\Schema(ref: '#/components/schemas/ChannelType'),
+        'ownSubjectType' => new OAS\Schema(type: 'string', enum: ['channel']),
+        'state' => new OAS\Schema(ref: '#/components/schemas/ChannelState'),
+        'config' => new OAS\Schema(ref: '#/components/schemas/ChannelConfig'),
+        'conflictDetails' => OAS\Type::Object,
+        'userIconId' => OAS\Type::Integer,
+        'userIcon' => new OAS\Schema(ref: '#/components/schemas/UserIcon', description: 'User Icon, if requested by the `include` param'),
+        'connected' => OAS\Type::Boolean,
+        'deletable' => OAS\Type::Boolean,
+        'relationsCount' => new OAS\Schema(
+            description: 'Counts of related entities.',
+            properties: ['channelGroups' => OAS\Type::Integer, 'directLinks' => OAS\Type::Integer, 'schedules' => OAS\Type::Integer, 'scenes' => OAS\Type::Integer, 'sceneOperations' => OAS\Type::Integer, 'actionTriggers' => OAS\Type::Integer]
+        ),
+        'supportedFunctions' => new OAS\Schema(nullable: true, type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunction'))
+    ]
+)]
 class ChannelController extends RestController {
     use SuplaServerAware;
     use Transactional;
@@ -136,29 +133,26 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels", operationId="getChannels", summary="Get Channels", tags={"Channels"},
-     *     @OA\Parameter(name="function", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(ref="#/components/schemas/ChannelFunctionEnumNames"))),
-     *     @OA\Parameter(name="io", in="query", description="Return only `input` or `output` channels.", required=false, @OA\Schema(type="string", enum={"input", "output"})),
-     *     @OA\Parameter(name="hasFunction", in="query", description="Return only channels with (`true`) or without (`false`) chosen functions.", required=false, @OA\Schema(type="boolean")),
-     *     @OA\Parameter(name="skipIds", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(type="integer"))),
-     *     @OA\Parameter(name="deviceIds", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(type="integer"))),
-     *     @OA\Parameter(name="type", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(ref="#/components/schemas/ChannelTypeEnumNames"))),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "connected", "state", "supportedFunctions", "relationsCount", "actionTriggers", "userIcon"})),
-     *     ),
-     *     @OA\Parameter(
-     *         description="Select an integration that the channels should be returned for.",
-     *         in="query", name="forIntegration", required=false,
-     *         @OA\Schema(type="string", enum={"google-home", "alexa"}),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Channel"))),
-     * )
      * @Rest\Get("/channels", name="channels_list")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[OAS\Operation\Get(path: '/channels', operationId: 'getChannels', summary: 'Get Channels', tags: ['Channels'])]
+    #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
+    #[OAS\Parameter(name: 'io', in: 'query', description: 'Return only `input` or `output` channels.', required: false, schema: new OAS\Schema(type: 'string', enum: ['input', 'output']))]
+    #[OAS\Parameter(name: 'hasFunction', in: 'query', description: 'Return only channels with (`true`) or without (`false`) chosen functions.', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Parameter(name: 'skipIds', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
+    #[OAS\Parameter(name: 'deviceIds', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
+    #[OAS\Parameter(name: 'type', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelTypeEnumNames')))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'connected', 'state', 'supportedFunctions', 'relationsCount', 'actionTriggers', 'userIcon']))
+    )]
+    #[OAS\Parameter(description: 'Select an integration that the channels should be returned for.', in: 'query', name: 'forIntegration', required: false, schema: new OAS\Schema(type: 'string', enum: ['google-home', 'alexa']))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Channel')))]
     public function getChannelsAction(Request $request) {
         $filters = function (QueryBuilder $builder, string $alias) use ($request) {
             if (($function = $request->get('function')) !== null) {
@@ -221,13 +215,11 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/states", operationId="getChannelsStates", summary="Get Channels states", tags={"Channels"},
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(type="object"))),
-     * )
      * @Rest\Get("/channels/states")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[OAS\Operation\Get(path: '/channels/states', operationId: 'getChannelsStates', summary: 'Get Channels states', tags: ['Channels'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(type: 'object')))]
     public function getChannelsStateAction(ChannelStateGetter $channelStateGetter, IODeviceRepository $deviceRepository) {
         [$channels, $devices] = $this->transactional(function () use ($deviceRepository, $channelStateGetter) {
             $channels = $this->channelRepository->findAllForUser($this->getUser())
@@ -260,19 +252,20 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{id}", operationId="getChannel", summary="Get Channel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "connected", "state", "supportedFunctions", "relationsCount", "actionTriggers", "userIcon"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     * )
      * @Rest\Get("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Get(path: '/channels/{id}', operationId: 'getChannel', summary: 'Get Channel', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'connected', 'state', 'supportedFunctions', 'relationsCount', 'actionTriggers', 'userIcon']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]
     public function getChannelAction(Request $request, IODeviceChannel $channel) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             if (ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
@@ -294,31 +287,35 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/channels/{id}", operationId="updateChannel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Whether to perform actions that require data loss (e.g. delete schedules when changing channel function)", in="query", name="safe", required=false, @OA\Schema(type="boolean")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="functionId", ref="#/components/schemas/ChannelFunctionEnumNames"),
-     *          @OA\Property(property="caption", type="string"),
-     *          @OA\Property(property="altIcon", type="integer"),
-     *          @OA\Property(property="hidden", type="boolean"),
-     *          @OA\Property(property="locationId", type="integer"),
-     *          @OA\Property(property="inheritedLocation", type="boolean"),
-     *          @OA\Property(property="userIconId", type="integer"),
-     *          @OA\Property(property="config", ref="#/components/schemas/ChannelConfig"),
-     *          @OA\Property(property="configBefore", ref="#/components/schemas/ChannelConfig"),
-     *       ),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     *     @OA\Response(response="409", description="Channel update would result in data loss, and the safe parameter has been set to true."),
-     * )
      * @Rest\Put("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/channels/{id}',
+        operationId: 'updateChannel',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'functionId' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionEnumNames'),
+                    'caption' => OAS\Type::String,
+                    'altIcon' => OAS\Type::Integer,
+                    'hidden' => OAS\Type::Boolean,
+                    'locationId' => OAS\Type::Integer,
+                    'inheritedLocation' => OAS\Type::Boolean,
+                    'userIconId' => OAS\Type::Integer,
+                    'config' => new OAS\Schema(ref: '#/components/schemas/ChannelConfig'),
+                    'configBefore' => new OAS\Schema(ref: '#/components/schemas/ChannelConfig')
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Whether to perform actions that require data loss (e.g. delete schedules when changing channel function)', in: 'query', name: 'safe', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]
+    #[OAS\Response(response: '409', description: 'Channel update would result in data loss, and the safe parameter has been set to true.')]
     public function putChannelAction(
         Request $request,
         IODeviceChannel $channel,
@@ -515,29 +512,32 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channels/{id}", operationId="executeAction", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          description="Defines an action to execute on channel. The `action` key is always required. The rest of the keys are params depending on the chosen action.",
-     *          externalDocs={"description": "Github Wiki", "url":"https://github.com/SUPLA/supla-cloud/wiki/Channel-Actions"},
-     *          allOf={
-     *            @OA\Schema(@OA\Property(property="action", ref="#/components/schemas/ChannelFunctionActionEnumNames")),
-     *            @OA\Schema(ref="#/components/schemas/ChannelActionParams"),
-     *         }
-     *       ),
-     *     ),
-     *     @OA\Response(response="202", description="Action has been committed."),
-     *     @OA\Response(response="400", description="Invalid request", @OA\JsonContent(
-     *          @OA\Property(property="status", type="integer", example="400"),
-     *          @OA\Property(property="message", type="string", example="Cannot execute requested action on this channel."),
-     *     )),
-     * )
      * @Rest\Patch("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_EA') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Patch(
+        path: '/channels/{id}',
+        operationId: 'executeAction',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                schema: new OAS\Schema(
+                    description: 'Defines an action to execute on channel. The `action` key is always required. '
+                        . 'The rest of the keys are params depending on the chosen action.',
+                    externalDocs: new OAS\ExternalDocumentation(description: 'Github Wiki', url: 'https://github.com/SUPLA/supla-cloud/wiki/Channel-Actions'),
+                    allOf: [new OAS\Schema(properties: ['action' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionEnumNames')]), new OAS\Schema(ref: '#/components/schemas/ChannelActionParams')]
+                )
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '202', description: 'Action has been committed.')]
+    #[OAS\Response(
+        response: '400',
+        description: 'Invalid request',
+        content: new OAS\MediaType\Json(properties: ['status' => new OAS\Schema(type: 'integer', example: '400'), 'message' => new OAS\Schema(type: 'string', example: 'Cannot execute requested action on this channel.')])
+    )]
     public function patchChannelAction(Request $request, IODeviceChannel $channel) {
         $params = json_decode($request->getContent(), true);
         Assertion::keyExists($params, 'action', 'Missing action.');
@@ -550,22 +550,21 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channels/{id}/settings", operationId="configureChannel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="action", type="string", enum={"resetCounters", "recalibrate", "ocr:takePhoto"})
-     *       ),
-     *     ),
-     *     @OA\Response(response="200", description="Success. actionResult is included for API v3 and later.",
-     *         @OA\JsonContent(allOf={@OA\Schema(ref="#/components/schemas/Channel"),
-     *             @OA\Schema(@OA\Property(property="actionResult", ref="#/components/schemas/CalcfgActionResult"))})),
-     * )
      * @Rest\Patch("/channels/{channel}/settings")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Patch(
+        path: '/channels/{id}/settings',
+        operationId: 'configureChannel',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => new OAS\Schema(type: 'string', enum: ['resetCounters', 'recalibrate', 'ocr:takePhoto'])]))
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success. actionResult is included for API v3 and later.',
+        content: new OAS\MediaType\Json(schema: new OAS\Schema(allOf: [new OAS\Schema(ref: '#/components/schemas/Channel'), new OAS\Schema(properties: ['actionResult' => new OAS\Schema(ref: '#/components/schemas/CalcfgActionResult')])]))
+    )]
     public function patchChannelSettingsAction(
         Request $request,
         IODeviceChannel $channel,
@@ -645,17 +644,15 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/channels/{id}", operationId="deleteChannel", summary="Delete the channel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Whether to perform actions that require data loss (e.g. delete schedules when deleting the channel)", in="query", name="safe", required=false, @OA\Schema(type="boolean")),
-     *     @OA\Response(response="204", description="Success"),
-     *     @OA\Response(response="409", description="Channel deletion would result in data loss, and the safe parameter has been set to true."),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      * @Rest\Delete("/channels/{channel}")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/channels/{id}', operationId: 'deleteChannel', summary: 'Delete the channel', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Whether to perform actions that require data loss (e.g. delete schedules when deleting the channel)', in: 'query', name: 'safe', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Response(response: '204', description: 'Success')]
+    #[OAS\Response(response: '409', description: 'Channel deletion would result in data loss, and the safe parameter has been set to true.')]
     public function deleteChannelAction(
         IODeviceChannel $channel,
         Request $request,
@@ -738,24 +735,22 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channels/{channelId}/subdevice", operationId="executeSubDeviceAction", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="channelId", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="action", type="string"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success. actionResult is included for API v3 and later.",
-     *         @OA\JsonContent(allOf={@OA\Schema(ref="#/components/schemas/Channel"),
-     *             @OA\Schema(@OA\Property(property="actionResult", ref="#/components/schemas/CalcfgActionResult"))})),
-     *    ),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      * @Rest\Patch("/channels/{channel}/subdevice", requirements={"channel"="^\d+$"})
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Patch(
+        path: '/channels/{channelId}/subdevice',
+        operationId: 'executeSubDeviceAction',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => OAS\Type::String]))
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'channelId', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success. actionResult is included for API v3 and later.',
+        content: new OAS\MediaType\Json(schema: new OAS\Schema(allOf: [new OAS\Schema(ref: '#/components/schemas/Channel'), new OAS\Schema(properties: ['actionResult' => new OAS\Schema(ref: '#/components/schemas/CalcfgActionResult')])]))
+    )]
     public function patchSubdeviceAction(Request $request, IODeviceChannel $channel) {
         $body = json_decode($request->getContent(), true);
         Assertion::keyExists($body, 'action', 'Missing action.');
@@ -780,21 +775,12 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Post(
-     *     path="/channels", operationId="createVirtualChannel", tags={"Channels"},
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="virtualChannelType", type="integer"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     *    ),
-     * )
      * @Security("is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Post("/channels")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(path: '/channels', operationId: 'createVirtualChannel', tags: ['Channels'], requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['virtualChannelType' => OAS\Type::Integer])))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]
     public function createVirtualChannelAction(Request $request, VirtualChannelFactory $channelFactory) {
         $user = $this->getUser();
         Assertion::lessThan(

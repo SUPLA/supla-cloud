@@ -6,15 +6,13 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigStaircaseTimer", description="Config for `STAIRCASETIMER`.",
- *   @OA\Property(property="timeSettingAvailable", type="boolean", readOnly=true),
- *   @OA\Property(property="relayTimeS", type="integer", minimum=0, maximum=7200),
- *   @OA\Property(property="relatedMeterChannelId", type="integer"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigStaircaseTimer',
+    description: 'Config for `STAIRCASETIMER`.',
+    properties: ['timeSettingAvailable' => new OAS\Schema(type: 'boolean', readOnly: true), 'relayTimeS' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 7200), 'relatedMeterChannelId' => OAS\Type::Integer]
+)]
 class RelayTimeSUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

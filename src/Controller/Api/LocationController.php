@@ -30,22 +30,24 @@ use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="Location", type="object", description="Location object.",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="caption", type="string", description="Caption"),
- *   @OA\Property(property="enabled", type="boolean", description="`true` if enabled"),
- *   @OA\Property(property="relationsCount", description="Counts of related entities.", @OA\Property(property="channels", type="integer"), @OA\Property(property="accessIds", type="integer"), @OA\Property(property="channelGroups", type="integer"), @OA\Property(property="ioDevices", type="integer")),
- *   @OA\Property(property="password", type="string", nullable=true, description="Location password (plain text). Returned only if requested by the `include` param"),
- *   @OA\Property(property="accessIds", type="array", nullable=true, description="Array of AIDs, if requested by the `include` param", @OA\Items(ref="#/components/schemas/AccessIdentifier")),
- * )
- */
+#[OAS\Schema(
+    component: 'Location',
+    type: 'object',
+    description: 'Location object.',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'caption' => new OAS\Schema(type: 'string', description: 'Caption'),
+        'enabled' => new OAS\Schema(type: 'boolean', description: '`true` if enabled'),
+        'relationsCount' => new OAS\Schema(description: 'Counts of related entities.', properties: ['channels' => OAS\Type::Integer, 'accessIds' => OAS\Type::Integer, 'channelGroups' => OAS\Type::Integer, 'ioDevices' => OAS\Type::Integer]),
+        'password' => new OAS\Schema(type: 'string', nullable: true, description: 'Location password (plain text). Returned only if requested by the `include` param'),
+        'accessIds' => new OAS\Schema(type: 'array', nullable: true, description: 'Array of AIDs, if requested by the `include` param', items: new OAS\Schema\Items(ref: '#/components/schemas/AccessIdentifier'))
+    ]
+)]
 class LocationController extends RestController {
     use Transactional;
     use SuplaServerAware;
@@ -99,18 +101,19 @@ class LocationController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/locations", operationId="getLocations", summary="Get locations", tags={"Locations"},
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"channels", "iodevices", "accessids", "channelGroups", "password"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Location"))),
-     * )
      * @Rest\Get("/locations")
      * @Security("is_granted('ROLE_LOCATIONS_R')")
      */
+    #[OAS\Operation\Get(path: '/locations', operationId: 'getLocations', summary: 'Get locations', tags: ['Locations'])]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['channels', 'iodevices', 'accessids', 'channelGroups', 'password']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Location')))]
     public function getLocationsAction(Request $request) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             $locations = $this->locationRepository->findAllForUser($this->getUser());
@@ -121,14 +124,12 @@ class LocationController extends RestController {
     }
 
     /**
-     * @OA\Post(
-     *     path="/locations", operationId="createLocation", summary="Create a new location", tags={"Locations"},
-     *     @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/Location")),
-     * )
      * @Rest\Post("/locations")
      * @Security("is_granted('ROLE_LOCATIONS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(path: '/locations', operationId: 'createLocation', summary: 'Create a new location', tags: ['Locations'])]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Location'))]
     public function postLocationAction(Request $request) {
         $user = $this->getUser();
         $locationsCount = $user->getLocations()->count();
@@ -146,33 +147,32 @@ class LocationController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/locations/{id}", operationId="getLocation", summary="Get location by ID", tags={"Locations"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"channels", "iodevices", "accessids", "channelGroups", "password"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Location")),
-     * )
      * @Rest\Get("/locations/{location}")
      * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_R') and is_granted('accessIdContains', location)")
      */
+    #[OAS\Operation\Get(path: '/locations/{id}', operationId: 'getLocation', summary: 'Get location by ID', tags: ['Locations'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['channels', 'iodevices', 'accessids', 'channelGroups', 'password']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Location'))]
     public function getLocationAction(Request $request, Location $location) {
         return $this->serializedView($location, $request, ['location.relationsCount']);
     }
 
     /**
-     * @OA\Delete(
-     *     path="/locations/{id}", operationId="deleteLocation", summary="Delete the location", tags={"Locations"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Response(response="204", description="Success"),
-     * )
      * @Rest\Delete("/locations/{location}")
      * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', location)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/locations/{id}', operationId: 'deleteLocation', summary: 'Delete the location', tags: ['Locations'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '204', description: 'Success')]
     public function deleteLocationAction(Location $location) {
         $this->ensureNoRelatedEntities(
             $location->getIoDevices(),
@@ -208,24 +208,29 @@ class LocationController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/locations/{id}", operationId="updateLocation", summary="Update the location", tags={"Locations"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="enabled", type="boolean"),
-     *          @OA\Property(property="caption", type="string"),
-     *          @OA\Property(property="password", type="string", description="Provide new password if you want to change it."),
-     *          @OA\Property(property="accessIdsIds", type="array", description="Access Identifiers identifiers to assign to this location.", @OA\Items(type="integer")),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Location")),
-     * )
      * @Rest\Put("/locations/{location}")
      * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', location)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/locations/{id}',
+        operationId: 'updateLocation',
+        summary: 'Update the location',
+        tags: ['Locations'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'enabled' => OAS\Type::Boolean,
+                    'caption' => OAS\Type::String,
+                    'password' => new OAS\Schema(type: 'string', description: 'Provide new password if you want to change it.'),
+                    'accessIdsIds' => new OAS\Schema(type: 'array', description: 'Access Identifiers identifiers to assign to this location.', items: new OAS\Schema\Items(type: 'integer'))
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Location'))]
     public function putLocationAction(Request $request, Location $location, Location $updatedLocation) {
         $location->setCaption(trim($updatedLocation->getCaption()));
         $location->setEnabled($updatedLocation->getEnabled());

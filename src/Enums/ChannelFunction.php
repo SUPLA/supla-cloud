@@ -20,21 +20,11 @@ namespace App\Enums;
 use App\Entity\Main\IODeviceChannel;
 use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Serializer\Annotation\Groups;
 use UnexpectedValueException;
+use OpenApi\Spec as OAS;
 
 /**
- * @OA\Schema(schema="ChannelFunctionEnumNames", type="string", example="OPENINGSENSOR_GATE")
- * @OA\Schema(
- *   schema="ChannelFunction", type="object",
- *   @OA\Property(property="id", type="integer", example=60),
- *   @OA\Property(property="name", ref="#/components/schemas/ChannelFunctionEnumNames"),
- *   @OA\Property(property="caption", type="string", example="Gate opening sensor"),
- *   @OA\Property(property="maxAlternativeIconIndex", type="integer"),
- *   @OA\Property(property="possibleVisualStates", type="array", description="Possible visual states of channel with this function. Ordered.", @OA\Items(type="string", example="opened")),
- *   @OA\Property(property="output", type="boolean", description="Whether the function is output type (i.e. can execute action) or input (i.e. provides data)", example=false),
- * )
  *
  * @method static ChannelFunction UNSUPPORTED()
  * @method static ChannelFunction NONE()
@@ -115,6 +105,19 @@ use UnexpectedValueException;
  * @method static ChannelFunction CARBON_MONOXIDE_SENSOR()
  * @method static ChannelFunction GAS_SENSOR()
  */
+#[OAS\Schema(component: 'ChannelFunctionEnumNames', type: 'string', example: 'OPENINGSENSOR_GATE')]
+#[OAS\Schema(
+    component: 'ChannelFunction',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', example: 60),
+        'name' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionEnumNames'),
+        'caption' => new OAS\Schema(type: 'string', example: 'Gate opening sensor'),
+        'maxAlternativeIconIndex' => OAS\Type::Integer,
+        'possibleVisualStates' => new OAS\Schema(type: 'array', description: 'Possible visual states of channel with this function. Ordered.', items: new OAS\Schema\Items(type: 'string', example: 'opened')),
+        'output' => new OAS\Schema(type: 'boolean', description: 'Whether the function is output type (i.e. can execute action) or input (i.e. provides data)', example: false)
+    ]
+)]
 final class ChannelFunction extends Enum {
     const UNSUPPORTED = -1;
     const NONE = 0;

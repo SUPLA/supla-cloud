@@ -7,34 +7,43 @@ use App\Utils\ElectricityMeterValueConverter;
 use App\Utils\NumberUtils;
 use App\Utils\StringUtils;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateElectricityMeterPhase",
- *      @OA\Property(property="number", type="integer"),
- *      @OA\Property(property="frequency", type="number"),
- *      @OA\Property(property="voltage", type="number"),
- *      @OA\Property(property="current", type="number"),
- *      @OA\Property(property="powerActive", type="number"),
- *      @OA\Property(property="powerReactive", type="number"),
- *      @OA\Property(property="powerApparent", type="number"),
- *      @OA\Property(property="powerFactor", type="number"),
- *      @OA\Property(property="phaseAngle", type="number"),
- *      @OA\Property(property="totalForwardActiveEnergy", type="number"),
- *      @OA\Property(property="totalReverseActiveEnergy", type="number"),
- *      @OA\Property(property="totalForwardReactiveEnergy", type="number"),
- *      @OA\Property(property="totalReverseReactiveEnergy", type="number"),
- * )
- * @OA\Schema(schema="ChannelStateElectricityMeter",
- *     description="State of `ELECTRICITYMETER`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="support", type="integer", description="A bitmask indicating which measurements are supported by the electricity meter. See https://github.com/SUPLA/supla-cloud/blob/master/src/Enums/ElectricityMeterSupportBits.php for more info. All not supported measurements will not be present in the response."),
- *     @OA\Property(property="totalCost", type="number"),
- *     @OA\Property(property="pricePerUnit", type="number"),
- *     @OA\Property(property="currency", type="string"),
- *     @OA\Property(property="phases", type="array", @OA\Items(ref="#/components/schemas/ChannelStateElectricityMeterPhase")),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateElectricityMeterPhase',
+    properties: [
+        'number' => OAS\Type::Integer,
+        'frequency' => OAS\Type::Number,
+        'voltage' => OAS\Type::Number,
+        'current' => OAS\Type::Number,
+        'powerActive' => OAS\Type::Number,
+        'powerReactive' => OAS\Type::Number,
+        'powerApparent' => OAS\Type::Number,
+        'powerFactor' => OAS\Type::Number,
+        'phaseAngle' => OAS\Type::Number,
+        'totalForwardActiveEnergy' => OAS\Type::Number,
+        'totalReverseActiveEnergy' => OAS\Type::Number,
+        'totalForwardReactiveEnergy' => OAS\Type::Number,
+        'totalReverseReactiveEnergy' => OAS\Type::Number
+    ]
+)]
+#[OAS\Schema(
+    component: 'ChannelStateElectricityMeter',
+    description: 'State of `ELECTRICITYMETER`',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'support' => new OAS\Schema(
+            type: 'integer',
+            description: 'A bitmask indicating which measurements are supported by the electricity meter. '
+                    . 'See https://github.com/SUPLA/supla-cloud/blob/master/src/Enums/ElectricityMeterSupportBits.php for more info. '
+                    . 'All not supported measurements will not be present in the response.'
+        ),
+        'totalCost' => OAS\Type::Number,
+        'pricePerUnit' => OAS\Type::Number,
+        'currency' => OAS\Type::String,
+        'phases' => new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelStateElectricityMeterPhase'))
+    ]
+)]
 class ElectricityMeterChannelState {
     private $state = [];
 

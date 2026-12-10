@@ -4,20 +4,10 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateDepth",
- *     description="State of `DEPTHSENSOR`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="depth", type="integer", minimum=0),
- * )
- * @OA\Schema(schema="ChannelStateDistance",
- *     description="State of `DISTANCESENSOR`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="distance", type="integer", minimum=0),
- * )
- */
+#[OAS\Schema(component: 'ChannelStateDepth', description: 'State of `DEPTHSENSOR`', properties: ['connected' => OAS\Type::Boolean, 'depth' => new OAS\Schema(type: 'integer', minimum: 0)])]
+#[OAS\Schema(component: 'ChannelStateDistance', description: 'State of `DISTANCESENSOR`', properties: ['connected' => OAS\Type::Boolean, 'distance' => new OAS\Schema(type: 'integer', minimum: 0)])]
 class DistanceChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

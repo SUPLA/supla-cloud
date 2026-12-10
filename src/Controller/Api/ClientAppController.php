@@ -24,29 +24,30 @@ use App\Model\Transactional;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="ClientApp", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="name", type="string", description="Name from the device"),
- *   @OA\Property(property="caption", type="string", description="Caption set by the user"),
- *   @OA\Property(property="enabled", type="boolean"),
- *   @OA\Property(property="connected", type="boolean", description="Whether the app is connected now or not, sent only if requested by the `include` param"),
- *   @OA\Property(property="lastAccessDate", type="string", format="date-time"),
- *   @OA\Property(property="lastAccessIpv4", type="string", format="ipv4"),
- *   @OA\Property(property="regDate", type="string", format="date-time"),
- *   @OA\Property(property="regIpv4", type="string", format="ipv4"),
- *   @OA\Property(property="softwareVersion", type="string"),
- *   @OA\Property(property="protocolVersion", type="integer"),
- *   @OA\Property(property="accessIdId", type="integer"),
- *   @OA\Property(property="accessId", description="Access identifier, if requested by the `include` param", ref="#/components/schemas/AccessIdentifier"),
- * )
- */
+#[OAS\Schema(
+    component: 'ClientApp',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'name' => new OAS\Schema(type: 'string', description: 'Name from the device'),
+        'caption' => new OAS\Schema(type: 'string', description: 'Caption set by the user'),
+        'enabled' => OAS\Type::Boolean,
+        'connected' => new OAS\Schema(type: 'boolean', description: 'Whether the app is connected now or not, sent only if requested by the `include` param'),
+        'lastAccessDate' => new OAS\Schema(type: 'string', format: 'date-time'),
+        'lastAccessIpv4' => new OAS\Schema(type: 'string', format: 'ipv4'),
+        'regDate' => new OAS\Schema(type: 'string', format: 'date-time'),
+        'regIpv4' => new OAS\Schema(type: 'string', format: 'ipv4'),
+        'softwareVersion' => OAS\Type::String,
+        'protocolVersion' => OAS\Type::Integer,
+        'accessIdId' => OAS\Type::Integer,
+        'accessId' => new OAS\Schema(description: 'Access identifier, if requested by the `include` param', ref: '#/components/schemas/AccessIdentifier')
+    ]
+)]
 class ClientAppController extends RestController {
     use Transactional;
     use SuplaServerAware;
@@ -59,18 +60,19 @@ class ClientAppController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/client-apps", operationId="getClientApps", summary="Get Client Apps", tags={"Client Apps"},
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"accessId", "connected"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/ClientApp"))),
-     * )
      * @Rest\Get("/client-apps")
      * @Security("is_granted('ROLE_CLIENTAPPS_R')")
      */
+    #[OAS\Operation\Get(path: '/client-apps', operationId: 'getClientApps', summary: 'Get Client Apps', tags: ['Client Apps'])]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['accessId', 'connected']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ClientApp')))]
     public function getClientAppsAction(Request $request) {
         $clientApps = $this->getUser()->getClientApps();
         $view = $this->serializedView($clientApps, $request);
@@ -81,23 +83,22 @@ class ClientAppController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/client-apps/{id}", operationId="updateClientApp", summary="Update the client app", tags={"Client Apps"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="accessIdId", type="integer", nullable=true),
-     *          @OA\Property(property="caption", type="string", nullable=true),
-     *          @OA\Property(property="enabled", type="boolean", nullable=true),
-     *       ),
-     *     ),
-     *     @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/ClientApp")),
-     * )
      * @Rest\Put("/client-apps/{clientApp}")
      * @Security("clientApp.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/client-apps/{id}',
+        operationId: 'updateClientApp',
+        summary: 'Update the client app',
+        tags: ['Client Apps'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(properties: ['accessIdId' => new OAS\Schema(type: 'integer', nullable: true), 'caption' => new OAS\Schema(type: 'string', nullable: true), 'enabled' => new OAS\Schema(type: 'boolean', nullable: true)])
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/ClientApp'))]
     public function putClientAppAction(Request $request, ClientApp $clientApp) {
         return $this->transactional(function (EntityManagerInterface $entityManager) use ($clientApp, $request) {
             $data = $request->request->all();
@@ -127,15 +128,13 @@ class ClientAppController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/client-apps/{id}", operationId="deleteClientApp", summary="Delete the client app", tags={"Client Apps"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Response(response="204", description="Success"),
-     * )
      * @Rest\Delete("/client-apps/{clientApp}")
      * @Security("clientApp.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/client-apps/{id}', operationId: 'deleteClientApp', summary: 'Delete the client app', tags: ['Client Apps'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '204', description: 'Success')]
     public function deleteClientAppAction(ClientApp $clientApp): Response {
         return $this->transactional(function (EntityManagerInterface $entityManager) use ($clientApp) {
             $entityManager->remove($clientApp);

@@ -4,35 +4,37 @@ namespace App\Model\UserConfigTranslator;
 
 use App\Entity\HasUserConfig;
 use App\Utils\JsonArrayObject;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfig", description="Configuration of the channel.",
- *   @OA\Property(property="buttonModeSupported", type="boolean", readOnly=true, description="Device-advertised button mode capability, for Action Trigger channels."),
- *   @OA\Property(property="buttonTemporaryUnlockSupported", type="boolean", readOnly=true, description="Device-advertised temporary button unlock capability, for Action Trigger channels."),
- *   @OA\Property(property="relayModeStartSupported", type="boolean", readOnly=true, description="Device-advertised relay start mode capability."),
- *   @OA\Property(property="relayModeForcedSupported", type="boolean", readOnly=true, description="Device-advertised relay forced mode capability."),
- *   @OA\Property(property="relayModeAutomaticSupported", type="boolean", readOnly=true, description="Device-advertised relay automatic mode capability."),
- *   @OA\Property(property="relayModeNotSetSupported", type="boolean", readOnly=true, description="Device-advertised relay not-set capability for no-op weekly schedule programs."),
- *   oneOf={
- *     @OA\Schema(type="object"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigActionTrigger"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigElectricityMeter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigHumidityAndThermometer"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigHumidity"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigThermometer"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigImpulseCounter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigInvertedLogic"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigStaircaseTimer"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigControllingTheGate"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigHvacThermostat"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigGeneralPurposeMeasurement"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigGeneralPurposeMeter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigRollerShutter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelConfigFacadeBlinds"),
- *   }
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfig',
+    description: 'Configuration of the channel.',
+    oneOf: [
+        new OAS\Schema(type: 'object'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigActionTrigger'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigElectricityMeter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigHumidityAndThermometer'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigHumidity'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigThermometer'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigImpulseCounter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigInvertedLogic'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigStaircaseTimer'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigControllingTheGate'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigHvacThermostat'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigGeneralPurposeMeasurement'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigGeneralPurposeMeter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigRollerShutter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelConfigFacadeBlinds')
+    ],
+    properties: [
+        'buttonModeSupported' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Device-advertised button mode capability, for Action Trigger channels.'),
+        'buttonTemporaryUnlockSupported' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Device-advertised temporary button unlock capability, for Action Trigger channels.'),
+        'relayModeStartSupported' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Device-advertised relay start mode capability.'),
+        'relayModeForcedSupported' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Device-advertised relay forced mode capability.'),
+        'relayModeAutomaticSupported' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Device-advertised relay automatic mode capability.'),
+        'relayModeNotSetSupported' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Device-advertised relay not-set capability for no-op weekly schedule programs.')
+    ]
+)]
 class SubjectConfigTranslator {
     /** @var UserConfigTranslator[] */
     private $translators = [];

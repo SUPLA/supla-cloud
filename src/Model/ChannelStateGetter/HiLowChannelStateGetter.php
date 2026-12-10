@@ -4,15 +4,9 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateSensor",
- *     description="State of sensors, e.g. `OPENINGSENSOR_DOOR`, `MAILSENSOR`, `NOLIQUIDSENSOR`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="hi", type="boolean"),
- * )
- */
+#[OAS\Schema(component: 'ChannelStateSensor', description: 'State of sensors, e.g. `OPENINGSENSOR_DOOR`, `MAILSENSOR`, `NOLIQUIDSENSOR`.', properties: ['connected' => OAS\Type::Boolean, 'hi' => OAS\Type::Boolean])]
 class HiLowChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

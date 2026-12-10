@@ -6,14 +6,9 @@ use App\Enums\ChannelFunction;
 use App\Enums\ChannelFunctionAction;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelActionParamsDuration",
- *   description="Action params for actions with duration.",
- *   @OA\Property(property="durationMs", type="integer", minimum=0, maximum=31536000000),
- * )
- */
+#[OAS\Schema(component: 'ChannelActionParamsDuration', description: 'Action params for actions with duration.', properties: ['durationMs' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 31536000000)])]
 class TurnOffTimerActionExecutor extends TurnOffActionExecutor {
     public function getSupportedFunctions(): array {
         return [

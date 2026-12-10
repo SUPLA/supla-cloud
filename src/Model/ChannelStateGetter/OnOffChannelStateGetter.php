@@ -4,15 +4,9 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateOnOff",
- *     description="State of `THERMOSTAT`, `THERMOSTATHEATPOLHOMEPLUS`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="on", type="boolean"),
- * )
- */
+#[OAS\Schema(component: 'ChannelStateOnOff', description: 'State of `THERMOSTAT`, `THERMOSTATHEATPOLHOMEPLUS`.', properties: ['connected' => OAS\Type::Boolean, 'on' => OAS\Type::Boolean])]
 class OnOffChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

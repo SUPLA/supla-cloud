@@ -6,22 +6,23 @@ use App\Enums\ChannelFunction;
 use App\Enums\RollerShutterStateBits;
 use App\Supla\SuplaServerAware;
 use App\Supla\SuplaServerIsDownException;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateFacadeBlind",
- *      description="State of `CONTROLLINGTHEFACADEBLIND`",
- *      @OA\Property(property="connected", type="boolean"),
- *      @OA\Property(property="shut", type="integer", maximum=100, minimum=0),
- *      @OA\Property(property="tiltPercent", type="integer", maximum=100, minimum=0),
- *      @OA\Property(property="tiltAngle", type="integer"),
- *      @OA\Property(property="isCalibrating", type="boolean"),
- *      @OA\Property(property="notCalibrated", type="boolean"),
- *      @OA\Property(property="calibrationFailed", type="boolean"),
- *      @OA\Property(property="calibrationLost", type="boolean"),
- *      @OA\Property(property="motorProblem", type="boolean"),
- *  )
- */
+#[OAS\Schema(
+    component: 'ChannelStateFacadeBlind',
+    description: 'State of `CONTROLLINGTHEFACADEBLIND`',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'shut' => new OAS\Schema(type: 'integer', maximum: 100, minimum: 0),
+        'tiltPercent' => new OAS\Schema(type: 'integer', maximum: 100, minimum: 0),
+        'tiltAngle' => OAS\Type::Integer,
+        'isCalibrating' => OAS\Type::Boolean,
+        'notCalibrated' => OAS\Type::Boolean,
+        'calibrationFailed' => OAS\Type::Boolean,
+        'calibrationLost' => OAS\Type::Boolean,
+        'motorProblem' => OAS\Type::Boolean
+    ]
+)]
 class FacadeBlindChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

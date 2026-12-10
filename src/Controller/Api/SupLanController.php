@@ -24,7 +24,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,18 +31,19 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="ResourceAccessEntry",
- *   @OA\Property(property="id", type="integer"),
- *   @OA\Property(property="origin", type="string", enum={"CONFIGURATION", "MANUAL"}),
- *   @OA\Property(property="permissions", type="array", description="CONTROL also includes READ.", @OA\Items(type="string", enum={"READ", "CONTROL", "ACTION"})),
- *   @OA\Property(property="status", type="string", enum={"pending", "accepted", "rejected"}),
- *   @OA\Property(property="revision", type="integer"),
- *   @OA\Property(property="actions", type="array", @OA\Items(type="string"))
- * )
- */
+#[OAS\Schema(
+    component: 'ResourceAccessEntry',
+    properties: [
+        'id' => OAS\Type::Integer,
+        'origin' => new OAS\Schema(type: 'string', enum: ['CONFIGURATION', 'MANUAL']),
+        'permissions' => new OAS\Schema(type: 'array', description: 'CONTROL also includes READ.', items: new OAS\Schema\Items(type: 'string', enum: ['READ', 'CONTROL', 'ACTION'])),
+        'status' => new OAS\Schema(type: 'string', enum: ['pending', 'accepted', 'rejected']),
+        'revision' => OAS\Type::Integer,
+        'actions' => new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string'))
+    ]
+)]
 class SupLanController extends RestController {
     use Transactional;
 
@@ -56,16 +56,16 @@ class SupLanController extends RestController {
     /**
      * @Rest\Get("/resource-access", name="resourceAccess_list")
      * @Security("is_granted('ROLE_CHANNELS_R') and is_granted('ROLE_IODEVICES_R')")
-     * @OA\Get(
-     *   path="/resource-access",
-     *   @OA\Parameter(name="deviceId", in="query", @OA\Schema(type="integer")),
-     *   @OA\Parameter(name="status", in="query", @OA\Schema(type="string", enum={"pending", "accepted", "rejected"})),
-     *   @OA\Parameter(name="permission", in="query", @OA\Schema(type="string", enum={"READ", "CONTROL", "ACTION"})),
-     *   @OA\Response(response=200, description="Resource access entries",
-     *     @OA\JsonContent(type="object", @OA\Property(property="items", type="array", @OA\Items(ref="#/components/schemas/ResourceAccessEntry")))
-     *   )
-     * )
      */
+    #[OAS\Operation\Get(path: '/resource-access')]
+    #[OAS\Parameter(name: 'deviceId', in: 'query', schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'status', in: 'query', schema: new OAS\Schema(type: 'string', enum: ['pending', 'accepted', 'rejected']))]
+    #[OAS\Parameter(name: 'permission', in: 'query', schema: new OAS\Schema(type: 'string', enum: ['READ', 'CONTROL', 'ACTION']))]
+    #[OAS\Response(
+        response: 200,
+        description: 'Resource access entries',
+        content: new OAS\MediaType\Json(type: 'object', properties: ['items' => new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ResourceAccessEntry'))])
+    )]
     public function listAction(Request $request): JsonResponse {
         $statusFilter = $request->query->get('status');
         $status = $statusFilter !== null ? SupLanAclStatus::fromString($statusFilter)->getValue() : null;
@@ -147,21 +147,30 @@ class SupLanController extends RestController {
     /**
      * @Rest\Post("/resource-access/{entry}/{action}", requirements={"entry"="\d+", "action"="approve|reject|remove"}, name="resourceAccess_action")
      * @Security("entry.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('ROLE_IODEVICES_RW')")
-     * @OA\Post(
-     *   path="/resource-access/{entry}/{action}",
-     *   @OA\Parameter(name="entry", in="path", required=true, @OA\Schema(type="integer")),
-     *   @OA\Parameter(name="action", in="path", required=true, @OA\Schema(type="string", enum={"approve", "reject", "remove"})),
-     *   @OA\RequestBody(required=true, @OA\JsonContent(
-     *     required={"expectedStatus", "permissions", "revision"},
-     *     @OA\Property(property="expectedStatus", type="string", enum={"pending", "accepted", "rejected"}),
-     *     @OA\Property(property="permissions", type="array", description="Exact expected permissions as returned by the API; include READ whenever CONTROL is present.", @OA\Items(type="string", enum={"READ", "CONTROL", "ACTION"})),
-     *     @OA\Property(property="revision", type="integer")
-     *   )),
-     *   @OA\Response(response=200, description="Updated resource access entry", @OA\JsonContent(ref="#/components/schemas/ResourceAccessEntry")),
-     *   @OA\Response(response=204, description="Resource access entry removed"),
-     *   @OA\Response(response=409, description="Snapshot is stale")
-     * )
      */
+    #[OAS\Operation\Post(
+        path: '/resource-access/{entry}/{action}',
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                required: ['expectedStatus', 'permissions', 'revision'],
+                properties: [
+                    'expectedStatus' => new OAS\Schema(type: 'string', enum: ['pending', 'accepted', 'rejected']),
+                    'permissions' => new OAS\Schema(
+                        type: 'array',
+                        description: 'Exact expected permissions as returned by the API; include READ whenever CONTROL is present.',
+                        items: new OAS\Schema\Items(type: 'string', enum: ['READ', 'CONTROL', 'ACTION'])
+                    ),
+                    'revision' => OAS\Type::Integer
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(name: 'entry', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'action', in: 'path', required: true, schema: new OAS\Schema(type: 'string', enum: ['approve', 'reject', 'remove']))]
+    #[OAS\Response(response: 200, description: 'Updated resource access entry', content: new OAS\MediaType\Json(ref: '#/components/schemas/ResourceAccessEntry'))]
+    #[OAS\Response(response: 204, description: 'Resource access entry removed')]
+    #[OAS\Response(response: 409, description: 'Snapshot is stale')]
     public function actionAction(SupLanAcl $entry, string $action, Request $request): Response {
         $content = $request->getContent();
         $rawData = json_decode($content);

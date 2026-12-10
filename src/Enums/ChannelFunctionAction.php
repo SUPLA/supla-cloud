@@ -20,18 +20,10 @@ namespace App\Enums;
 use Assert\Assertion;
 use Cocur\Slugify\Slugify;
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Serializer\Annotation\Groups;
+use OpenApi\Spec as OAS;
 
 /**
- * @OA\Schema(schema="ChannelFunctionActionEnumNames", type="string", example="OPEN")
- * @OA\Schema(schema="ChannelFunctionActionIds", type="integer", example=10)
- * @OA\Schema(
- *   schema="ChannelFunctionAction", type="object",
- *   @OA\Property(property="id", ref="#/components/schemas/ChannelFunctionActionIds"),
- *   @OA\Property(property="name", ref="#/components/schemas/ChannelFunctionActionEnumNames"),
- *   @OA\Property(property="caption", type="string", example="Open"),
- * )
  *
  * @method static ChannelFunctionAction VOID()
  * @method static ChannelFunctionAction READ()
@@ -68,6 +60,13 @@ use Symfony\Component\Serializer\Annotation\Groups;
  * @method static ChannelFunctionAction DISABLE()
  * @method static ChannelFunctionAction SEND()
  */
+#[OAS\Schema(component: 'ChannelFunctionActionEnumNames', type: 'string', example: 'OPEN')]
+#[OAS\Schema(component: 'ChannelFunctionActionIds', type: 'integer', example: 10)]
+#[OAS\Schema(
+    component: 'ChannelFunctionAction',
+    type: 'object',
+    properties: ['id' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionIds'), 'name' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionEnumNames'), 'caption' => new OAS\Schema(type: 'string', example: 'Open')]
+)]
 final class ChannelFunctionAction extends Enum {
     const READ = 1000;
     const SET = 2000;

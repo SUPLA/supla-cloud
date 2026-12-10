@@ -14,61 +14,75 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigHvacThermostatSchedule", description="Weekly schedule for thermostats.",
- *   @OA\Property(property="programSettings", type="object"),
- *   @OA\Property(property="quarters", type="array", minLength=672, maxLength=672, @OA\Items(type="integer"),
- *     description="Every item in the array represents the consequent quarter in the week and the chosen program. `0` is OFF. Starts with Monday."
- *   ),
- * )
- * @OA\Schema(schema="ChannelConfigHvacThermostat", description="Config for HVAC Thermostat.",
- *   @OA\Property(property="subfunction", type="string", description="Only for the `HVAC_THERMOSTAT` function."),
- *   @OA\Property(property="mainThermometerChannelId", type="integer"),
- *   @OA\Property(property="auxThermometerChannelId", type="integer"),
- *   @OA\Property(property="auxThermometerType", type="string"),
- *   @OA\Property(property="binarySensorChannelId", type="integer"),
- *   @OA\Property(property="antiFreezeAndOverheatProtectionEnabled", type="boolean"),
- *   @OA\Property(property="auxMinMaxSetpointEnabled", type="boolean"),
- *   @OA\Property(property="temperatureSetpointChangeSwitchesToManualMode", type="boolean"),
- *   @OA\Property(property="availableAlgorithms", type="array", readOnly=true, @OA\Items(type="string")),
- *   @OA\Property(property="usedAlgorithm", type="string"),
- *   @OA\Property(property="temperatureControlType", type="string"),
- *   @OA\Property(property="defaultTemperatureConstraintName", type="string", readOnly=true),
- *   @OA\Property(property="minOnTimeS", type="integer", minimum=0, maximum=3600),
- *   @OA\Property(property="minOffTimeS", type="integer", minimum=0, maximum=3600),
- *   @OA\Property(property="outputValueOnError", type="integer", minimum=-100, maximum=100),
- *   @OA\Property(property="weeklySchedule", ref="#/components/schemas/ChannelConfigHvacThermostatSchedule"),
- *   @OA\Property(property="altWeeklySchedule", ref="#/components/schemas/ChannelConfigHvacThermostatSchedule", description="Only for the `HVAC_THERMOSTAT` function."),
- *   @OA\Property(property="heatingModeAvailable", type="boolean"),
- *   @OA\Property(property="coolingModeAvailable", type="boolean"),
- *   @OA\Property(property="temperatures",
- *     @OA\Property(property="freezeProtection", type="float"),
- *     @OA\Property(property="heatProtection", type="float"),
- *     @OA\Property(property="auxMinSetpoint", type="float"),
- *     @OA\Property(property="auxMaxSetpoint", type="float"),
- *     @OA\Property(property="histeresis", type="float"),
- *     @OA\Property(property="auxHisteresis", type="float"),
- *     @OA\Property(property="eco", type="float"),
- *     @OA\Property(property="comfort", type="float"),
- *     @OA\Property(property="boost", type="float"),
- *     @OA\Property(property="belowAlarm", type="float"),
- *     @OA\Property(property="aboveAlarm", type="float"),
- *   ),
- *   @OA\Property(property="temperatureConstraints",
- *     @OA\Property(property="roomMin", type="float"),
- *     @OA\Property(property="roomMax", type="float"),
- *     @OA\Property(property="auxMin", type="float"),
- *     @OA\Property(property="auxMax", type="float"),
- *     @OA\Property(property="histeresisMin", type="float"),
- *     @OA\Property(property="histeresisMax", type="float"),
- *     @OA\Property(property="autoOffsetMin", type="float"),
- *     @OA\Property(property="autoOffsetMax", type="float"),
- *   )
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigHvacThermostatSchedule',
+    description: 'Weekly schedule for thermostats.',
+    properties: [
+        'programSettings' => OAS\Type::Object,
+        'quarters' => new OAS\Schema(
+            type: 'array',
+            minLength: 672,
+            maxLength: 672,
+            description: 'Every item in the array represents the consequent quarter in the week and the chosen program. `0` is OFF. Starts with Monday.',
+            items: new OAS\Schema\Items(type: 'integer')
+        )
+    ]
+)]
+#[OAS\Schema(
+    component: 'ChannelConfigHvacThermostat',
+    description: 'Config for HVAC Thermostat.',
+    properties: [
+        'subfunction' => new OAS\Schema(type: 'string', description: 'Only for the `HVAC_THERMOSTAT` function.'),
+        'mainThermometerChannelId' => OAS\Type::Integer,
+        'auxThermometerChannelId' => OAS\Type::Integer,
+        'auxThermometerType' => OAS\Type::String,
+        'binarySensorChannelId' => OAS\Type::Integer,
+        'antiFreezeAndOverheatProtectionEnabled' => OAS\Type::Boolean,
+        'auxMinMaxSetpointEnabled' => OAS\Type::Boolean,
+        'temperatureSetpointChangeSwitchesToManualMode' => OAS\Type::Boolean,
+        'availableAlgorithms' => new OAS\Schema(type: 'array', readOnly: true, items: new OAS\Schema\Items(type: 'string')),
+        'usedAlgorithm' => OAS\Type::String,
+        'temperatureControlType' => OAS\Type::String,
+        'defaultTemperatureConstraintName' => new OAS\Schema(type: 'string', readOnly: true),
+        'minOnTimeS' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 3600),
+        'minOffTimeS' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 3600),
+        'outputValueOnError' => new OAS\Schema(type: 'integer', minimum: -100, maximum: 100),
+        'weeklySchedule' => new OAS\Schema(ref: '#/components/schemas/ChannelConfigHvacThermostatSchedule'),
+        'altWeeklySchedule' => new OAS\Schema(ref: '#/components/schemas/ChannelConfigHvacThermostatSchedule', description: 'Only for the `HVAC_THERMOSTAT` function.'),
+        'heatingModeAvailable' => OAS\Type::Boolean,
+        'coolingModeAvailable' => OAS\Type::Boolean,
+        'temperatures' => new OAS\Schema(
+            properties: [
+                    'freezeProtection' => new OAS\Schema(type: 'number', format: 'float'),
+                    'heatProtection' => new OAS\Schema(type: 'number', format: 'float'),
+                    'auxMinSetpoint' => new OAS\Schema(type: 'number', format: 'float'),
+                    'auxMaxSetpoint' => new OAS\Schema(type: 'number', format: 'float'),
+                    'histeresis' => new OAS\Schema(type: 'number', format: 'float'),
+                    'auxHisteresis' => new OAS\Schema(type: 'number', format: 'float'),
+                    'eco' => new OAS\Schema(type: 'number', format: 'float'),
+                    'comfort' => new OAS\Schema(type: 'number', format: 'float'),
+                    'boost' => new OAS\Schema(type: 'number', format: 'float'),
+                    'belowAlarm' => new OAS\Schema(type: 'number', format: 'float'),
+                    'aboveAlarm' => new OAS\Schema(type: 'number', format: 'float')
+                ]
+        ),
+        'temperatureConstraints' => new OAS\Schema(
+            properties: [
+                    'roomMin' => new OAS\Schema(type: 'number', format: 'float'),
+                    'roomMax' => new OAS\Schema(type: 'number', format: 'float'),
+                    'auxMin' => new OAS\Schema(type: 'number', format: 'float'),
+                    'auxMax' => new OAS\Schema(type: 'number', format: 'float'),
+                    'histeresisMin' => new OAS\Schema(type: 'number', format: 'float'),
+                    'histeresisMax' => new OAS\Schema(type: 'number', format: 'float'),
+                    'autoOffsetMin' => new OAS\Schema(type: 'number', format: 'float'),
+                    'autoOffsetMax' => new OAS\Schema(type: 'number', format: 'float')
+                ]
+        )
+    ]
+)]
 class HvacThermostatConfigTranslator extends UserConfigTranslator {
     use ChannelReferenceTrait;
     use FixedRangeParamsTranslator;

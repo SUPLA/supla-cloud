@@ -19,20 +19,13 @@ namespace App\Enums;
 
 use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Serializer\Annotation\Groups;
 use UnexpectedValueException;
+use OpenApi\Spec as OAS;
 
 /**
  * @see https://github.com/SUPLA/supla-core/blob/develop/supla-common/proto.h#L405
  *
- * @OA\Schema(schema="ChannelTypeEnumNames", type="string", example="SENSORNO")
- * @OA\Schema(
- *   schema="ChannelType", type="object",
- *   @OA\Property(property="id", type="integer", example=1000),
- *   @OA\Property(property="name", ref="#/components/schemas/ChannelTypeEnumNames"),
- *   @OA\Property(property="caption", type="string", example="Sensor (normal open)"),
- * )
  *
  * @method static ChannelType UNSUPPORTED()
  * @method static ChannelType SENSORNO()
@@ -74,6 +67,12 @@ use UnexpectedValueException;
  * @method static ChannelType ACTION_TRIGGER()
  * @method static ChannelType DIGIGLASS()
  */
+#[OAS\Schema(component: 'ChannelTypeEnumNames', type: 'string', example: 'SENSORNO')]
+#[OAS\Schema(
+    component: 'ChannelType',
+    type: 'object',
+    properties: ['id' => new OAS\Schema(type: 'integer', example: 1000), 'name' => new OAS\Schema(ref: '#/components/schemas/ChannelTypeEnumNames'), 'caption' => new OAS\Schema(type: 'string', example: 'Sensor (normal open)')]
+)]
 final class ChannelType extends Enum {
     const UNSUPPORTED = -1;
     const SENSORNO = 1000;

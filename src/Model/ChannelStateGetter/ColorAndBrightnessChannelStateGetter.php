@@ -5,32 +5,35 @@ use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction as CF;
 use App\Supla\SuplaServerAware;
 use App\Utils\ColorUtils;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateBrightness",
- *     description="State of `DIMMER`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="brightness", type="integer", minimum=0, maximum=100, description="current dimmer brightness value in percent"),
- *     @OA\Property(property="on", type="boolean"),
- * )
- * @OA\Schema(schema="ChannelStateColor",
- *     description="State of `RGBLIGHTING`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="color", type="string", description="integer (hex) value of a current color, ranging from `0x000001` to `0xFFFFFF`"),
- *     @OA\Property(property="color_brightness", type="integer", minimum=0, maximum=100, description="color brightness in percent"),
- *     @OA\Property(property="on", type="boolean"),
- * )
- * @OA\Schema(schema="ChannelStateColorAndBrightness",
- *     description="State of `DIMMERANDRGBLIGHTING`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="color", type="string", description="integer (hex) value of a current color, ranging from `0x000001` to `0xFFFFFF`"),
- *     @OA\Property(property="color_brightness", type="integer", minimum=0, maximum=100, description="color brightness in percent"),
- *     @OA\Property(property="brightness", type="integer", minimum=0, maximum=100, description="current dimmer brightness value in percent"),
- *     @OA\Property(property="white_temperature", type="integer", minimum=0, maximum=100, description="current dimmer white temperature value in percent"),
- *     @OA\Property(property="on", type="boolean"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateBrightness',
+    description: 'State of `DIMMER`',
+    properties: ['connected' => OAS\Type::Boolean, 'brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, description: 'current dimmer brightness value in percent'), 'on' => OAS\Type::Boolean]
+)]
+#[OAS\Schema(
+    component: 'ChannelStateColor',
+    description: 'State of `RGBLIGHTING`',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'color' => new OAS\Schema(type: 'string', description: 'integer (hex) value of a current color, ranging from `0x000001` to `0xFFFFFF`'),
+        'color_brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, description: 'color brightness in percent'),
+        'on' => OAS\Type::Boolean
+    ]
+)]
+#[OAS\Schema(
+    component: 'ChannelStateColorAndBrightness',
+    description: 'State of `DIMMERANDRGBLIGHTING`',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'color' => new OAS\Schema(type: 'string', description: 'integer (hex) value of a current color, ranging from `0x000001` to `0xFFFFFF`'),
+        'color_brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, description: 'color brightness in percent'),
+        'brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, description: 'current dimmer brightness value in percent'),
+        'white_temperature' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, description: 'current dimmer white temperature value in percent'),
+        'on' => OAS\Type::Boolean
+    ]
+)]
 class ColorAndBrightnessChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

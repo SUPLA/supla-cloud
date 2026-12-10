@@ -29,11 +29,11 @@ use Assert\Assertion;
 use FOS\RestBundle\Controller\Annotations as Rest;
 use OAuth2\OAuth2;
 use OAuth2\OAuth2ServerException;
-use OpenApi\Annotations as OA;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use OpenApi\Spec as OAS;
 
 /**
  * Idea of issuing tokens without client & secret taken from the gist: https://gist.github.com/johnpancoast/359bad0255cb50ccd6ab13e4ac18e4e8
@@ -134,19 +134,10 @@ class TokenController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/token-info",
-     *     operationId="getTokenInfo",
-     *     summary="Returns information about used access token",
-     *     tags={"Server"},
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(
-     *       @OA\Property(property="userShortUniqueId", type="string"),
-     *       @OA\Property(property="scope", type="string"),
-     *       @OA\Property(property="expiresAt", type="integer"),
-     *     ))
-     * )
      * @Rest\Get("/token-info")
      */
+    #[OAS\Operation\Get(path: '/token-info', operationId: 'getTokenInfo', summary: 'Returns information about used access token', tags: ['Server'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(properties: ['userShortUniqueId' => OAS\Type::String, 'scope' => OAS\Type::String, 'expiresAt' => OAS\Type::Integer]))]
     public function tokenInfoAction(Request $request) {
         $accessToken = $request->attributes->get(SuplaOAuth2Authenticator::REQUEST_ATTRIBUTE_ACCESS_TOKEN);
         return $this->view([

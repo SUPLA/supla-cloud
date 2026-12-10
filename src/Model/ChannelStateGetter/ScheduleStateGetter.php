@@ -2,14 +2,9 @@
 namespace App\Model\ChannelStateGetter;
 
 use App\Entity\Main\Schedule;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ScheduleState",
- *     description="State of a schedule.",
- *     @OA\Property(property="enabled", type="boolean"),
- * )
- */
+#[OAS\Schema(component: 'ScheduleState', description: 'State of a schedule.', properties: ['enabled' => OAS\Type::Boolean])]
 class ScheduleStateGetter {
     public function getState(Schedule $schedule): array {
         return [

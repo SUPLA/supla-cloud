@@ -6,20 +6,21 @@ use App\Enums\ChannelFunction;
 use App\Enums\RollerShutterStateBits;
 use App\Supla\SuplaServerAware;
 use App\Supla\SuplaServerIsDownException;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateRollerShutter",
- *     description="State of `CONTROLLINGTHEROLLERSHUTTER`",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="isCalibrating", type="boolean"),
- *     @OA\Property(property="notCalibrated", type="boolean"),
- *     @OA\Property(property="calibrationFailed", type="boolean"),
- *     @OA\Property(property="calibrationLost", type="boolean"),
- *     @OA\Property(property="motorProblem", type="boolean"),
- *     @OA\Property(property="shut", type="integer", maximum=100, minimum=0),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateRollerShutter',
+    description: 'State of `CONTROLLINGTHEROLLERSHUTTER`',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'isCalibrating' => OAS\Type::Boolean,
+        'notCalibrated' => OAS\Type::Boolean,
+        'calibrationFailed' => OAS\Type::Boolean,
+        'calibrationLost' => OAS\Type::Boolean,
+        'motorProblem' => OAS\Type::Boolean,
+        'shut' => new OAS\Schema(type: 'integer', maximum: 100, minimum: 0)
+    ]
+)]
 class RollerShutterChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

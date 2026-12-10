@@ -31,23 +31,34 @@ use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
 use Gumlet\ImageResize;
 use Gumlet\ImageResizeException;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Cache;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="UserIcon", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="functionId", type="integer", example=60),
- *   @OA\Property(property="function", ref="#/components/schemas/ChannelFunction"),
- *   @OA\Property(property="images", description="Base64-encoded images of this icon in light mode. Returned only if required by the `include` parameter in the single-entity endpoint.", type="array", @OA\Items(type="string")),
- *   @OA\Property(property="imagesDark", description="Base64-encoded images of this icon in dark mode. Returned only if required by the `include` parameter in the single-entity endpoint.", type="array", @OA\Items(type="string")),
- * )
- */
+#[OAS\Schema(
+    component: 'UserIcon',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'functionId' => new OAS\Schema(type: 'integer', example: 60),
+        'function' => new OAS\Schema(ref: '#/components/schemas/ChannelFunction'),
+        'images' => new OAS\Schema(
+            description: 'Base64-encoded images of this icon in light mode. Returned only if required by the `include` parameter '
+                    . 'in the single-entity endpoint.',
+            type: 'array',
+            items: new OAS\Schema\Items(type: 'string')
+        ),
+        'imagesDark' => new OAS\Schema(
+            description: 'Base64-encoded images of this icon in dark mode. Returned only if required by the `include` parameter '
+                    . 'in the single-entity endpoint.',
+            type: 'array',
+            items: new OAS\Schema\Items(type: 'string')
+        )
+    ]
+)]
 class UserIconController extends RestController {
     use SuplaServerAware;
     use Transactional;
@@ -64,33 +75,40 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @OA\Post(
-     *   path="/user-icons", operationId="createUserIcon", summary="Create a new User Icon", tags={"User Icons"},
-     *   @OA\RequestBody(
-     *     required=true,
-     *     description="Multipart request with files to save as a new icon. The number of images required to be sent with the request is determined by the chosen function identifier (it must match the `function.possibleVisualStates` count). Each image represents the respective visual state from `function.possibleVisualStates` array.",
-     *     @OA\MediaType(
-     *       mediaType="multipart/form-data",
-     *       @OA\Schema(
-     *         @OA\Property(property="function", ref="#/components/schemas/ChannelFunctionEnumNames"),
-     *         @OA\Property(property="sourceIcon", type="integer", description="ID of an existing user icon to replace with these new files. Optional."),
-     *         @OA\Property(property="image1", type="string", format="binary"),
-     *         @OA\Property(property="image2", type="string", format="binary"),
-     *         @OA\Property(property="image3", type="string", format="binary"),
-     *         @OA\Property(property="image4", type="string", format="binary"),
-     *         @OA\Property(property="imageDark1", type="string", format="binary"),
-     *         @OA\Property(property="imageDark2", type="string", format="binary"),
-     *         @OA\Property(property="imageDark3", type="string", format="binary"),
-     *         @OA\Property(property="imageDark4", type="string", format="binary"),
-     *       )
-     *     )
-     *   ),
-     *   @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/UserIcon")),
-     * )
      * @Security("is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Post("/user-icons")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(
+        path: '/user-icons',
+        operationId: 'createUserIcon',
+        summary: 'Create a new User Icon',
+        tags: ['User Icons'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            description: 'Multipart request with files to save as a new icon. The number of images required to be sent with the request '
+                . 'is determined by the chosen function identifier (it must match the `function.possibleVisualStates` count). '
+                . 'Each image represents the respective visual state from `function.possibleVisualStates` array.',
+            content: new OAS\MediaType(
+                mediaType: 'multipart/form-data',
+                schema: new OAS\Schema(
+                    properties: [
+                        'function' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionEnumNames'),
+                        'sourceIcon' => new OAS\Schema(type: 'integer', description: 'ID of an existing user icon to replace with these new files. Optional.'),
+                        'image1' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'image2' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'image3' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'image4' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'imageDark1' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'imageDark2' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'imageDark3' => new OAS\Schema(type: 'string', format: 'binary'),
+                        'imageDark4' => new OAS\Schema(type: 'string', format: 'binary')
+                    ]
+                )
+            )
+        )
+    )]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/UserIcon'))]
     public function postIconAction(Request $request) {
         $files = $request->files;
         Assertion::greaterThan(count($files), 0, 'You have not uploaded any files, or the uploaded files are too big.');
@@ -103,30 +121,37 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @OA\Post(
-     *   path="/user-icons.base64", operationId="createUserIconBase64", summary="Create a new User Icon sent in Base64 format.", tags={"User Icons"},
-     *   @OA\RequestBody(
-     *     required=true,
-     *     description="Request with Base64-encoded images to save as a new icon. The number of images required to be sent with the request is determined by the chosen function identifier (it must match the `function.possibleVisualStates` count). Each image represents the respective visual state from `function.possibleVisualStates` array.",
-     *     @OA\JsonContent(
-     *       @OA\Property(property="function", ref="#/components/schemas/ChannelFunctionEnumNames"),
-     *       @OA\Property(property="sourceIcon", type="integer", description="ID of an existing user icon to replace with these new files. Optional."),
-     *       @OA\Property(property="image1", type="string", format="byte"),
-     *       @OA\Property(property="image2", type="string", format="byte"),
-     *       @OA\Property(property="image3", type="string", format="byte"),
-     *       @OA\Property(property="image4", type="string", format="byte"),
-     *       @OA\Property(property="imageDark1", type="string", format="byte"),
-     *       @OA\Property(property="imageDark2", type="string", format="byte"),
-     *       @OA\Property(property="imageDark3", type="string", format="byte"),
-     *       @OA\Property(property="imageDark4", type="string", format="byte"),
-     *     ),
-     *   ),
-     *   @OA\Response(response="201", description="Success", @OA\JsonContent(ref="#/components/schemas/UserIcon")),
-     * )
      * @Security("is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Post("/user-icons.base64")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(
+        path: '/user-icons.base64',
+        operationId: 'createUserIconBase64',
+        summary: 'Create a new User Icon sent in Base64 format.',
+        tags: ['User Icons'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            description: 'Request with Base64-encoded images to save as a new icon. The number of images required to be sent with the request '
+                . 'is determined by the chosen function identifier (it must match the `function.possibleVisualStates` count). '
+                . 'Each image represents the respective visual state from `function.possibleVisualStates` array.',
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'function' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionEnumNames'),
+                    'sourceIcon' => new OAS\Schema(type: 'integer', description: 'ID of an existing user icon to replace with these new files. Optional.'),
+                    'image1' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'image2' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'image3' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'image4' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'imageDark1' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'imageDark2' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'imageDark3' => new OAS\Schema(type: 'string', format: 'byte'),
+                    'imageDark4' => new OAS\Schema(type: 'string', format: 'byte')
+                ]
+            )
+        )
+    )]
+    #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/UserIcon'))]
     public function postIconBase64Action(Request $request) {
         return $this->storeIcon($request, function (string $imageName) use ($request) {
             $image = $request->get($imageName);
@@ -209,20 +234,14 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *   path="/user-icons", operationId="getUserIcons", summary="List User Icons", tags={"User Icons"},
-     *   @OA\Parameter(name="function", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(ref="#/components/schemas/ChannelFunctionEnumNames"))),
-     *   @OA\Parameter(name="ids", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(type="integer"))),
-     *   @OA\Parameter(
-     *     description="List of extra fields to include in the response.",
-     *     in="query", name="include", required=false, explode=false,
-     *     @OA\Schema(type="array", @OA\Items(type="string", enum={"images"})),
-     *   ),
-     *   @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/UserIcon")))
-     * )
      * @Rest\Get("/user-icons", name="user_icons_list")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[OAS\Operation\Get(path: '/user-icons', operationId: 'getUserIcons', summary: 'List User Icons', tags: ['User Icons'])]
+    #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
+    #[OAS\Parameter(name: 'ids', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
+    #[OAS\Parameter(description: 'List of extra fields to include in the response.', in: 'query', name: 'include', required: false, explode: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['images'])))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/UserIcon')))]
     public function getUserIconsAction(Request $request) {
         $criteria = Criteria::create();
         if (($function = $request->get('function')) !== null) {
@@ -237,35 +256,32 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *   path="/user-icons/{id}", operationId="getUserIcon", summary="Get User Icon", tags={"User Icons"},
-     *   @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
-     *   @OA\Parameter(
-     *     description="List of extra fields to include in the response.",
-     *     in="query", name="include", required=false, explode=false,
-     *     @OA\Schema(type="array", @OA\Items(type="string", enum={"images"})),
-     *   ),
-     *   @OA\Response(response="200", description="User Icon image", @OA\JsonContent(ref="#/components/schemas/UserIcon")),
-     * )
      * @Rest\Get("/user-icons/{userIcon}")
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
      */
+    #[OAS\Operation\Get(path: '/user-icons/{id}', operationId: 'getUserIcon', summary: 'Get User Icon', tags: ['User Icons'])]
+    #[OAS\Parameter(name: 'id', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'List of extra fields to include in the response.', in: 'query', name: 'include', required: false, explode: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['images'])))]
+    #[OAS\Response(response: '200', description: 'User Icon image', content: new OAS\MediaType\Json(ref: '#/components/schemas/UserIcon'))]
     public function getUserIconAction(Request $request, UserIcon $userIcon) {
         return $this->serializedView($userIcon, $request);
     }
 
     /**
-     * @OA\Get(
-     *   path="/user-icons/{id}/{imageIndex}", operationId="getUserIconImage", summary="Get User Icon image at specified index", tags={"User Icons"},
-     *   @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
-     *   @OA\Parameter(name="imageIndex", in="path", required=true, @OA\Schema(type="integer")),
-     *   @OA\Parameter(name="dark", in="query", required=false, @OA\Schema(type="boolean")),
-     *   @OA\Response(response="200", description="User Icon image", @OA\MediaType(mediaType="image/*", @OA\Schema(type="string", format="binary"))),
-     * )
      * @Rest\Get("/user-icons/{userIcon}/{imageIndex}")
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES')")
      * @Cache(maxage="86400", smaxage=86400)
      */
+    #[OAS\Operation\Get(
+        path: '/user-icons/{id}/{imageIndex}',
+        operationId: 'getUserIconImage',
+        summary: 'Get User Icon image at specified index',
+        tags: ['User Icons'],
+        responses: [new OAS\Response(response: '200', description: 'User Icon image', content: new OAS\MediaType(mediaType: 'image/*', schema: new OAS\Schema(type: 'string', format: 'binary')))]
+    )]
+    #[OAS\Parameter(name: 'id', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'imageIndex', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'dark', in: 'query', required: false, schema: new OAS\Schema(type: 'boolean'))]
     public function getUserIconImageAction(Request $request, UserIcon $userIcon, int $imageIndex) {
         if ($request->query->get('dark')) {
             $images = $userIcon->getImagesDark();
@@ -280,15 +296,13 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/user-icons/{id}", operationId="deleteUserIcon", summary="Delete the User Icon", tags={"User Icons"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Response(response="204", description="Success"),
-     * )
      * @Rest\Delete("/user-icons/{userIcon}")
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/user-icons/{id}', operationId: 'deleteUserIcon', summary: 'Delete the User Icon', tags: ['User Icons'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '204', description: 'Success')]
     public function deleteUserIconAction(UserIcon $userIcon) {
         return $this->transactional(function (EntityManagerInterface $em) use ($userIcon) {
             foreach ($userIcon->getChannels() as $channel) {

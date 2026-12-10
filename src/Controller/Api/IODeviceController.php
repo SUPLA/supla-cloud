@@ -43,47 +43,41 @@ use Assert\Assertion;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="Device", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="name", type="string", description="Device name set in the firmware."),
- *   @OA\Property(property="comment", type="string", description="Device caption / comment given by the user."),
- *   @OA\Property(property="gUIDString", type="string", description="Unique device identifier (GUID)."),
- *   @OA\Property(property="enabled", type="boolean"),
- *   @OA\Property(property="lastConnected", type="string", format="date-time"),
- *   @OA\Property(property="lastIpv4", type="string", format="ipv4"),
- *   @OA\Property(property="regDate", type="string", format="date-time"),
- *   @OA\Property(property="regIpv4", type="string", format="ipv4"),
- *   @OA\Property(property="softwareVersion", type="string"),
- *   @OA\Property(property="productId", type="integer"),
- *   @OA\Property(property="manufacturer", type="object",
- *     @OA\Property(property="id", type="integer"),
- *     @OA\Property(property="caption", type="string"),
- *     @OA\Property(property="name", type="string"),
- *   ),
- *   @OA\Property(property="locationId", type="integer"),
- *   @OA\Property(property="location", description="Device location, if requested by the `include` param", ref="#/components/schemas/Location"),
- *   @OA\Property(property="originalLocationId", type="integer"),
- *   @OA\Property(property="originalLocation", description="Device location that was specified in the device config during the first connection, if requested by the `include` param", ref="#/components/schemas/Location"),
- *   @OA\Property(property="channels", type="array", description="Channels that belongs to this device, if requested by the `include` param", @OA\Items(ref="#/components/schemas/Channel")),
- *   @OA\Property(property="connected", type="boolean", description="Whether the device is now connected to the SUPLA Server."),
- *   @OA\Property(property="relationsCount", description="Counts of related entities.",
- *     @OA\Property(property="channels", type="integer"),
- *     @OA\Property(property="channelsWithConflict", type="integer"),
- *   ),
- *   @OA\Property(property="flags", type="object"),
- *   @OA\Property(property="isSleepModeEnabled", type="boolean"),
- *   @OA\Property(property="config", ref="#/components/schemas/DeviceConfig"),
- *   @OA\Property(property="pairingResult", type="object"),
- * )
- */
+#[OAS\Schema(
+    component: 'Device',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'name' => new OAS\Schema(type: 'string', description: 'Device name set in the firmware.'),
+        'comment' => new OAS\Schema(type: 'string', description: 'Device caption / comment given by the user.'),
+        'gUIDString' => new OAS\Schema(type: 'string', description: 'Unique device identifier (GUID).'),
+        'enabled' => OAS\Type::Boolean,
+        'lastConnected' => new OAS\Schema(type: 'string', format: 'date-time'),
+        'lastIpv4' => new OAS\Schema(type: 'string', format: 'ipv4'),
+        'regDate' => new OAS\Schema(type: 'string', format: 'date-time'),
+        'regIpv4' => new OAS\Schema(type: 'string', format: 'ipv4'),
+        'softwareVersion' => OAS\Type::String,
+        'productId' => OAS\Type::Integer,
+        'manufacturer' => new OAS\Schema(type: 'object', properties: ['id' => OAS\Type::Integer, 'caption' => OAS\Type::String, 'name' => OAS\Type::String]),
+        'locationId' => OAS\Type::Integer,
+        'location' => new OAS\Schema(description: 'Device location, if requested by the `include` param', ref: '#/components/schemas/Location'),
+        'originalLocationId' => OAS\Type::Integer,
+        'originalLocation' => new OAS\Schema(description: 'Device location that was specified in the device config during the first connection, if requested by the `include` param', ref: '#/components/schemas/Location'),
+        'channels' => new OAS\Schema(type: 'array', description: 'Channels that belongs to this device, if requested by the `include` param', items: new OAS\Schema\Items(ref: '#/components/schemas/Channel')),
+        'connected' => new OAS\Schema(type: 'boolean', description: 'Whether the device is now connected to the SUPLA Server.'),
+        'relationsCount' => new OAS\Schema(description: 'Counts of related entities.', properties: ['channels' => OAS\Type::Integer, 'channelsWithConflict' => OAS\Type::Integer]),
+        'flags' => OAS\Type::Object,
+        'isSleepModeEnabled' => OAS\Type::Boolean,
+        'config' => new OAS\Schema(ref: '#/components/schemas/DeviceConfig'),
+        'pairingResult' => OAS\Type::Object
+    ]
+)]
 class IODeviceController extends RestController {
     use SuplaServerAware;
     use Transactional;
@@ -113,18 +107,19 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/iodevices", operationId="getIoDevices", summary="Get Devices", tags={"Devices"},
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"channels", "location", "originalLocation", "connected", "accessids"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Device"))),
-     * )
      * @Rest\Get("/iodevices")
      * @Security("is_granted('ROLE_IODEVICES_R')")
      */
+    #[OAS\Operation\Get(path: '/iodevices', operationId: 'getIoDevices', summary: 'Get Devices', tags: ['Devices'])]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['channels', 'location', 'originalLocation', 'connected', 'accessids']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Device')))]
     public function getIodevicesAction(Request $request) {
         $result = [];
         $user = $this->getUser();
@@ -186,21 +181,20 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/iodevices/{id}", operationId="getIoDevice", summary="Get Device", tags={"Devices"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(oneOf={
-     *       @OA\Schema(type="integer"), @OA\Schema(type="string"),
-     *     })),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"channels", "location", "originalLocation", "connected", "accessids", "pairingResult"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Device")),
-     * )
      * @Rest\Get("/iodevices/{ioDevice}", requirements={"ioDevice"="^\d+$"})
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', ioDevice)")
      */
+    #[OAS\Operation\Get(path: '/iodevices/{id}', operationId: 'getIoDevice', summary: 'Get Device', tags: ['Devices'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(oneOf: [new OAS\Schema(type: 'integer'), new OAS\Schema(type: 'string')]))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['channels', 'location', 'originalLocation', 'connected', 'accessids', 'pairingResult']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Device'))]
     public function getIodeviceAction(Request $request, IODevice $ioDevice) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             $result = $ioDevice;
@@ -262,27 +256,31 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/iodevices/{id}", operationId="updateDevice", tags={"Devices"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Whether to perform actions that require data loss (e.g. disable schedules when disabling the device)", in="query", name="safe", required=false, @OA\Schema(type="boolean")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="enabled", type="boolean"),
-     *          @OA\Property(property="comment", type="string"),
-     *          @OA\Property(property="locationId", type="integer"),
-     *          @OA\Property(property="config", ref="#/components/schemas/DeviceConfig"),
-     *          @OA\Property(property="configBefore", ref="#/components/schemas/DeviceConfig"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Device")),
-     *     @OA\Response(response="409", description="Device update would result in data loss, and the safe parameter has been set to true."),
-     * )
      * @Rest\Put("/iodevices/{ioDevice}")
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/iodevices/{id}',
+        operationId: 'updateDevice',
+        tags: ['Devices'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'enabled' => OAS\Type::Boolean,
+                    'comment' => OAS\Type::String,
+                    'locationId' => OAS\Type::Integer,
+                    'config' => new OAS\Schema(ref: '#/components/schemas/DeviceConfig'),
+                    'configBefore' => new OAS\Schema(ref: '#/components/schemas/DeviceConfig')
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Whether to perform actions that require data loss (e.g. disable schedules when disabling the device)', in: 'query', name: 'safe', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Device'))]
+    #[OAS\Response(response: '409', description: 'Device update would result in data loss, and the safe parameter has been set to true.')]
     public function putIodeviceAction(
         Request $request,
         IODevice $ioDevice,
@@ -354,24 +352,17 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/iodevices/{id}", operationId="executeDeviceAction", tags={"Devices"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="action", type="string"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success. actionResult is included for API v3 and later.",
-     *         @OA\JsonContent(allOf={@OA\Schema(ref="#/components/schemas/Device"),
-     *             @OA\Schema(@OA\Property(property="actionResult", ref="#/components/schemas/CalcfgActionResult"))})),
-     *    ),
-     * )
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
      * @Rest\Patch("/iodevices/{ioDevice}", requirements={"ioDevice"="^\d+$"})
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Patch(path: '/iodevices/{id}', operationId: 'executeDeviceAction', tags: ['Devices'], requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => OAS\Type::String])))]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success. actionResult is included for API v3 and later.',
+        content: new OAS\MediaType\Json(schema: new OAS\Schema(allOf: [new OAS\Schema(ref: '#/components/schemas/Device'), new OAS\Schema(properties: ['actionResult' => new OAS\Schema(ref: '#/components/schemas/CalcfgActionResult')])]))
+    )]
     public function patchIodeviceAction(Request $request, IODevice $ioDevice, SuplaAutodiscover $ad) {
         $body = json_decode($request->getContent(), true);
         Assertion::keyExists($body, 'action', 'Missing action.');
@@ -443,14 +434,11 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/subdevices", operationId="getSubDevices", tags={"Devices"},
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(type="object")),
-     *    ),
-     * )
      * @Rest\Get("/subdevices")
      * @Security("is_granted('ROLE_IODEVICES_R')")
      */
+    #[OAS\Operation\Get(path: '/subdevices', operationId: 'getSubDevices', tags: ['Devices'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(type: 'object')))]
     public function getSubdevicesAction(Request $request) {
         $subdevices = $this->entityManager->getRepository(SubDevice::class)
             ->createQueryBuilder('sd')
@@ -463,17 +451,15 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/iodevices/{id}", operationId="deleteDevice", summary="Delete the device", tags={"Devices"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Whether to perform actions that require data loss (e.g. delete schedules when deleting the device)", in="query", name="safe", required=false, @OA\Schema(type="boolean")),
-     *     @OA\Response(response="204", description="Success"),
-     *     @OA\Response(response="409", description="Device deletion would result in data loss, and the safe parameter has been set to true."),
-     * )
      * @Rest\Delete("/iodevices/{ioDevice}")
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
      */
     #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/iodevices/{id}', operationId: 'deleteDevice', summary: 'Delete the device', tags: ['Devices'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Whether to perform actions that require data loss (e.g. delete schedules when deleting the device)', in: 'query', name: 'safe', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Response(response: '204', description: 'Success')]
+    #[OAS\Response(response: '409', description: 'Device deletion would result in data loss, and the safe parameter has been set to true.')]
     public function deleteIodeviceAction(
         IODevice $ioDevice,
         Request $request,

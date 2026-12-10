@@ -5,15 +5,9 @@ namespace App\Model\UserConfigTranslator;
 use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigHumidity", description="Config for `HUMIDITY`",
- *   @OA\Property(property="humidityAdjustment", type="number"),
- *   @OA\Property(property="minHumidityAdjustment", type="number"),
- *   @OA\Property(property="maxHumidityAdjustment", type="number"),
- * )
- */
+#[OAS\Schema(component: 'ChannelConfigHumidity', description: 'Config for `HUMIDITY`', properties: ['humidityAdjustment' => OAS\Type::Number, 'minHumidityAdjustment' => OAS\Type::Number, 'maxHumidityAdjustment' => OAS\Type::Number])]
 class HumidityAdjustmentConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

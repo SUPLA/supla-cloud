@@ -4,20 +4,21 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateImpulseCounter",
- *     description="State of `IC_ELECTRICITYMETER`, `IC_GASMETER`, `IC_WATERMETER`, `IC_HEATMETER`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="totalCost", type="number"),
- *     @OA\Property(property="impulsesPerUnit", type="integer"),
- *     @OA\Property(property="counter", type="integer"),
- *     @OA\Property(property="calculatedValue", type="number"),
- *     @OA\Property(property="currency", type="string"),
- *     @OA\Property(property="unit", type="string"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateImpulseCounter',
+    description: 'State of `IC_ELECTRICITYMETER`, `IC_GASMETER`, `IC_WATERMETER`, `IC_HEATMETER`.',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'totalCost' => OAS\Type::Number,
+        'impulsesPerUnit' => OAS\Type::Integer,
+        'counter' => OAS\Type::Integer,
+        'calculatedValue' => OAS\Type::Number,
+        'currency' => OAS\Type::String,
+        'unit' => OAS\Type::String
+    ]
+)]
 class ImpulseCounterChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

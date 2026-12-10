@@ -24,11 +24,11 @@ use App\Utils\StringUtils;
 use Assert\Assertion;
 use FOS\RestBundle\Controller\Annotations\Get;
 use FOS\RestBundle\Controller\Annotations\Post;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\MessageDigestPasswordHasher;
+use OpenApi\Spec as OAS;
 
 class MqttSettingsController extends RestController {
     use Transactional;
@@ -44,21 +44,15 @@ class MqttSettingsController extends RestController {
     }
 
     /**
-     * @OA\Post(
-     *     path="/integrations/mqtt-credentials", operationId="createMqttBrokerCredentials",
-     *     summary="Creates MQTT Broker credentials for the OAuth Client.", tags={"Integrations"},
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(
-     *         @OA\Property(property="host", type="string"),
-     *         @OA\Property(property="protocol", type="string"),
-     *         @OA\Property(property="port", type="integer"),
-     *         @OA\Property(property="tls", type="string"),
-     *         @OA\Property(property="username", type="string"),
-     *         @OA\Property(property="password", type="string"),
-     *     ))
-     * )
      * @Post("/integrations/mqtt-credentials")
      * @Security("is_granted('ROLE_MQTT_BROKER')")
      */
+    #[OAS\Operation\Post(path: '/integrations/mqtt-credentials', operationId: 'createMqttBrokerCredentials', summary: 'Creates MQTT Broker credentials for the OAuth Client.', tags: ['Integrations'])]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success',
+        content: new OAS\MediaType\Json(properties: ['host' => OAS\Type::String, 'protocol' => OAS\Type::String, 'port' => OAS\Type::Integer, 'tls' => OAS\Type::String, 'username' => OAS\Type::String, 'password' => OAS\Type::String])
+    )]
     public function postMqttBrokerCredentialsAction() {
         $user = $this->getCurrentUserOrThrow();
         if (!$this->parameterBag->get('supla.mqtt_broker.enabled')) {

@@ -19,8 +19,7 @@ namespace App\Controller;
 
 use App\EventListener\UnavailableInMaintenance;
 use App\Kernel;
-use OpenApi\Annotations as OA;
-use OpenApi\Generator;
+use OpenApi\Builder;
 use Psr\Cache\CacheItemPoolInterface;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Cache;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Template;
@@ -30,14 +29,54 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Annotation\Route;
+use OpenApi\Spec as OAS;
+use OpenApi\Specification;
 
-/**
- * @OA\Schema(
- *     schema="ErrorResponse", type="object",
- *     @OA\Property(property="status", type="integer", example="400"),
- *     @OA\Property(property="message", type="string"),
- * )
- */
+#[OAS\Schema(component: 'ErrorResponse', type: 'object', properties: ['status' => new OAS\Schema(type: 'integer', example: '400'), 'message' => OAS\Type::String])]
+#[OAS\OpenApi(security: [new OAS\Security\Requirement(scheme: 'BearerAuth'), new OAS\Security\Requirement(scheme: 'OAuth2')])]
+#[OAS\Info(title: 'SUPLA Cloud API', version: 'X.X.X')]
+#[OAS\Server(url: 'https://cloud.supla.org/api/v3')]
+#[OAS\Security\Scheme(component: 'BearerAuth', type: 'http', scheme: 'bearer')]
+#[OAS\Security\Scheme(
+    component: 'OAuth2',
+    type: 'oauth2',
+    flows: [
+        new OAS\Flow(
+            flow: 'authorizationCode',
+            authorizationUrl: 'https://cloud.supla.org/oauth/v2/auth',
+            tokenUrl: 'https://cloud.supla.org/oauth/v2/token',
+            scopes: [
+                'accessids_r' => 'Access Identifiers (read)',
+                'accessids_rw' => 'Access Identifiers (read and modify)',
+                'account_r' => 'User account and e-mail address (read)',
+                'account_rw' => 'User account (read and modify)',
+                'channels_r' => 'Channels (read)',
+                'channels_rw' => 'Channels (read and modify)',
+                'channels_ea' => 'Channels (execute actions)',
+                'channels_files' => 'Download files from API (measurements history, user icons)',
+                'channelgroups_r' => 'Channel groups (read)',
+                'channelgroups_rw' => 'Channel groups (read and modify)',
+                'channelgroups_ea' => 'Channel groups (execute actions)',
+                'clientapps_r' => 'Client apps (read)',
+                'clientapps_rw' => 'Client apps (read and modify)',
+                'directlinks_r' => 'Direct links (read)',
+                'directlinks_rw' => 'Direct links (read and modify)',
+                'iodevices_r' => 'IO Devices (read)',
+                'iodevices_rw' => 'IO Devices (read and modify)',
+                'locations_r' => 'Locations (read)',
+                'locations_rw' => 'Locations (read and modify)',
+                'scenes_r' => 'Scenes (read)',
+                'scenes_rw' => 'Scenes (read and modify)',
+                'scenes_ea' => 'Scenes (execute actions)',
+                'schedules_r' => 'Schedules (read)',
+                'schedules_rw' => 'Schedules (read and modify)',
+                'state_webhook' => 'Access to state webhooks',
+                'mqtt_broker' => 'MQTT Broker settings',
+                'offline_access' => 'Issue refresh token'
+            ]
+        )
+    ]
+)]
 class DefaultController extends AbstractController {
     /** @var string */
     private $suplaUrl;
@@ -96,59 +135,25 @@ class DefaultController extends AbstractController {
     }
 
     /**
-     * @OA\OpenApi(
-     *   security={{"BearerAuth": {}}, {"OAuth2": {}}},
-     *   @OA\Info(title="SUPLA Cloud API", version="X.X.X"),
-     *   @OA\Server(url="https://cloud.supla.org/api/v3"),
-     * )
-     * @OA\SecurityScheme(securityScheme="BearerAuth", type="http", scheme="bearer")
-     * @OA\SecurityScheme(securityScheme="OAuth2", type="oauth2", @OA\Flow(
-     *   flow="authorizationCode", authorizationUrl="https://cloud.supla.org/oauth/v2/auth", tokenUrl="https://cloud.supla.org/oauth/v2/token",
-     *   scopes={
-     *     "accessids_r": "Access Identifiers (read)",
-     *     "accessids_rw": "Access Identifiers (read and modify)",
-     *     "account_r": "User account and e-mail address (read)",
-     *     "account_rw": "User account (read and modify)",
-     *     "channels_r": "Channels (read)",
-     *     "channels_rw": "Channels (read and modify)",
-     *     "channels_ea": "Channels (execute actions)",
-     *     "channels_files": "Download files from API (measurements history, user icons)",
-     *     "channelgroups_r": "Channel groups (read)",
-     *     "channelgroups_rw": "Channel groups (read and modify)",
-     *     "channelgroups_ea": "Channel groups (execute actions)",
-     *     "clientapps_r": "Client apps (read)",
-     *     "clientapps_rw": "Client apps (read and modify)",
-     *     "directlinks_r": "Direct links (read)",
-     *     "directlinks_rw": "Direct links (read and modify)",
-     *     "iodevices_r": "IO Devices (read)",
-     *     "iodevices_rw": "IO Devices (read and modify)",
-     *     "locations_r": "Locations (read)",
-     *     "locations_rw": "Locations (read and modify)",
-     *     "scenes_r": "Scenes (read)",
-     *     "scenes_rw": "Scenes (read and modify)",
-     *     "scenes_ea": "Scenes (execute actions)",
-     *     "schedules_r": "Schedules (read)",
-     *     "schedules_rw": "Schedules (read and modify)",
-     *     "state_webhook": "Access to state webhooks",
-     *     "mqtt_broker": "MQTT Broker settings",
-     *     "offline_access": "Issue refresh token",
-     *   }
-     * ))
      * @Route("/api-docs/supla-api-docs-v3.yaml", methods={"GET"})
      */
     public function getApiDocsSchemaActionV24(string $appEnv) {
         $version = $this->getParameter('supla.version');
-        $cacheItem = $this->openApiCache->getItem('openApi' . $version);
+        $cacheItem = $this->openApiCache->getItem('openApiSpec' . $version);
         if ($cacheItem->isHit() && $appEnv === 'prod') {
             $yaml = $cacheItem->get();
         } else {
-            $openapi = Generator::scan([
+            $builder = (new Builder())->setVersion('3.0.0')->setSources([
                 __DIR__,
                 __DIR__ . '/../Enums',
                 __DIR__ . '/../Model',
+                __DIR__ . '/../Supla/CalcfgActionResult.php',
             ]);
-            $openapi->info = new OA\Info(['title' => 'SUPLA Cloud API', 'version' => $version]);
-            $yaml = $openapi->toYaml();
+            $builder->getAugmenters()->configure(['cleanup.enabled' => false]);
+            $builder->withSpecification(function (Specification $specification) use ($version) {
+                $specification->info = new OAS\Info(title: 'SUPLA Cloud API', version: $version);
+            });
+            $yaml = $builder->build()->toYaml();
             $yaml = str_replace('https://cloud.supla.org', $this->suplaUrl, $yaml);
             $cacheItem->set($yaml);
             $this->openApiCache->save($cacheItem);

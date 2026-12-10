@@ -25,25 +25,26 @@ use App\Serialization\RequestFiller\ValueBasedTriggerRequestFiller;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="Reaction", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="actionId", ref="#/components/schemas/ChannelFunctionActionIds"),
- *   @OA\Property(property="actionParam", nullable=true, ref="#/components/schemas/ChannelActionParams"),
- *   @OA\Property(property="subjectType", ref="#/components/schemas/ActionableSubjectTypeNames"),
- *   @OA\Property(property="subjectId", type="integer"),
- *   @OA\Property(property="owningChannelId", description="ID of the channel that this reaction belongs to.", type="integer"),
- *   @OA\Property(property="trigger", ref="#/components/schemas/ReactionTrigger"),
- *   @OA\Property(property="subject", description="Only if requested by the `include` param.", ref="#/components/schemas/ActionableSubject"),
- * )
- */
+#[OAS\Schema(
+    component: 'Reaction',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'actionId' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionIds'),
+        'actionParam' => new OAS\Schema(nullable: true, ref: '#/components/schemas/ChannelActionParams'),
+        'subjectType' => new OAS\Schema(ref: '#/components/schemas/ActionableSubjectTypeNames'),
+        'subjectId' => OAS\Type::Integer,
+        'owningChannelId' => new OAS\Schema(description: 'ID of the channel that this reaction belongs to.', type: 'integer'),
+        'trigger' => new OAS\Schema(ref: '#/components/schemas/ReactionTrigger'),
+        'subject' => new OAS\Schema(description: 'Only if requested by the `include` param.', ref: '#/components/schemas/ActionableSubject')
+    ]
+)]
 class ReactionController extends RestController {
     use Transactional;
 
@@ -57,30 +58,38 @@ class ReactionController extends RestController {
     }
 
     /**
-     * @OA\Post(
-     *     path="/channels/{channel}/reactions", operationId="createChannelReaction", summary="Create channel reaction", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"subject", "owningChannel"})),
-     *     ),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *         @OA\Property(property="subjectId", type="integer"),
-     *         @OA\Property(property="subjectType", ref="#/components/schemas/ActionableSubjectTypeNames"),
-     *         @OA\Property(property="actionId", ref="#/components/schemas/ChannelFunctionActionIds"),
-     *         @OA\Property(property="actionParam", nullable=true, ref="#/components/schemas/ChannelActionParams"),
-     *         @OA\Property(property="trigger", ref="#/components/schemas/ReactionTrigger"),
-     *         @OA\Property(property="enabled", type="boolean"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Reaction")),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Post("/channels/{channel}/reactions")
      */
+    #[OAS\Operation\Post(
+        path: '/channels/{channel}/reactions',
+        operationId: 'createChannelReaction',
+        summary: 'Create channel reaction',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'subjectId' => OAS\Type::Integer,
+                    'subjectType' => new OAS\Schema(ref: '#/components/schemas/ActionableSubjectTypeNames'),
+                    'actionId' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionIds'),
+                    'actionParam' => new OAS\Schema(nullable: true, ref: '#/components/schemas/ChannelActionParams'),
+                    'trigger' => new OAS\Schema(ref: '#/components/schemas/ReactionTrigger'),
+                    'enabled' => OAS\Type::Boolean
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['subject', 'owningChannel']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Reaction'))]
     public function postChannelReactionsAction(IODeviceChannel $channel, Request $request, ValueBasedTriggerRequestFiller $requestFiller) {
         $this->ensureApiVersion24($request);
         $vbt = $this->transactional(function (EntityManagerInterface $em) use ($request, $requestFiller, $channel) {
@@ -95,31 +104,39 @@ class ReactionController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/channels/{channel}/reactions/{reaction}", operationId="updateChannelReaction", summary="Update channel reaction", tags={"Channels"},
-     *     @OA\Parameter(description="Channel ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Reaction ID", in="path", name="reaction", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"subject", "owningChannel"})),
-     *     ),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *         @OA\Property(property="subjectId", type="integer"),
-     *         @OA\Property(property="subjectType", ref="#/components/schemas/ActionableSubjectTypeNames"),
-     *         @OA\Property(property="actionId", ref="#/components/schemas/ChannelFunctionActionIds"),
-     *         @OA\Property(property="actionParam", nullable=true, ref="#/components/schemas/ChannelActionParams"),
-     *         @OA\Property(property="trigger", ref="#/components/schemas/ReactionTrigger"),
-     *         @OA\Property(property="enabled", type="boolean"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Reaction")),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Put("/channels/{channel}/reactions/{vbt}")
      */
+    #[OAS\Operation\Put(
+        path: '/channels/{channel}/reactions/{reaction}',
+        operationId: 'updateChannelReaction',
+        summary: 'Update channel reaction',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'subjectId' => OAS\Type::Integer,
+                    'subjectType' => new OAS\Schema(ref: '#/components/schemas/ActionableSubjectTypeNames'),
+                    'actionId' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionIds'),
+                    'actionParam' => new OAS\Schema(nullable: true, ref: '#/components/schemas/ChannelActionParams'),
+                    'trigger' => new OAS\Schema(ref: '#/components/schemas/ReactionTrigger'),
+                    'enabled' => OAS\Type::Boolean
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Reaction ID', in: 'path', name: 'reaction', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['subject', 'owningChannel']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Reaction'))]
     public function putChannelReactionAction(
         IODeviceChannel $channel,
         ValueBasedTrigger $vbt,
@@ -137,37 +154,39 @@ class ReactionController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{channel}/reactions", operationId="getChannelReactions", summary="Get channel reactions", tags={"Channels"},
-     *     @OA\Parameter(description="Channel ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"subject", "owningChannel"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Reaction"))),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
      * @Rest\Get("/channels/{channel}/reactions")
      */
+    #[OAS\Operation\Get(path: '/channels/{channel}/reactions', operationId: 'getChannelReactions', summary: 'Get channel reactions', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['subject', 'owningChannel']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Reaction')))]
     public function getChannelReactionsAction(IODeviceChannel $channel, Request $request) {
         $this->ensureApiVersion24($request);
         return $this->serializedView($channel->getOwnReactions(), $request);
     }
 
     /**
-     * @OA\Get(
-     *     path="/reactions", operationId="getReactions", summary="Get reactions", tags={"Channels"},
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"subject", "owningChannel"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Reaction"))),
-     * )
      * @Security("is_granted('ROLE_CHANNELS_R')")
      * @Rest\Get("/reactions")
      */
+    #[OAS\Operation\Get(path: '/reactions', operationId: 'getReactions', summary: 'Get reactions', tags: ['Channels'])]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['subject', 'owningChannel']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Reaction')))]
     public function getReactionsAction(Request $request) {
         $this->ensureApiVersion24($request);
         $reactions = $this->getCurrentUser()->getValueBasedTriggers();
@@ -175,20 +194,21 @@ class ReactionController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{channel}/reactions/{reaction}", operationId="getChannelReaction", summary="Get channel reaction", tags={"Channels"},
-     *     @OA\Parameter(description="Channel ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Reaction ID", in="path", name="reaction", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"subject", "owningChannel"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Reaction")),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
      * @Rest\Get("/channels/{channel}/reactions/{vbt}")
      */
+    #[OAS\Operation\Get(path: '/channels/{channel}/reactions/{reaction}', operationId: 'getChannelReaction', summary: 'Get channel reaction', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Reaction ID', in: 'path', name: 'reaction', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['subject', 'owningChannel']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Reaction'))]
     public function getChannelReactionAction(IODeviceChannel $channel, ValueBasedTrigger $vbt, Request $request) {
         $this->ensureApiVersion24($request);
         $this->ensureVbtBelongsToChannel($vbt, $channel);
@@ -196,15 +216,13 @@ class ReactionController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/channels/{channel}/reactions/{reaction}", operationId="deleteChannelReaction", summary="Delete channel reaction", tags={"Channels"},
-     *     @OA\Parameter(description="Channel ID", in="path", name="channel", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Reaction ID", in="path", name="reaction", required=true, @OA\Schema(type="integer")),
-     *     @OA\Response(response="204", description="Success"),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Delete("/channels/{channel}/reactions/{vbt}")
      */
+    #[OAS\Operation\Delete(path: '/channels/{channel}/reactions/{reaction}', operationId: 'deleteChannelReaction', summary: 'Delete channel reaction', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Reaction ID', in: 'path', name: 'reaction', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '204', description: 'Success')]
     public function deleteChannelReactionAction(IODeviceChannel $channel, ValueBasedTrigger $vbt, Request $request) {
         $this->ensureApiVersion24($request);
         $this->ensureVbtBelongsToChannel($vbt, $channel);

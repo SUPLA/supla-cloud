@@ -6,18 +6,17 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigGoogleHomeSettings", description="Config for Google Home integration.",
- *   @OA\Property(property="googleHome",
- *     @OA\Property(property="googleHomeDisabled", type="boolean"),
- *     @OA\Property(property="needsUserConfirmation", type="boolean"),
- *     @OA\Property(property="pin", type="string", minLength=4, maxLength=8),
- *     @OA\Property(property="pinSet", type="boolean", readOnly=true),
- *   ),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigGoogleHomeSettings',
+    description: 'Config for Google Home integration.',
+    properties: [
+        'googleHome' => new OAS\Schema(
+            properties: ['googleHomeDisabled' => OAS\Type::Boolean, 'needsUserConfirmation' => OAS\Type::Boolean, 'pin' => new OAS\Schema(type: 'string', minLength: 4, maxLength: 8), 'pinSet' => new OAS\Schema(type: 'boolean', readOnly: true)]
+        )
+    ]
+)]
 class GoogleHomeConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

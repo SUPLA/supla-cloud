@@ -7,48 +7,41 @@ use App\Model\TimeProvider;
 use App\Utils\NumberUtils;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="DeviceConfig", description="Configuration of the IO Device.",
- *   @OA\Property(property="statusLed", type="string"),
- *   @OA\Property(property="screenBrightness", type="object",
- *     @OA\Property(property="auto", type="boolean"),
- *     @OA\Property(property="level", type="integer", minimum=-100, maximum=100),
- *   ),
- *   @OA\Property(property="buttonVolume", type="integer", minimum=0, maximum=100),
- *   @OA\Property(property="automaticTimeSync", type="boolean"),
- *   @OA\Property(property="homeScreen", type="object",
- *     @OA\Property(property="content", type="string"),
- *     @OA\Property(property="offDelay", type="integer", description="Number of seconds or `0` to disable."),
- *     @OA\Property(property="offDelayType", type="string"),
- *   ),
- *   @OA\Property(property="userInterface", type="object",
- *     @OA\Property(property="disabled", type="boolean"),
- *     @OA\Property(property="minAllowedTemperatureSetpointFromLocalUI", type="number"),
- *     @OA\Property(property="maxAllowedTemperatureSetpointFromLocalUI", type="number"),
- *   ),
- *   @OA\Property(property="userInterfaceConstraints", type="object",
- *     @OA\Property(property="minAllowedTemperatureSetpoint", type="number"),
- *     @OA\Property(property="maxAllowedTemperatureSetpoint", type="number"),
- *   ),
- *   @OA\Property(property="homeScreenContentAvailable", type="string"),
- *   @OA\Property(property="firmwareUpdatePolicy", type="string"),
- *   @OA\Property(property="thermalProtection", type="object", description="Optional; present when reported by the device.",
- *     @OA\Property(property="threshold", type="number", description="Threshold in °C, stored with 0.1°C precision."),
- *     @OA\Property(property="enabled", type="boolean"),
- *   ),
- *   @OA\Property(property="thermalProtectionConstraints", type="object", readOnly=true,
- *     description="Optional device-reported limits; editing is unavailable if absent or inconsistent.",
- *     @OA\Property(property="minThreshold", type="number", readOnly=true, description="Minimum in °C."),
- *     @OA\Property(property="maxThreshold", type="number", readOnly=true, description="Maximum in °C."),
- *     @OA\Property(property="disableAllowed", type="boolean", readOnly=true),
- *   ),
- * )
- */
+#[OAS\Schema(
+    component: 'DeviceConfig',
+    description: 'Configuration of the IO Device.',
+    properties: [
+        'statusLed' => OAS\Type::String,
+        'screenBrightness' => new OAS\Schema(type: 'object', properties: ['auto' => OAS\Type::Boolean, 'level' => new OAS\Schema(type: 'integer', minimum: -100, maximum: 100)]),
+        'buttonVolume' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100),
+        'automaticTimeSync' => OAS\Type::Boolean,
+        'homeScreen' => new OAS\Schema(type: 'object', properties: ['content' => OAS\Type::String, 'offDelay' => new OAS\Schema(type: 'integer', description: 'Number of seconds or `0` to disable.'), 'offDelayType' => OAS\Type::String]),
+        'userInterface' => new OAS\Schema(type: 'object', properties: ['disabled' => OAS\Type::Boolean, 'minAllowedTemperatureSetpointFromLocalUI' => OAS\Type::Number, 'maxAllowedTemperatureSetpointFromLocalUI' => OAS\Type::Number]),
+        'userInterfaceConstraints' => new OAS\Schema(type: 'object', properties: ['minAllowedTemperatureSetpoint' => OAS\Type::Number, 'maxAllowedTemperatureSetpoint' => OAS\Type::Number]),
+        'homeScreenContentAvailable' => OAS\Type::String,
+        'firmwareUpdatePolicy' => OAS\Type::String,
+        'thermalProtection' => new OAS\Schema(
+            type: 'object',
+            description: 'Optional; present when reported by the device.',
+            properties: ['threshold' => new OAS\Schema(type: 'number', description: 'Threshold in °C, stored with 0.1°C precision.'), 'enabled' => OAS\Type::Boolean]
+        ),
+        'thermalProtectionConstraints' => new OAS\Schema(
+            type: 'object',
+            readOnly: true,
+            description: 'Optional device-reported limits; editing is unavailable if absent or inconsistent.',
+            properties: [
+                    'minThreshold' => new OAS\Schema(type: 'number', readOnly: true, description: 'Minimum in °C.'),
+                    'maxThreshold' => new OAS\Schema(type: 'number', readOnly: true, description: 'Maximum in °C.'),
+                    'disableAllowed' => new OAS\Schema(type: 'boolean', readOnly: true)
+                ]
+        )
+    ]
+)]
 readonly class IODeviceConfigTranslator {
     public function __construct(private HvacThermostatConfigTranslator $hvacConfigTranslator, private TimeProvider $timeProvider) {
     }

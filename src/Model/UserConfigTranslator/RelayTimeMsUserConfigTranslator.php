@@ -5,27 +5,31 @@ namespace App\Model\UserConfigTranslator;
 use App\Entity\HasUserConfig;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigControllingTheGate", description="Config for `CONTROLLINGTHEGARAGEDOOR` and `CONTROLLINGTHEGATE`.",
- *   @OA\Property(property="timeSettingAvailable", type="boolean", readOnly=true),
- *   @OA\Property(property="relayTimeMs", type="integer"),
- *   @OA\Property(property="openingSensorChannelId", type="integer"),
- *   @OA\Property(property="openingSensorSecondaryChannelId", type="integer"),
- *   @OA\Property(property="numberOfAttemptsToOpen", type="integer", minimum=1, maximum=5),
- *   @OA\Property(property="numberOfAttemptsToClose", type="integer", minimum=1, maximum=5),
- *   @OA\Property(property="stateVerificationMethodActive", type="boolean"),
- *   @OA\Property(property="closingRule",
- *      @OA\Property(property="enabled", type="boolean"),
- *      @OA\Property(property="maxTimeOpen", type="integer", minimum=300, maximum=28800),
- *      @OA\Property(property="activeFrom", type="string", format="date-time"),
- *      @OA\Property(property="activeTo", type="string", format="date-time"),
- *      @OA\Property(property="activeHours", ref="#/components/schemas/ActiveHoursDef"),
- *      @OA\Property(property="activeNow", type="boolean", readOnly=true),
- *   ),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigControllingTheGate',
+    description: 'Config for `CONTROLLINGTHEGARAGEDOOR` and `CONTROLLINGTHEGATE`.',
+    properties: [
+        'timeSettingAvailable' => new OAS\Schema(type: 'boolean', readOnly: true),
+        'relayTimeMs' => OAS\Type::Integer,
+        'openingSensorChannelId' => OAS\Type::Integer,
+        'openingSensorSecondaryChannelId' => OAS\Type::Integer,
+        'numberOfAttemptsToOpen' => new OAS\Schema(type: 'integer', minimum: 1, maximum: 5),
+        'numberOfAttemptsToClose' => new OAS\Schema(type: 'integer', minimum: 1, maximum: 5),
+        'stateVerificationMethodActive' => OAS\Type::Boolean,
+        'closingRule' => new OAS\Schema(
+            properties: [
+                    'enabled' => OAS\Type::Boolean,
+                    'maxTimeOpen' => new OAS\Schema(type: 'integer', minimum: 300, maximum: 28800),
+                    'activeFrom' => new OAS\Schema(type: 'string', format: 'date-time'),
+                    'activeTo' => new OAS\Schema(type: 'string', format: 'date-time'),
+                    'activeHours' => new OAS\Schema(ref: '#/components/schemas/ActiveHoursDef'),
+                    'activeNow' => new OAS\Schema(type: 'boolean', readOnly: true)
+                ]
+        )
+    ]
+)]
 class RelayTimeMsUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

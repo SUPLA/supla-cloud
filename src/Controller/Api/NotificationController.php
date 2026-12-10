@@ -29,22 +29,23 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="Notification", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="title", type="string"),
- *   @OA\Property(property="body", type="string"),
- *   @OA\Property(property="ownSubjectType", type="string", enum={"notification"}),
- *   @OA\Property(property="possibleActions", type="array", description="What action can you execute on this subject?", @OA\Items(ref="#/components/schemas/ChannelFunctionAction")),
- *   @OA\Property(property="accessIds", type="array", description="Assigned access identifiers, only if requested in the `include` param", @OA\Items(ref="#/components/schemas/AccessIdentifier")),
- * )
- */
+#[OAS\Schema(
+    component: 'Notification',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'title' => OAS\Type::String,
+        'body' => OAS\Type::String,
+        'ownSubjectType' => new OAS\Schema(type: 'string', enum: ['notification']),
+        'possibleActions' => new OAS\Schema(type: 'array', description: 'What action can you execute on this subject?', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionAction')),
+        'accessIds' => new OAS\Schema(type: 'array', description: 'Assigned access identifiers, only if requested in the `include` param', items: new OAS\Schema\Items(ref: '#/components/schemas/AccessIdentifier'))
+    ]
+)]
 class NotificationController extends RestController {
     use Transactional;
 
@@ -56,38 +57,37 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/notifications/{id}", operationId="getNotification", summary="Get Notification", tags={"Notifications"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"accessIds"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Notification")),
-     * )
      * @Rest\Get("/notifications/{notification}")
      * @Security("notification.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', notification.getChannel())")
      */
+    #[OAS\Operation\Get(path: '/notifications/{id}', operationId: 'getNotification', summary: 'Get Notification', tags: ['Notifications'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['accessIds']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Notification'))]
     public function getNotificationAction(Request $request, PushNotification $notification) {
         return $this->serializedView($notification, $request);
     }
 
     /**
-     * @OA\Patch(
-     *     path="/notifications", operationId="sendNotification", summary="Send a notification.",  tags={"Notifications"},
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(ref="#/components/schemas/ChannelActionParamsSend"),
-     *     ),
-     *     @OA\Response(response="202", description="Notification has been sent."),
-     *     @OA\Response(response="400", description="Invalid request", @OA\JsonContent(
-     *          @OA\Property(property="status", type="integer", example="400"),
-     *     )),
-     * )
      * @Rest\Patch("/notifications")
      * @Security("is_granted('ROLE_CHANNELS_EA')")
      */
+    #[OAS\Operation\Patch(
+        path: '/notifications',
+        operationId: 'sendNotification',
+        summary: 'Send a notification.',
+        tags: ['Notifications'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/ChannelActionParamsSend'))
+    )]
+    #[OAS\Response(response: '202', description: 'Notification has been sent.')]
+    #[OAS\Response(response: '400', description: 'Invalid request', content: new OAS\MediaType\Json(properties: ['status' => new OAS\Schema(type: 'integer', example: '400')]))]
     public function sendNotificationAction(Request $request, ChannelActionExecutor $channelActionExecutor) {
         if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
             throw $this->createNotFoundException();
@@ -98,20 +98,25 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/notifications/{notification}", operationId="updateNotification",  tags={"Notifications"},
-     *     @OA\Parameter(description="ID", in="path", name="notification", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"accessIds"})),
-     *     ),
-     *     @OA\RequestBody(required=true, @OA\JsonContent(ref="#/components/schemas/ChannelActionParamsSend")),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Notification")),
-     * )
      * @Rest\Put("/notifications/{notification}")
      * @Security("notification.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', notification.getChannel())")
      */
+    #[OAS\Operation\Put(
+        path: '/notifications/{notification}',
+        operationId: 'updateNotification',
+        tags: ['Notifications'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/ChannelActionParamsSend'))
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'notification', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['accessIds']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Notification'))]
     public function updateNotificationAction(Request $request, PushNotification $notification, AccessIdRepository $aidRepository) {
         if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
             throw $this->createNotFoundException();
@@ -147,20 +152,21 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{channel}/notifications", operationId="getChannelNotifications", tags={"Channels"},
-     *     @OA\Parameter(name="channel", description="ID", in="path", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(name="onlyManaged", in="query", description="Return only notification managed by the device (i.e. originating from the firmware). Can be only set to `true`.", required=false, @OA\Schema(type="boolean")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"accessIds"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Notification"))),
-     * )
      * @Rest\Get("/channels/{channel}/notifications")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Get(path: '/channels/{channel}/notifications', operationId: 'getChannelNotifications', tags: ['Channels'])]
+    #[OAS\Parameter(name: 'channel', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(name: 'onlyManaged', in: 'query', description: 'Return only notification managed by the device (i.e. originating from the firmware). Can be only set to `true`.', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['accessIds']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Notification')))]
     public function getChannelNotificationsAction(Request $request, IODeviceChannel $channel) {
         $criteria = Criteria::create();
         if (($onlyManaged = $request->get('onlyManaged')) !== null) {
@@ -173,31 +179,30 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/iodevices/{device}/notifications", operationId="getIoDeviceNotifications", tags={"Devices"},
-     *     @OA\Parameter(name="device", description="ID", in="path", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"accessIds"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Notification"))),
-     * )
      * @Rest\Get("/iodevices/{device}/notifications")
      * @Security("device.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', device)")
      */
+    #[OAS\Operation\Get(path: '/iodevices/{device}/notifications', operationId: 'getIoDeviceNotifications', tags: ['Devices'])]
+    #[OAS\Parameter(name: 'device', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['accessIds']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Notification')))]
     public function getIoDeviceNotificationsAction(Request $request, IODevice $device) {
         $notifications = $device->getPushNotifications();
         return $this->serializedView($notifications, $request);
     }
 
     /**
-     * @OA\Get(
-     *   path="/notifications", operationId="getNotifications", tags={"Notifications"},
-     *   @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Notification"))),
-     * )
      * @Rest\Get("/notifications")
      */
+    #[OAS\Operation\Get(path: '/notifications', operationId: 'getNotifications', tags: ['Notifications'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Notification')))]
     public function getNotificationsAction(Request $request) {
         $user = $this->getCurrentUser();
         $notifications = array_values($user->getPushNotifications()

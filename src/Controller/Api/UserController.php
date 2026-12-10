@@ -46,7 +46,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use FOS\RestBundle\Controller\Annotations as Rest;
 use InvalidArgumentException;
-use OpenApi\Annotations as OA;
 use ReCaptcha\ReCaptcha;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -56,56 +55,49 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="User", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="shortUniqueId", type="string"),
- *   @OA\Property(property="email", type="string"),
- *   @OA\Property(property="enabled", type="boolean"),
- *   @OA\Property(property="timezone", type="string"),
- *   @OA\Property(property="clientsRegistrationEnabled", type="string", format="date-time", nullable=true),
- *   @OA\Property(property="ioDevicesRegistrationEnabled", type="string", format="date-time", nullable=true),
- *   @OA\Property(property="limits",
- *     @OA\Property(property="accessId", type="integer"),
- *     @OA\Property(property="actionsPerSchedule", type="integer"),
- *     @OA\Property(property="channelGroup", type="integer"),
- *     @OA\Property(property="channelPerGroup", type="integer"),
- *     @OA\Property(property="clientApp", type="integer"),
- *     @OA\Property(property="directLink", type="integer"),
- *     @OA\Property(property="ioDevice", type="integer"),
- *     @OA\Property(property="location", type="integer"),
- *     @OA\Property(property="oauthClient", type="integer"),
- *     @OA\Property(property="operationsPerScene", type="integer"),
- *     @OA\Property(property="pushNotifications", type="integer"),
- *     @OA\Property(property="pushNotificationsPerHour",
- *       @OA\Property(property="limit", type="integer"),
- *       @OA\Property(property="left", type="integer"),
- *     ),
- *     @OA\Property(property="scene", type="integer"),
- *     @OA\Property(property="schedule", type="integer"),
- *     @OA\Property(property="valueBasedTriggers", type="integer"),
- *   ),
- *   @OA\Property(property="apiRateLimit",
- *     @OA\Property(property="rule",
- *       @OA\Property(property="limit", type="integer"),
- *       @OA\Property(property="period", type="integer"),
- *     ),
- *     @OA\Property(property="status",
- *       @OA\Property(property="limit", type="integer"),
- *       @OA\Property(property="remaining", type="integer"),
- *       @OA\Property(property="reset", type="integer"),
- *     ),
- *   ),
- *   @OA\Property(property="agreements",
- *     @OA\Property(property="rules", type="boolean"),
- *     @OA\Property(property="cookies", type="boolean"),
- *   ),
- *   @OA\Property(property="locale", type="string"),
- *   @OA\Property(property="preferences", type="object"),
- * )
- */
+#[OAS\Schema(
+    component: 'User',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'shortUniqueId' => OAS\Type::String,
+        'email' => OAS\Type::String,
+        'enabled' => OAS\Type::Boolean,
+        'timezone' => OAS\Type::String,
+        'clientsRegistrationEnabled' => new OAS\Schema(type: 'string', format: 'date-time', nullable: true),
+        'ioDevicesRegistrationEnabled' => new OAS\Schema(type: 'string', format: 'date-time', nullable: true),
+        'limits' => new OAS\Schema(
+            properties: [
+                    'accessId' => OAS\Type::Integer,
+                    'actionsPerSchedule' => OAS\Type::Integer,
+                    'channelGroup' => OAS\Type::Integer,
+                    'channelPerGroup' => OAS\Type::Integer,
+                    'clientApp' => OAS\Type::Integer,
+                    'directLink' => OAS\Type::Integer,
+                    'ioDevice' => OAS\Type::Integer,
+                    'location' => OAS\Type::Integer,
+                    'oauthClient' => OAS\Type::Integer,
+                    'operationsPerScene' => OAS\Type::Integer,
+                    'pushNotifications' => OAS\Type::Integer,
+                    'pushNotificationsPerHour' => new OAS\Schema(properties: ['limit' => OAS\Type::Integer, 'left' => OAS\Type::Integer]),
+                    'scene' => OAS\Type::Integer,
+                    'schedule' => OAS\Type::Integer,
+                    'valueBasedTriggers' => OAS\Type::Integer
+                ]
+        ),
+        'apiRateLimit' => new OAS\Schema(
+            properties: [
+                    'rule' => new OAS\Schema(properties: ['limit' => OAS\Type::Integer, 'period' => OAS\Type::Integer]),
+                    'status' => new OAS\Schema(properties: ['limit' => OAS\Type::Integer, 'remaining' => OAS\Type::Integer, 'reset' => OAS\Type::Integer])
+                ]
+        ),
+        'agreements' => new OAS\Schema(properties: ['rules' => OAS\Type::Boolean, 'cookies' => OAS\Type::Boolean]),
+        'locale' => OAS\Type::String,
+        'preferences' => OAS\Type::Object
+    ]
+)]
 class UserController extends RestController {
     use Transactional;
     use AuditAware;
@@ -203,13 +195,11 @@ class UserController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *   path="/users/current", operationId="getCurrentUser", summary="Get info about user for the token.", tags={"Users"},
-     *   @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/User")),
-     * )
      * @Rest\Get("/users/current")
      * @Security("is_granted('ROLE_ACCOUNT_R')")
      */
+    #[OAS\Operation\Get(path: '/users/current', operationId: 'getCurrentUser', summary: 'Get info about user for the token.', tags: ['Users'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/User'))]
     public function currentUserAction(Request $request) {
         $token = $this->getCurrentUserToken();
         $accessToken = $token

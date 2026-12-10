@@ -10,34 +10,35 @@ use App\Utils\JsonArrayObject;
 use App\Utils\NumberUtils;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigElectricityMeter",
- *     description="Config for `ELECTRICITYMETER`",
- *     @OA\Property(property="countersAvailable", type="array", readOnly=true, description="List of available counters supported by this channel.", @OA\Items(type="string")),
- *     @OA\Property(property="resetCountersAvailable", type="boolean", readOnly=true),
- *     @OA\Property(property="pricePerUnit", type="number"),
- *     @OA\Property(property="currency", type="string"),
- *     @OA\Property(property="electricityMeterInitialValues", type="object"),
- *     @OA\Property(property="relatedRelayChannelId", type="integer"),
- *     @OA\Property(property="addToHistory", type="boolean"),
- *     @OA\Property(property="voltageLoggerEnabled", type="boolean"),
- *     @OA\Property(property="currentLoggerEnabled", type="boolean"),
- *     @OA\Property(property="powerActiveLoggerEnabled", type="boolean"),
- *     @OA\Property(property="lowerVoltageThreshold", type="number"),
- *     @OA\Property(property="upperVoltageThreshold", type="number"),
- *     @OA\Property(property="disabledPhases", type="array", @OA\Items(type="integer")),
- *     @OA\Property(property="enabledPhases", type="array", readOnly=true, @OA\Items(type="integer")),
- *     @OA\Property(property="availablePhases", type="array", readOnly=true, @OA\Items(type="integer")),
- *     @OA\Property(property="usedCTType", type="string", example="100A_33mA"),
- *     @OA\Property(property="availableCTTypes", type="array", readOnly=true, @OA\Items(type="string", example="100A_33mA")),
- *     @OA\Property(property="usedPhaseLedType", type="string", example="VOLTAGE_LEVEL"),
- *     @OA\Property(property="availablePhaseLedTypes", type="array", readOnly=true, @OA\Items(type="string", example="VOLTAGE_LEVEL")),
- *     @OA\Property(property="phaseLedParam1", type="number", format="float"),
- *     @OA\Property(property="phaseLedParam2", type="number", format="float"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigElectricityMeter',
+    description: 'Config for `ELECTRICITYMETER`',
+    properties: [
+        'countersAvailable' => new OAS\Schema(type: 'array', readOnly: true, description: 'List of available counters supported by this channel.', items: new OAS\Schema\Items(type: 'string')),
+        'resetCountersAvailable' => new OAS\Schema(type: 'boolean', readOnly: true),
+        'pricePerUnit' => OAS\Type::Number,
+        'currency' => OAS\Type::String,
+        'electricityMeterInitialValues' => OAS\Type::Object,
+        'relatedRelayChannelId' => OAS\Type::Integer,
+        'addToHistory' => OAS\Type::Boolean,
+        'voltageLoggerEnabled' => OAS\Type::Boolean,
+        'currentLoggerEnabled' => OAS\Type::Boolean,
+        'powerActiveLoggerEnabled' => OAS\Type::Boolean,
+        'lowerVoltageThreshold' => OAS\Type::Number,
+        'upperVoltageThreshold' => OAS\Type::Number,
+        'disabledPhases' => new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')),
+        'enabledPhases' => new OAS\Schema(type: 'array', readOnly: true, items: new OAS\Schema\Items(type: 'integer')),
+        'availablePhases' => new OAS\Schema(type: 'array', readOnly: true, items: new OAS\Schema\Items(type: 'integer')),
+        'usedCTType' => new OAS\Schema(type: 'string', example: '100A_33mA'),
+        'availableCTTypes' => new OAS\Schema(type: 'array', readOnly: true, items: new OAS\Schema\Items(type: 'string', example: '100A_33mA')),
+        'usedPhaseLedType' => new OAS\Schema(type: 'string', example: 'VOLTAGE_LEVEL'),
+        'availablePhaseLedTypes' => new OAS\Schema(type: 'array', readOnly: true, items: new OAS\Schema\Items(type: 'string', example: 'VOLTAGE_LEVEL')),
+        'phaseLedParam1' => new OAS\Schema(type: 'number', format: 'float'),
+        'phaseLedParam2' => new OAS\Schema(type: 'number', format: 'float')
+    ]
+)]
 class ElectricityMeterUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

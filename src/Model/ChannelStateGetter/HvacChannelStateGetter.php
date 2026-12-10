@@ -8,29 +8,30 @@ use App\Enums\HvacIpcValueFlags;
 use App\Supla\SuplaServerAware;
 use App\Supla\SuplaServerIsDownException;
 use App\Utils\NumberUtils;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateHvac",
- *     description="State of `HVAC` thermostat channels.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="heating", type="boolean"),
- *     @OA\Property(property="cooling", type="boolean"),
- *     @OA\Property(property="manual", type="boolean"),
- *     @OA\Property(property="countdownTimer", type="boolean"),
- *     @OA\Property(property="thermometerError", type="boolean"),
- *     @OA\Property(property="clockError", type="boolean"),
- *     @OA\Property(property="forcedOffBySensor", type="boolean"),
- *     @OA\Property(property="weeklyScheduleTemporalOverride", type="boolean"),
- *     @OA\Property(property="batteryCoverOpen", type="boolean"),
- *     @OA\Property(property="calibrationError", type="boolean"),
- *     @OA\Property(property="mode", type="string"),
- *     @OA\Property(property="temperatureHeat", type="number"),
- *     @OA\Property(property="temperatureCool", type="number"),
- *     @OA\Property(property="temperatureMain", type="number"),
- *     @OA\Property(property="humidityMain", type="number"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateHvac',
+    description: 'State of `HVAC` thermostat channels.',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'heating' => OAS\Type::Boolean,
+        'cooling' => OAS\Type::Boolean,
+        'manual' => OAS\Type::Boolean,
+        'countdownTimer' => OAS\Type::Boolean,
+        'thermometerError' => OAS\Type::Boolean,
+        'clockError' => OAS\Type::Boolean,
+        'forcedOffBySensor' => OAS\Type::Boolean,
+        'weeklyScheduleTemporalOverride' => OAS\Type::Boolean,
+        'batteryCoverOpen' => OAS\Type::Boolean,
+        'calibrationError' => OAS\Type::Boolean,
+        'mode' => OAS\Type::String,
+        'temperatureHeat' => OAS\Type::Number,
+        'temperatureCool' => OAS\Type::Number,
+        'temperatureMain' => OAS\Type::Number,
+        'humidityMain' => OAS\Type::Number
+    ]
+)]
 class HvacChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

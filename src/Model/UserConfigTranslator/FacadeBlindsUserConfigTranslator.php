@@ -6,27 +6,26 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigFacadeBlinds", description="Config for `CONTROLLINGTHEROLLERSHUTTER` function.",
- *   @OA\Property(property="openingTimeS", type="number"),
- *   @OA\Property(property="closingTimeS", type="number"),
- *   @OA\Property(property="tiltingTimeS", type="number"),
- *   @OA\Property(property="timeSettingAvailable", type="boolean"),
- *   @OA\Property(property="recalibrateAvailable", type="boolean"),
- *   @OA\Property(property="autoCalibrationAvailable", type="boolean"),
- *   @OA\Property(property="motorUpsideDown", type="boolean"),
- *   @OA\Property(property="buttonsUpsideDown", type="boolean"),
- *   @OA\Property(property="tiltControlType", type="string"),
- *   @OA\Property(property="timeMargin", oneOf={
- *       @OA\Schema(type="integer", minimum=0, maximum=100),
- *       @OA\Schema(type="string", enum={"DEVICE_SPECIFIC"}),
- *   }),
- *   @OA\Property(property="tilt0Angle", type="integer"),
- *   @OA\Property(property="tilt100Angle", type="integer"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigFacadeBlinds',
+    description: 'Config for `CONTROLLINGTHEROLLERSHUTTER` function.',
+    properties: [
+        'openingTimeS' => OAS\Type::Number,
+        'closingTimeS' => OAS\Type::Number,
+        'tiltingTimeS' => OAS\Type::Number,
+        'timeSettingAvailable' => OAS\Type::Boolean,
+        'recalibrateAvailable' => OAS\Type::Boolean,
+        'autoCalibrationAvailable' => OAS\Type::Boolean,
+        'motorUpsideDown' => OAS\Type::Boolean,
+        'buttonsUpsideDown' => OAS\Type::Boolean,
+        'tiltControlType' => OAS\Type::String,
+        'timeMargin' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'integer', minimum: 0, maximum: 100), new OAS\Schema(type: 'string', enum: ['DEVICE_SPECIFIC'])]),
+        'tilt0Angle' => OAS\Type::Integer,
+        'tilt100Angle' => OAS\Type::Integer
+    ]
+)]
 class FacadeBlindsUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 
