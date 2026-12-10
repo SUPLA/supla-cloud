@@ -62,6 +62,7 @@
         "twig/intl-extra": "^3.3",
         "twig/twig": "^3.3",
         "ua-parser/uap-php": "^3.9",
+        "vaimo/composer-patches": "^6.1",
         "zircote/swagger-php": "^7.15"
     },
     "require-dev": {
@@ -137,7 +138,8 @@
         "sort-packages": true,
         "allow-plugins": {
             "symfony/flex": true,
-            "symfony/runtime": true
+            "symfony/runtime": true,
+            "vaimo/composer-patches": true
         },
         "preferred-install": {
             "*": "dist"
@@ -147,6 +149,14 @@
         "symfony/symfony": "*"
     },
     "extra": {
+        "patches": {
+            "klapaudius/oauth-server-bundle": {
+                "Make nullable parameter types explicit for PHP 8.4": "patches/klapaudius-oauth-server-bundle-php84-nullable.patch"
+            },
+            "sensio/framework-extra-bundle": {
+                "Make nullable parameter types explicit for PHP 8.4": "patches/sensio-framework-extra-bundle-php84-nullable.patch"
+            }
+        },
         "symfony": {
             "allow-contrib": false,
             "require": "^5.4"

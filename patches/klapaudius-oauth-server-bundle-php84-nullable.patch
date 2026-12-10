@@ -1,0 +1,38 @@
+diff --git a/Form/Handler/AuthorizeFormHandler.php b/Form/Handler/AuthorizeFormHandler.php
+--- a/Form/Handler/AuthorizeFormHandler.php
++++ b/Form/Handler/AuthorizeFormHandler.php
+@@ -57,7 +57,7 @@ class AuthorizeFormHandler
+      *
+      * @param ContainerInterface|null $container A ContainerInterface instance or null
+      */
+-    public function setContainer(ContainerInterface $container = null)
++    public function setContainer(?ContainerInterface $container = null)
+     {
+         $this->container = $container;
+     }
+diff --git a/Security/EntryPoint/OAuthEntryPoint.php b/Security/EntryPoint/OAuthEntryPoint.php
+--- a/Security/EntryPoint/OAuthEntryPoint.php
++++ b/Security/EntryPoint/OAuthEntryPoint.php
+@@ -29,7 +29,7 @@ class OAuthEntryPoint implements AuthenticationEntryPointInterface
+         $this->serverService = $serverService;
+     }
+ 
+-    public function start(Request $request, AuthenticationException $authException = null): Response
++    public function start(Request $request, ?AuthenticationException $authException = null): Response
+     {
+         $exception = new OAuth2AuthenticateException(
+             Response::HTTP_UNAUTHORIZED,
+diff --git a/Storage/OAuthStorage.php b/Storage/OAuthStorage.php
+--- a/Storage/OAuthStorage.php
++++ b/Storage/OAuthStorage.php
+@@ -59,8 +59,8 @@ class OAuthStorage implements IOAuth2RefreshTokens, IOAuth2GrantUser, IOAuth2Gra
+         AccessTokenManagerInterface $accessTokenManager,
+         RefreshTokenManagerInterface $refreshTokenManager,
+         AuthCodeManagerInterface $authCodeManager,
+-        UserProviderInterface $userProvider = null,
+-        PasswordHasherFactoryInterface $passwordHasherFactory = null
++        ?UserProviderInterface $userProvider = null,
++        ?PasswordHasherFactoryInterface $passwordHasherFactory = null
+     ) {
+         $this->clientManager = $clientManager;
+         $this->accessTokenManager = $accessTokenManager;
