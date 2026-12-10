@@ -18,6 +18,7 @@ use OpenApi\Spec as OAS;
     externalDocs: new OAS\ExternalDocumentation(description: 'Github Wiki', url: 'https://github.com/SUPLA/supla-cloud/wiki/Channel-Functions-states'),
     oneOf: [
         new OAS\Schema(ref: '#/components/schemas/ChannelStateConnected'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateActionTrigger'),
         new OAS\Schema(ref: '#/components/schemas/ChannelStateBrightness'),
         new OAS\Schema(ref: '#/components/schemas/ChannelStateColor'),
         new OAS\Schema(ref: '#/components/schemas/ChannelStateColorAndBrightness'),

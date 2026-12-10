@@ -140,6 +140,28 @@ class SuplaServerMockTest extends TestCase {
         $this->assertContains('GET-CHAR-VALUE:111,222,333', SuplaServerMock::$executedCommands);
     }
 
+    /** @dataProvider actionTriggerResponses */
+    public function testGetActionTriggerValue($response, ?array $expected): void {
+        SuplaServerMock::mockResponse('GET-ACTION-TRIGGER-VALUE', $response);
+        $this->assertSame($expected, $this->server->getActionTriggerValue($this->channel));
+        $this->assertContains('GET-ACTION-TRIGGER-VALUE:111,222,333', SuplaServerMock::$executedCommands);
+    }
+
+    public static function actionTriggerResponses(): array {
+        return [
+            ["VALUE:0,0\n", [0, 0]],
+            ["VALUE:6,3\n", [6, 3]],
+            ["VALUE:255,255\n", [255, 255]],
+            ["UNKNOWN:333\n", null],
+            ["ERROR:UNKNOWN COMMAND\n", null],
+            ["VALUE:6\n", null],
+            ["VALUE:6,256\n", null],
+            ["VALUE:-1,0\n", null],
+            ["VALUE:0,0junk\n", null],
+            ['', null],
+        ];
+    }
+
     public function testModeActionCommands(): void {
         foreach (
             [

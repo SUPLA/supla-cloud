@@ -96,6 +96,7 @@
         kWh
       </dt>
     </dl>
+    <ChannelStateTableActionTrigger v-if="currentState.connected && currentState.buttonMode !== undefined" :state="currentState" />
     <ChannelStateTableHvac v-if="currentState.connected && isHvac" :channel="channel" :state="currentState" />
     <strong v-if="currentState.value !== undefined">
       <span v-if="currentState.value === null">---</span>
@@ -171,6 +172,7 @@
 
 <script setup>
   import ChannelStateTableHvac from '@/channels/channel-state-table-hvac.vue';
+  import ChannelStateTableActionTrigger from '@/channels/channel-state-table-action-trigger.vue';
   import {useChannelsStore} from '@/stores/channels-store';
   import {formatGpmValue, roundToDecimals} from '@/common/filters.js';
   import ChannelFunction from '@/common/enums/channel-function.js';

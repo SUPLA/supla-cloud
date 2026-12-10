@@ -100,6 +100,38 @@ class ModeActionsControllerIntegrationTest extends IntegrationTestCase {
         $this->assertNoSuplaCommandsExecuted();
     }
 
+    public function testActionTriggerStateIsReturnedOnlyToItsOwner(): void {
+        $channel = $this->device->getChannels()[0];
+        $client = $this->createAuthenticatedClient($this->user);
+        SuplaServerMock::mockResponse('GET-ACTION-TRIGGER-VALUE', "VALUE:6,3\n");
+        $client->apiRequestV3('GET', '/api/channels/states');
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $states = array_column($body['states'], 'state', 'id');
+        $this->assertTrue($states[$channel->getId()]['connected']);
+        $this->assertSame('LOCKED_TEMPORARY_UNLOCK_ALLOWED', $states[$channel->getId()]['buttonMode']);
+        $this->assertTrue($states[$channel->getId()]['weeklyScheduleEnabled']);
+        $this->assertTrue($states[$channel->getId()]['temporaryUnlockActive']);
+
+        $client = $this->createAuthenticatedClient($this->otherUser);
+        $client->apiRequestV3('GET', '/api/channels/states');
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertNotContains($channel->getId(), array_column($body['states'], 'id'));
+    }
+
+    public function testDisconnectedActionTriggerDoesNotReturnMode(): void {
+        $channel = $this->device->getChannels()[0];
+        $client = $this->createAuthenticatedClient($this->user);
+        SuplaServerMock::mockResponse('IS-CHANNEL-CONNECTED', "DISCONNECTED:{$channel->getId()}\n");
+        $client->apiRequestV3('GET', '/api/channels/states');
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $states = array_column($body['states'], 'state', 'id');
+        $this->assertFalse($states[$channel->getId()]['connected']);
+        $this->assertArrayNotHasKey('buttonMode', $states[$channel->getId()]);
+    }
+
     public function testScenePreservesModeParameters(): void {
         $client = $this->createAuthenticatedClient($this->user);
         $channel = $this->device->getChannels()[0];

@@ -307,10 +307,21 @@ abstract class SuplaServer {
     public function getRawValue($type, IODeviceChannel $channel) {
         $args = [$channel->getUser()->getId(), $channel->getIoDevice()->getId(), $channel->getId()];
         $result = $this->doExecuteCommand("GET-" . $type . "-VALUE:" . implode(',', $args));
-        if ($result !== false && preg_match("/^VALUE:/", $result) === 1) {
+        if (is_string($result) && preg_match("/^VALUE:/", $result) === 1) {
             return $result;
         }
         return false;
+    }
+
+    /** @return ?array{int, int} Button mode and runtime flags, or null when unavailable. */
+    public function getActionTriggerValue(IODeviceChannel $channel): ?array {
+        $result = $this->getRawValue('ACTION-TRIGGER', $channel);
+        if ($result === false || !preg_match('/\AVALUE:([0-9]{1,3}),([0-9]{1,3})\r?\n?\z/', $result, $matches)) {
+            return null;
+        }
+        $mode = (int) $matches[1];
+        $flags = (int) $matches[2];
+        return $mode <= 255 && $flags <= 255 ? [$mode, $flags] : null;
     }
 
     public function getValue(string $type, IODeviceChannel $channel) {
