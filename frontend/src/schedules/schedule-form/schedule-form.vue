@@ -78,6 +78,7 @@
                   v-model="schedule.config[0].action"
                   :subject="schedule.subject"
                   :possible-action-filter="possibleActionFilter"
+                  :allow-temporary-unlock="false"
                 ></channel-action-chooser>
               </div>
               <div v-else>

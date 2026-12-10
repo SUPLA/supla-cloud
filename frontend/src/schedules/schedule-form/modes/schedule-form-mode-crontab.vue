@@ -45,6 +45,7 @@
             v-model="action.action"
             :subject="subject"
             :possible-action-filter="possibleActionFilter"
+            :allow-temporary-unlock="false"
             @input="updateConfig()"
           ></channel-action-chooser>
         </div>

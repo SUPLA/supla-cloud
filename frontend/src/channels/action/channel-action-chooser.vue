@@ -76,6 +76,27 @@
               <div v-if="action.id === ChannelFunctionAction.HVAC_SET_TEMPERATURES || action.id === ChannelFunctionAction.HVAC_SET_TEMPERATURE">
                 <HvacSetpointsSetter v-model="temperatureSetpoints" :subject="subject" @input="paramsChanged()" />
               </div>
+              <div v-if="[ChannelFunctionAction.SET_AT_PARAMETERS, ChannelFunctionAction.SET_RELAY_PARAMETERS].includes(action.id)">
+                <label for="channel-mode">{{ $t('Mode') }}</label>
+                <select id="channel-mode" v-model="param.mode" class="form-control" @change="modeChanged()">
+                  <option :value="undefined" disabled>{{ $t('Select mode') }}</option>
+                  <option v-for="mode in availableModeParameters" :key="mode.value" :value="mode.value">{{ mode.caption }}</option>
+                </select>
+                <div v-if="param.mode === 'CMD_TEMPORARY_UNLOCK'" class="mt-3">
+                  <p>{{ $t('The device may reject the temporary unlock command.') }}</p>
+                  <label for="channel-mode-duration">{{ $t('Duration in seconds (0 uses the device setting)') }}</label>
+                  <input
+                    id="channel-mode-duration"
+                    class="form-control"
+                    type="number"
+                    min="0"
+                    max="64800"
+                    step="1"
+                    :value="param.durationSec"
+                    @input="modeDurationChanged($event.target.value)"
+                  />
+                </div>
+              </div>
               <div v-if="action.id === ChannelFunctionAction.SEND">
                 <NotificationForm v-model="param" display-validation-errors :subject="contextSubject" @input="paramsChanged()" />
               </div>
@@ -138,6 +159,7 @@
       value: {type: Object},
       disabled: {type: Boolean, default: false},
       possibleActionFilter: {type: Function, required: false, default: () => true},
+      allowTemporaryUnlock: {type: Boolean, default: true},
       executorMode: {type: Boolean, default: false},
       alwaysSelectFirstAction: {type: Boolean, default: false},
       executing: {type: Array, default: () => []},
@@ -193,6 +215,38 @@
       isDisabled() {
         return this.disabled || !!this.isSlaveThermostat;
       },
+      availableModeParameters() {
+        const config = this.subject?.config || {};
+        const supported = (flag) => config[flag] !== false;
+        if (this.action?.id === ChannelFunctionAction.SET_AT_PARAMETERS) {
+          return [
+            {value: 'NOT_SET', caption: this.$t('Not set')},
+            {value: 'LOCKED', caption: this.$t('Locked')},
+            ...(supported('buttonTemporaryUnlockSupported')
+              ? [
+                  {value: 'LOCKED_TEMPORARY_UNLOCK_ALLOWED', caption: this.$t('Locked, temporary unlock allowed')},
+                  ...(this.allowTemporaryUnlock ? [{value: 'CMD_TEMPORARY_UNLOCK', caption: this.$t('Temporary unlock')}] : []),
+                ]
+              : []),
+          ];
+        }
+        return [
+          ...(supported('relayModeNotSetSupported') ? [{value: 'NOT_SET', caption: this.$t('Not set')}] : []),
+          ...(supported('relayModeStartSupported')
+            ? [
+                {value: 'START_ON', caption: this.$t('Start on')},
+                {value: 'START_OFF', caption: this.$t('Start off')},
+              ]
+            : []),
+          ...(supported('relayModeForcedSupported')
+            ? [
+                {value: 'FORCED_ON', caption: this.$t('Forced on')},
+                {value: 'FORCED_OFF', caption: this.$t('Forced off')},
+              ]
+            : []),
+          ...(supported('relayModeAutomaticSupported') ? [{value: 'AUTOMATIC', caption: this.$t('Automatic')}] : []),
+        ];
+      },
     },
     watch: {
       subject(newSubject, oldSubject) {
@@ -224,6 +278,18 @@
         return faCheck;
       },
       actionCaption,
+      modeChanged() {
+        delete this.param.durationSec;
+        this.paramsChanged();
+      },
+      modeDurationChanged(value) {
+        if (value === '') {
+          delete this.param.durationSec;
+        } else {
+          this.param.durationSec = Number(value);
+        }
+        this.paramsChanged();
+      },
       changeAction(action) {
         if (this.isDisabled) {
           return;

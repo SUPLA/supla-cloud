@@ -42,6 +42,7 @@ namespace App\Enums;
  * @method static ChannelFlags RELAY_MODE_AUTOMATIC_SUPPORTED()
  * @method static ChannelFlags RELAY_MODE_NOT_SET_SUPPORTED()
  * @method static ChannelFlags BUTTON_TEMPORARY_UNLOCK_SUPPORTED()
+ * @method static ChannelFlags WEEKLY_SCHEDULE()
  */
 final class ChannelFlags extends ChannelBits {
     /** @see https://github.com/SUPLA/supla-core/blob/ffa56e4579812c50ca15202c698d0c1d363a0258/supla-common/proto.h#L458 */
@@ -76,4 +77,5 @@ final class ChannelFlags extends ChannelBits {
     const RELAY_MODE_AUTOMATIC_SUPPORTED = 0x800000000;
     const RELAY_MODE_NOT_SET_SUPPORTED = 0x1000000000;
     const BUTTON_TEMPORARY_UNLOCK_SUPPORTED = 0x2000000000;
+    const WEEKLY_SCHEDULE = 0x10000000;
 }

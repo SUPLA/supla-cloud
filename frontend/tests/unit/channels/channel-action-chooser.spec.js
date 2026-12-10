@@ -209,4 +209,25 @@ describe('ChannelActionChooser', () => {
       expect(action).toEqual({id: ChannelFunctionAction.TURN_OFF_WITH_DURATION, param: {}});
     });
   });
+
+  it('edits AT mode parameters and filters unsupported options', async () => {
+    const subject = {
+      ...GATEWAY,
+      possibleActions: [{id: ChannelFunctionAction.SET_AT_PARAMETERS, name: 'SET_AT_PARAMETERS', caption: 'Set action trigger parameters'}],
+      config: {buttonTemporaryUnlockSupported: true},
+    };
+    const wrapper = mount(ChannelActionChooser, {
+      propsData: {subject, value: {id: ChannelFunctionAction.SET_AT_PARAMETERS, param: {mode: 'LOCKED'}}},
+    });
+    await wrapper.vm.$nextTick();
+    await wrapper.find('select').setValue('CMD_TEMPORARY_UNLOCK');
+    await wrapper.find('input[type=number]').setValue('64800');
+    expect(wrapper.vm.modelValue.param).toEqual({mode: 'CMD_TEMPORARY_UNLOCK', durationSec: 64800});
+    await wrapper.find('select').setValue('LOCKED');
+    expect(wrapper.vm.modelValue.param).toEqual({mode: 'LOCKED'});
+    await wrapper.setProps({allowTemporaryUnlock: false});
+    expect(wrapper.find('option[value=CMD_TEMPORARY_UNLOCK]').exists()).toBe(false);
+    await wrapper.setProps({subject: {...subject, config: {buttonTemporaryUnlockSupported: false}}});
+    expect(wrapper.find('option[value=LOCKED_TEMPORARY_UNLOCK_ALLOWED]').exists()).toBe(false);
+  });
 });

@@ -371,28 +371,7 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
      * @return ChannelFunctionAction[]
      */
     public function getPossibleActions(): array {
-        $actions = $this->getFunction()->getDefaultPossibleActions();
-        $stepByStepChannels = [
-            ChannelFunction::CONTROLLINGTHEROLLERSHUTTER,
-            ChannelFunction::CONTROLLINGTHEROOFWINDOW,
-            ChannelFunction::CONTROLLINGTHEFACADEBLIND,
-            ChannelFunction::TERRACE_AWNING,
-            ChannelFunction::PROJECTOR_SCREEN,
-            ChannelFunction::CURTAIN,
-            ChannelFunction::ROLLER_GARAGE_DOOR,
-            ChannelFunction::VERTICAL_BLIND,
-        ];
-        if (
-            in_array($this->function, $stepByStepChannels)
-            && ChannelFlags::ROLLER_SHUTTER_STEP_BY_STEP_ACTIONS()->isSupported($this->getFlags())
-        ) {
-            $actions = array_merge($actions, [
-                ChannelFunctionAction::UP_OR_STOP()->withFunctionCaption($this->function),
-                ChannelFunctionAction::DOWN_OR_STOP()->withFunctionCaption($this->function),
-                ChannelFunctionAction::STEP_BY_STEP()->withFunctionCaption($this->function),
-            ]);
-        }
-        return $actions;
+        return ChannelFunctionAction::forChannel($this);
     }
 
     public function getParam(int $paramNo): int {

@@ -140,6 +140,27 @@ class SuplaServerMockTest extends TestCase {
         $this->assertContains('GET-CHAR-VALUE:111,222,333', SuplaServerMock::$executedCommands);
     }
 
+    public function testModeActionCommands(): void {
+        foreach (
+            [
+                'ACTION-SET-AT-PARAMETERS:111,222,333,1',
+                'ACTION-SET-AT-PARAMETERS:111,222,333,7,64800',
+                'ACTION-SET-RELAY-PARAMETERS:111,222,333,5',
+                'ACTION-SET-RELAY-PARAMETERS:111,222,333,1,GOOGLE-REQUEST-ID=YWJj',
+            ] as $command
+        ) {
+            $this->assertSame('OK:HURRA', $this->server->executeCommand($command));
+            $this->assertContains($command, SuplaServerMock::$executedCommands);
+        }
+        SuplaServerMock::mockResponse('^ACTION-SET-AT-PARAMETERS:', "ERROR:333\n");
+        $this->assertSame("ERROR:333\n", $this->server->executeCommand('ACTION-SET-AT-PARAMETERS:111,222,333,7'));
+        foreach (['PROGRAM', 'MANUAL'] as $mode) {
+            $command = "ACTION-SWITCH-TO-$mode-MODE:111,222,333";
+            $this->assertSame('OK:HURRA', $this->server->executeCommand($command));
+            $this->assertContains($command, SuplaServerMock::$executedCommands);
+        }
+    }
+
     public function testCommandsWithinTransaction() {
         $this->server->postponeUserAction('ON-WHATEVER', [], $this->user);
         $this->assertEmpty(SuplaServerMock::$executedCommands);

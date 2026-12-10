@@ -5,6 +5,7 @@ namespace App\Serialization\RequestFiller;
 use App\Entity\ActionableSubject;
 use App\Entity\EntityUtils;
 use App\Entity\Main\PushNotification;
+use App\Entity\Main\IODeviceChannel;
 use App\Entity\Main\User;
 use App\Enums\ActionableSubjectType;
 use App\Enums\ChannelFunctionAction;
@@ -69,7 +70,11 @@ class SubjectActionFiller {
         Assertion::keyExists($data, 'subjectId', 'You must set subjectId for reaction.');
         /** @var ActionableSubject $subject */
         $subject = $this->subjectRepository->findForUser($user, $data['subjectType'], $data['subjectId']);
-        Assertion::true($subject->getFunction()->isOutput(), 'Cannot execute an action on this subject.');
+        Assertion::true(
+            $subject->getFunction()->isOutput()
+                || ($subject instanceof IODeviceChannel && $subject->getPossibleActions()),
+            'Cannot execute an action on this subject.'
+        );
         $action = ChannelFunctionAction::fromString($data['actionId']);
         $actionParam = $data['actionParam'] ?? [] ?: [];
         $actionParam = $this->channelActionExecutor->validateAndTransformActionParamsFromApi($subject, $action, $actionParam);

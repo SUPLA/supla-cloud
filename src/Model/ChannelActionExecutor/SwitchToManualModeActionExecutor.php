@@ -10,7 +10,8 @@ class SwitchToManualModeActionExecutor extends SwitchToProgramModeActionExecutor
     }
 
     public function execute(ActionableSubject $subject, array $actionParams = []) {
+        $this->validateAndTransformActionParamsFromApi($subject, $actionParams);
         $command = $subject->buildServerActionCommand('ACTION-SWITCH-TO-MANUAL-MODE');
-        $this->suplaServer->executeCommand($command);
+        $this->executeSwitchCommand($subject, $command);
     }
 }

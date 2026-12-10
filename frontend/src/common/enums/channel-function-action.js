@@ -33,6 +33,8 @@ const ChannelFunctionAction = Object.freeze({
   SWITCH_TO_MANUAL_MODE: 232,
   HVAC_SET_TEMPERATURES: 233,
   HVAC_SET_TEMPERATURE: 234,
+  SET_AT_PARAMETERS: 236,
+  SET_RELAY_PARAMETERS: 237,
 
   requiresParams(actionId) {
     return [
@@ -43,6 +45,8 @@ const ChannelFunctionAction = Object.freeze({
       ChannelFunctionAction.TURN_OFF_WITH_DURATION,
       ChannelFunctionAction.HVAC_SET_TEMPERATURE,
       ChannelFunctionAction.HVAC_SET_TEMPERATURES,
+      ChannelFunctionAction.SET_AT_PARAMETERS,
+      ChannelFunctionAction.SET_RELAY_PARAMETERS,
       ChannelFunctionAction.OPEN_PARTIALLY,
       ChannelFunctionAction.CLOSE_PARTIALLY,
       ChannelFunctionAction.COPY,
@@ -81,6 +85,14 @@ const ChannelFunctionAction = Object.freeze({
         return Number.isFinite(params.temperatureHeat) || Number.isFinite(params.temperatureCool);
       case ChannelFunctionAction.HVAC_SET_TEMPERATURE:
         return Number.isFinite(params.temperature);
+      case ChannelFunctionAction.SET_AT_PARAMETERS:
+        return (
+          ['NOT_SET', 'LOCKED', 'LOCKED_TEMPORARY_UNLOCK_ALLOWED', 'CMD_TEMPORARY_UNLOCK'].includes(params.mode) &&
+          (params.durationSec === undefined ||
+            (params.mode === 'CMD_TEMPORARY_UNLOCK' && Number.isInteger(params.durationSec) && params.durationSec >= 0 && params.durationSec <= 64800))
+        );
+      case ChannelFunctionAction.SET_RELAY_PARAMETERS:
+        return ['NOT_SET', 'START_ON', 'START_OFF', 'FORCED_ON', 'FORCED_OFF', 'AUTOMATIC'].includes(params.mode) && params.durationSec === undefined;
       default:
         return true;
     }

@@ -84,6 +84,7 @@ class DevicesFixture extends SuplaFixture {
         $suplanGate = $this->createDeviceSupLanGate($location);
         $this->createResourceAccessExamples($suplanGate, $hvac, $septic);
         $this->createDeviceModbus($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
+        $this->createDeviceModeActions($location);
         $this->createDevice('EMPTY DEVICE', $location, []);
         $device = $this->createEveryFunctionDevice($location, 'SECOND MEGA DEVICE');
         foreach ($this->faker->randomElements($device->getChannels(), 3) as $noFunctionChannel) {
@@ -127,6 +128,30 @@ class DevicesFixture extends SuplaFixture {
         $this->entityManager->persist($device);
         $this->entityManager->flush();
         return $device;
+    }
+
+    public function createDeviceModeActions(Location $location): IODevice {
+        return $this->createDevice('AT AND RELAY MODE ACTIONS', $location, [
+            [ChannelType::ACTION_TRIGGER, ChannelFunction::ACTION_TRIGGER, [
+                'caption' => 'Action trigger: all modes',
+                'flags' => Flags::BUTTON_MODE_SUPPORTED | Flags::BUTTON_TEMPORARY_UNLOCK_SUPPORTED | Flags::WEEKLY_SCHEDULE,
+            ]],
+            [ChannelType::ACTION_TRIGGER, ChannelFunction::ACTION_TRIGGER, [
+                'caption' => 'Action trigger: lock only',
+                'flags' => Flags::BUTTON_MODE_SUPPORTED,
+            ]],
+            [ChannelType::RELAY, ChannelFunction::POWERSWITCH, [
+                'caption' => 'Relay: all modes',
+                'funcList' => Functions::POWERSWITCH,
+                'flags' => Flags::RELAY_MODE_NOT_SET_SUPPORTED | Flags::RELAY_MODE_START_SUPPORTED
+                    | Flags::RELAY_MODE_FORCED_SUPPORTED | Flags::RELAY_MODE_AUTOMATIC_SUPPORTED | Flags::WEEKLY_SCHEDULE,
+            ]],
+            [ChannelType::RELAY, ChannelFunction::LIGHTSWITCH, [
+                'caption' => 'Relay: start modes',
+                'funcList' => Functions::LIGHTSWITCH,
+                'flags' => Flags::RELAY_MODE_START_SUPPORTED,
+            ]],
+        ]);
     }
 
     protected function createDeviceSonoff(Location $location): IODevice {

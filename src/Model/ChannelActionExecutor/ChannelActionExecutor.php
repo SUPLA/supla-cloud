@@ -22,7 +22,8 @@ use OpenApi\Spec as OAS;
         new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsRgbw'),
         new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsCopy'),
         new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsSend'),
-        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsDuration')
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsDuration'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelActionParamsMode')
     ]
 )]
 class ChannelActionExecutor {
@@ -44,9 +45,12 @@ class ChannelActionExecutor {
         $executor = $this->getExecutor($subject, $action);
         [$actionParams, $integrationsParams] = $this->groupActionParams($actionParams);
         $actionParams = $executor->validateAndTransformActionParamsFromApi($subject, $actionParams);
-        $this->processIntegrationParams($subject, $integrationsParams);
-        $executor->execute($subject, $actionParams);
-        $this->suplaServer->clearCommandContext();
+        try {
+            $this->processIntegrationParams($subject, $integrationsParams);
+            $executor->execute($subject, $actionParams);
+        } finally {
+            $this->suplaServer->clearCommandContext();
+        }
     }
 
     public function validateAndTransformActionParamsFromApi(

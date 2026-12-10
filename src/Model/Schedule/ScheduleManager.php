@@ -78,7 +78,8 @@ class ScheduleManager {
         $schedulableFunctions = $this->getFunctionsThatCanBeScheduled();
         $channels = $this->doctrine->getRepository(IODeviceChannel::class)->findBy(['user' => $user]);
         $schedulableChannels = array_filter($channels, function (IODeviceChannel $channel) use ($schedulableFunctions) {
-            return in_array($channel->getFunction()->getId(), $schedulableFunctions);
+            return in_array($channel->getFunction()->getId(), $schedulableFunctions)
+                || ($channel->getFunction()->getId() === ChannelFunction::ACTION_TRIGGER && $channel->getPossibleActions());
         });
         return $this->sortByFunctionNameAndCaption($schedulableChannels);
     }
@@ -191,6 +192,11 @@ class ScheduleManager {
                 $schedule->getSubject(),
                 new ChannelFunctionAction($configEntry['action']['id']),
                 $configEntry['action']['param'] ?? []
+            );
+            Assertion::false(
+                $action->getId() === ChannelFunctionAction::SET_AT_PARAMETERS
+                    && ($configEntry['action']['param']['mode'] ?? null) === 'CMD_TEMPORARY_UNLOCK',
+                'Temporary unlock is not supported in schedules.'
             );
             $this->schedulePlanner->validateCrontab($configEntry['crontab']);
         }

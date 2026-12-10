@@ -17,6 +17,8 @@
 
 namespace App\Enums;
 
+use App\Entity\Main\IODeviceChannel;
+use App\Model\ChannelActionExecutor\AtAndRelayModeActionSupport;
 use Assert\Assertion;
 use Cocur\Slugify\Slugify;
 use MyCLabs\Enum\Enum;
@@ -47,6 +49,8 @@ use OpenApi\Spec as OAS;
  * @method static ChannelFunctionAction SWITCH_TO_MANUAL_MODE()
  * @method static ChannelFunctionAction HVAC_SET_TEMPERATURES()
  * @method static ChannelFunctionAction HVAC_SET_TEMPERATURE()
+ * @method static ChannelFunctionAction SET_AT_PARAMETERS()
+ * @method static ChannelFunctionAction SET_RELAY_PARAMETERS()
  * @method static ChannelFunctionAction OPEN_CLOSE()
  * @method static ChannelFunctionAction STOP()
  * @method static ChannelFunctionAction TOGGLE()
@@ -101,6 +105,8 @@ final class ChannelFunctionAction extends Enum {
     const SWITCH_TO_MANUAL_MODE = 232;
     const HVAC_SET_TEMPERATURES = 233;
     const HVAC_SET_TEMPERATURE = 234;
+    const SET_AT_PARAMETERS = 236;
+    const SET_RELAY_PARAMETERS = 237;
 
     const COPY = 10100;
 
@@ -185,6 +191,51 @@ final class ChannelFunctionAction extends Enum {
         return $this->customCaption ?: self::captions()[$this->getValue()];
     }
 
+    /** @return ChannelFunctionAction[] */
+    public static function forChannel(IODeviceChannel $channel): array {
+        $actions = $channel->getFunction()->getDefaultPossibleActions();
+        $function = $channel->getFunction()->getId();
+        $flags = $channel->getFlags();
+        if ($function === ChannelFunction::ACTION_TRIGGER && ($flags & ChannelFlags::BUTTON_MODE_SUPPORTED)) {
+            $actions[] = self::SET_AT_PARAMETERS();
+        }
+        if (
+            in_array($function, AtAndRelayModeActionSupport::RELAY_FUNCTIONS, true)
+            && ($flags & AtAndRelayModeActionSupport::relayFlags())
+        ) {
+            $actions[] = self::SET_RELAY_PARAMETERS();
+        }
+        if (
+            ($function === ChannelFunction::ACTION_TRIGGER
+            || in_array($function, AtAndRelayModeActionSupport::RELAY_FUNCTIONS, true))
+            && ($flags & ChannelFlags::WEEKLY_SCHEDULE)
+        ) {
+            $actions[] = self::SWITCH_TO_PROGRAM_MODE();
+            $actions[] = self::SWITCH_TO_MANUAL_MODE();
+        }
+        $stepByStepChannels = [
+            ChannelFunction::CONTROLLINGTHEROLLERSHUTTER,
+            ChannelFunction::CONTROLLINGTHEROOFWINDOW,
+            ChannelFunction::CONTROLLINGTHEFACADEBLIND,
+            ChannelFunction::TERRACE_AWNING,
+            ChannelFunction::PROJECTOR_SCREEN,
+            ChannelFunction::CURTAIN,
+            ChannelFunction::ROLLER_GARAGE_DOOR,
+            ChannelFunction::VERTICAL_BLIND,
+        ];
+        if (
+            in_array($function, $stepByStepChannels)
+            && ChannelFlags::ROLLER_SHUTTER_STEP_BY_STEP_ACTIONS()->isSupported($flags)
+        ) {
+            $actions = array_merge($actions, [
+                self::UP_OR_STOP()->withFunctionCaption($function),
+                self::DOWN_OR_STOP()->withFunctionCaption($function),
+                self::STEP_BY_STEP()->withFunctionCaption($function),
+            ]);
+        }
+        return $actions;
+    }
+
     public static function captions(): array {
         return [
             self::VOID => 'Noop', // i18n
@@ -223,6 +274,8 @@ final class ChannelFunctionAction extends Enum {
             self::SWITCH_TO_MANUAL_MODE => 'Switch to manual mode', // i18n
             self::HVAC_SET_TEMPERATURES => 'Adjust temperatures', // i18n
             self::HVAC_SET_TEMPERATURE => 'Adjust temperature', // i18n
+            self::SET_AT_PARAMETERS => 'Set action trigger parameters', // i18n
+            self::SET_RELAY_PARAMETERS => 'Set relay parameters', // i18n
         ];
     }
 
