@@ -25,8 +25,8 @@ use OpenApi\Spec as OAS;
         'userInterfaceConstraints' => new OAS\Schema(type: 'object', properties: ['minAllowedTemperatureSetpoint' => OAS\Type::Number, 'maxAllowedTemperatureSetpoint' => OAS\Type::Number]),
         'homeScreenContentAvailable' => OAS\Type::String,
         'firmwareUpdatePolicy' => OAS\Type::String,
-        'inputActivation' => new OAS\Schema(type: 'string', enum: ['GND', 'VCC', 'GND_OR_VCC'], description: 'Optional device input activation mode. Only modes reported in inputActivationAvailable can be selected.'),
-        'inputActivationAvailable' => new OAS\Schema(type: 'array', readOnly: true, description: 'Optional device-reported modes. Missing or empty means editing is unavailable.', items: new OAS\Schema\Items(type: 'string', enum: ['GND', 'VCC', 'GND_OR_VCC'])),
+        'inputActivation' => new OAS\Schema(type: 'string', description: 'Optional device input activation mode. Only modes reported in inputActivationAvailable can be selected.'),
+        'inputActivationAvailable' => new OAS\Schema(type: 'array', readOnly: true, description: 'Optional device-reported modes.', items: new OAS\Schema\Items(type: 'string', enum: ['GND', 'VCC', 'GND_OR_VCC'])),
         'thermalProtection' => new OAS\Schema(
             type: 'object',
             description: 'Optional; present when reported by the device.',
