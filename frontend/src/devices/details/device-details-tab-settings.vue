@@ -55,6 +55,7 @@
   import FormButton from '@/common/gui/FormButton.vue';
   import DeviceDetailsTabSettingsUpdates from '@/devices/details/device-details-tab-settings-updates.vue';
   import DeviceDetailsTabSettingsDatetime from '@/devices/details/device-details-tab-settings-datetime.vue';
+  import DeviceDetailsTabSettingsThermalProtection from '@/devices/details/device-details-tab-settings-thermal-protection.vue';
 
   const props = defineProps({device: Object});
   const emit = defineEmits(['pending-change']);
@@ -88,6 +89,11 @@
       title: 'Device date and time', // i18n
       component: DeviceDetailsTabSettingsDatetime,
       show: props.device.config?.automaticTimeSync !== undefined,
+    },
+    {
+      title: 'Thermal protection', // i18n
+      component: DeviceDetailsTabSettingsThermalProtection,
+      show: props.device.config?.thermalProtection !== undefined,
     },
   ];
 

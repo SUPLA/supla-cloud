@@ -458,6 +458,7 @@ Enable generic cooler temperature control: Włącz kontrolę temperatury źród�
 Enable generic heater temperature control: Włącz kontrolę temperatury źródła ciepła
 Enable power status LED: Włącz diodę statusu zasilania
 Enable support for OCR readings for this channel: Włącz wsparcie dla odczytów OCR dla tego kanału
+Enable thermal protection: Włącz ochronę termiczną
 Enable water temperature control: Włącz kontrolę temperatury wody
 Enabled: Włączone
 Enabled phases: Aktywne fazy
@@ -1208,6 +1209,8 @@ The thermostat will not work if the main thermometer is not set.: Główny termo
 The valve cannot be opened via a direct link or via API once it has been closed manually. To resume control, open the valve manually.: Zawór nie może zostać otwarty za pomocą linku bezpośredniego bądź za pośrednictwem API, gdy został zamknięty manualnie. Aby wznowić sterowanie otwórz zawór ręcznie.
 The valve will not be opened if it was closed manually or remotely, which might could been caused by flooding.: Zawór nie zostanie otwarty jeśli został zamknięty manualnie lub radiowo co mogło być związane z zalaniem.
 There are no more channels you can add to this group: Nie ma innych kanałów, które można by dodać do tej grupy
+Thermal protection: Ochrona termiczna
+Thermal protection threshold: Próg ochrony termicznej
 Thermometer: Termometr
 Thermometer error: Błąd termometru
 Thermometers configuration: Konfiguracja termometrów

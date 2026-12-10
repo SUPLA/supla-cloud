@@ -37,6 +37,16 @@ use Symfony\Component\Config\Definition\Processor;
  *   ),
  *   @OA\Property(property="homeScreenContentAvailable", type="string"),
  *   @OA\Property(property="firmwareUpdatePolicy", type="string"),
+ *   @OA\Property(property="thermalProtection", type="object", description="Optional; present when reported by the device.",
+ *     @OA\Property(property="threshold", type="number", description="Threshold in °C, stored with 0.1°C precision."),
+ *     @OA\Property(property="enabled", type="boolean"),
+ *   ),
+ *   @OA\Property(property="thermalProtectionConstraints", type="object", readOnly=true,
+ *     description="Optional device-reported limits; editing is unavailable if absent or inconsistent.",
+ *     @OA\Property(property="minThreshold", type="number", readOnly=true, description="Minimum in °C."),
+ *     @OA\Property(property="maxThreshold", type="number", readOnly=true, description="Maximum in °C."),
+ *     @OA\Property(property="disableAllowed", type="boolean", readOnly=true),
+ *   ),
  * )
  */
 readonly class IODeviceConfigTranslator {
@@ -46,6 +56,16 @@ readonly class IODeviceConfigTranslator {
     public function getConfig(IODevice $device): array {
         $config = $device->getUserConfig();
         $props = $device->getProperties();
+        if (array_key_exists('thermalProtection', $config)) {
+            $thermal = $config['thermalProtection'];
+            $constraints = $this->getThermalProtectionConstraints($device);
+            if ($constraints !== null) {
+                $config['thermalProtection']['threshold'] = NumberUtils::maximumDecimalPrecision($thermal['threshold'] / 10);
+                $config['thermalProtectionConstraints'] = $constraints;
+            } else {
+                unset($config['thermalProtection']);
+            }
+        }
         if ($props['homeScreenContentAvailable'] ?? false) {
             $config['homeScreenContentAvailable'] = $props['homeScreenContentAvailable'];
         }
@@ -92,6 +112,19 @@ readonly class IODeviceConfigTranslator {
 
     public function setConfig(IODevice $device, array $config): void {
         $currentConfig = $this->getConfig($device);
+        if (array_key_exists('thermalProtectionConstraints', $config)) {
+            Assertion::true(
+                isset($currentConfig['thermalProtectionConstraints'])
+                    && $config['thermalProtectionConstraints'] == $currentConfig['thermalProtectionConstraints'],
+                'Thermal protection constraints are read-only.'
+            );
+            unset($config['thermalProtectionConstraints']);
+        }
+        if (array_key_exists('thermalProtection', $config) && !array_key_exists('thermalProtection', $currentConfig)) {
+            throw new \InvalidArgumentException(
+                'Thermal protection cannot be edited: device configuration or constraints are unavailable or inconsistent.'
+            );
+        }
         $config = array_diff_key($config, ['homeScreenContentAvailable' => '']);
         Assertion::allInArray(array_keys($config), array_keys($currentConfig));
         foreach ($config as $settingName => $value) {
@@ -144,6 +177,9 @@ readonly class IODeviceConfigTranslator {
             if ($settingName === 'automaticTimeSync') {
                 Assert::that($value, null, 'automaticTimeSync')->boolean();
             }
+            if ($settingName === 'thermalProtection') {
+                $value = $this->buildThermalProtectionConfig($device, $value);
+            }
             if ($settingName === 'firmwareUpdatePolicy') {
                 Assertion::inArray($value, ['DISABLED', 'SECURITY_ONLY', 'ALL_ENABLED', 'FORCED_OFF'], null, 'firmwareUpdatePolicy');
                 if ($value === 'FORCED_OFF') {
@@ -183,6 +219,48 @@ readonly class IODeviceConfigTranslator {
             }
             $device->setUserConfigValue($settingName, $value);
         }
+    }
+
+    private function getThermalProtectionConstraints(IODevice $device): ?array {
+        $thermal = $device->getUserConfig()['thermalProtection'] ?? null;
+        $props = $device->getProperties()['thermalProtection'] ?? null;
+        if (
+            !is_array($thermal) || !is_array($props)
+            || !is_int($thermal['threshold'] ?? null) || !is_bool($thermal['enabled'] ?? null)
+            || !is_int($props['minThreshold'] ?? null) || !is_int($props['maxThreshold'] ?? null)
+            || !is_bool($props['disableAllowed'] ?? null)
+            || $props['minThreshold'] > $props['maxThreshold']
+            || $thermal['threshold'] < $props['minThreshold'] || $thermal['threshold'] > $props['maxThreshold']
+            || (!$thermal['enabled'] && !$props['disableAllowed'])
+        ) {
+            return null;
+        }
+        return [
+            'minThreshold' => NumberUtils::maximumDecimalPrecision($props['minThreshold'] / 10),
+            'maxThreshold' => NumberUtils::maximumDecimalPrecision($props['maxThreshold'] / 10),
+            'disableAllowed' => $props['disableAllowed'],
+        ];
+    }
+
+    private function buildThermalProtectionConfig(IODevice $device, $value): array {
+        $constraints = $this->getThermalProtectionConstraints($device);
+        Assertion::notNull($constraints, 'Thermal protection cannot be edited: device configuration or constraints are incomplete or inconsistent.');
+        Assertion::isArray($value, 'Thermal protection must be an object.');
+        Assertion::allInArray(array_keys($value), ['threshold', 'enabled'], null, 'thermalProtection');
+        $result = $device->getUserConfig()['thermalProtection'];
+        if (array_key_exists('threshold', $value)) {
+            $threshold = $value['threshold'];
+            Assertion::true((is_int($threshold) || is_float($threshold)) && is_finite($threshold), 'Invalid thermal protection threshold.');
+            Assertion::greaterOrEqualThan($threshold, $constraints['minThreshold'], null, 'thermalProtection.threshold');
+            Assertion::lessOrEqualThan($threshold, $constraints['maxThreshold'], null, 'thermalProtection.threshold');
+            $result['threshold'] = (int) round($threshold * 10);
+        }
+        if (array_key_exists('enabled', $value)) {
+            Assertion::boolean($value['enabled'], null, 'thermalProtection.enabled');
+            Assertion::true($value['enabled'] || $constraints['disableAllowed'], 'Disabling thermal protection is not allowed.');
+            $result['enabled'] = $value['enabled'];
+        }
+        return $result;
     }
 
     private function getUserInterfaceConstraints(IODevice $device): array {

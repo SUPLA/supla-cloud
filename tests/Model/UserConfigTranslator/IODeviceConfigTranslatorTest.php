@@ -261,4 +261,101 @@ class IODeviceConfigTranslatorTest extends TestCase {
         $this->assertEquals('RTU', $config['modbus']['serialConfig']['mode']);
         $this->assertEquals(666, $config['modbus']['serialConfig']['baudrate']);
     }
+
+    private function thermalDevice(array $thermal = ['threshold' => 210, 'enabled' => true], array $properties = [
+        'minThreshold' => 50,
+        'maxThreshold' => 300,
+        'disableAllowed' => true,
+    ]): IODevice {
+        $device = new IODevice();
+        $device->setUserConfig(['thermalProtection' => $thermal, 'buttonVolume' => 20]);
+        EntityUtils::setField($device, 'properties', json_encode(['thermalProtection' => $properties]));
+        return $device;
+    }
+
+    public function testThermalProtectionConversionAndPartialUpdates() {
+        $device = $this->thermalDevice();
+        $config = $this->translator->getConfig($device);
+        $this->assertEquals(['threshold' => 21, 'enabled' => true], $config['thermalProtection']);
+        $this->assertEquals(['minThreshold' => 5, 'maxThreshold' => 30, 'disableAllowed' => true], $config['thermalProtectionConstraints']);
+        $this->translator->setConfig($device, ['thermalProtection' => ['threshold' => 21.26]]);
+        $this->assertSame(['threshold' => 213, 'enabled' => true], $device->getUserConfigValue('thermalProtection'));
+        $this->assertEquals(21.3, $this->translator->getConfig($device)['thermalProtection']['threshold']);
+        $this->translator->setConfig($device, ['thermalProtection' => ['enabled' => false]]);
+        $this->assertSame(['threshold' => 213, 'enabled' => false], $device->getUserConfigValue('thermalProtection'));
+        $this->translator->setConfig($device, ['thermalProtection' => ['enabled' => true]]);
+        $this->assertTrue($device->getUserConfigValue('thermalProtection')['enabled']);
+    }
+
+    /** @dataProvider validThermalThresholds */
+    public function testThermalThresholdBounds($threshold, $expected) {
+        $device = $this->thermalDevice();
+        $this->translator->setConfig($device, ['thermalProtection' => ['threshold' => $threshold]]);
+        $this->assertSame($expected, $device->getUserConfigValue('thermalProtection')['threshold']);
+    }
+
+    public static function validThermalThresholds() {
+        return [[5, 50], [30, 300], [21.2, 212]];
+    }
+
+    /** @dataProvider invalidThermalUpdates */
+    public function testInvalidThermalUpdates($value) {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($this->thermalDevice(), ['thermalProtection' => $value]);
+    }
+
+    public static function invalidThermalUpdates() {
+        return [
+            [['threshold' => 4.99]], [['threshold' => 30.01]], [['threshold' => '21']],
+            [['threshold' => null]], [['threshold' => NAN]], [['threshold' => INF]],
+            [['threshold' => []]], [['enabled' => 0]], [['minThreshold' => 0]],
+            [['maxThreshold' => 100]], [['disableAllowed' => true]], [false],
+        ];
+    }
+
+    public function testCannotDisableThermalProtection() {
+        $device = $this->thermalDevice(properties: ['minThreshold' => 50, 'maxThreshold' => 300, 'disableAllowed' => false]);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($device, ['thermalProtection' => ['enabled' => false]]);
+    }
+
+    public function testCannotModifyThermalConstraints() {
+        $device = $this->thermalDevice();
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($device, ['thermalProtectionConstraints' => ['minThreshold' => 0]]);
+    }
+
+    public function testFullConfigRoundTripKeepsReadOnlyConstraintsOutOfStoredConfig() {
+        $device = $this->thermalDevice();
+        $config = $this->translator->getConfig($device);
+        $this->translator->setConfig($device, $config);
+        $this->assertArrayNotHasKey('thermalProtectionConstraints', $device->getUserConfig());
+        $this->assertSame(['threshold' => 210, 'enabled' => true], $device->getUserConfigValue('thermalProtection'));
+    }
+
+    /** @dataProvider incompleteThermalCapabilities */
+    public function testIncompleteThermalCapabilitiesAreHiddenAndCannotBeChanged(array $thermal, array $properties) {
+        $device = $this->thermalDevice($thermal, $properties);
+        $this->assertArrayNotHasKey('thermalProtection', $this->translator->getConfig($device));
+        $this->translator->setConfig($device, ['buttonVolume' => 30]);
+        $this->assertSame(30, $device->getUserConfigValue('buttonVolume'));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($device, ['thermalProtection' => ['enabled' => true]]);
+    }
+
+    public static function incompleteThermalCapabilities() {
+        return [
+            [['threshold' => 210, 'enabled' => true], ['minThreshold' => 50, 'disableAllowed' => true]],
+            [['threshold' => 210, 'enabled' => true], ['minThreshold' => 300, 'maxThreshold' => 200, 'disableAllowed' => true]],
+            [['threshold' => 210, 'enabled' => false], ['minThreshold' => 50, 'maxThreshold' => 300, 'disableAllowed' => false]],
+            [['enabled' => true], ['minThreshold' => 50, 'maxThreshold' => 300, 'disableAllowed' => true]],
+        ];
+    }
+
+    public function testUnsupportedThermalProtectionIsNotExposedOrWritable() {
+        $device = new IODevice();
+        $this->assertArrayNotHasKey('thermalProtection', $this->translator->getConfig($device));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->translator->setConfig($device, ['thermalProtection' => ['enabled' => true]]);
+    }
 }

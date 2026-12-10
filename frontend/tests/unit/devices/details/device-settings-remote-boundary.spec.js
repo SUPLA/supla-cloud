@@ -5,6 +5,7 @@ import {devicesApi} from '@/api/devices-api';
 import {useDevicesStore} from '@/stores/devices-store';
 import DeviceDetailsTab from '@/devices/details/device-details-tab.vue';
 import DeviceDetailsTabBasicSettings from '@/devices/details/device-details-tab-basic-settings.vue';
+import DeviceDetailsTabSettings from '@/devices/details/device-details-tab-settings.vue';
 
 vi.mock('@/api/api.js', () => ({api: {patch: vi.fn()}}));
 vi.mock('@/api/devices-api', () => ({devicesApi: {update: vi.fn()}}));
@@ -77,5 +78,51 @@ describe('device settings and remote controls boundary', () => {
     await flushPromises();
     expect(devicesApi.update).toHaveBeenCalledOnce();
     expect(restartButton().element.disabled).toBe(false);
+  });
+
+  it('hides thermal protection on unsupported devices', () => {
+    const wrapper = mount(DeviceDetailsTabSettings, {
+      props: {device},
+      global: {
+        plugins: [pinia],
+        mocks: {$t: (value) => value},
+        stubs: {DeviceDetailsTabBasicSettings: true, AccordionRoot: {template: '<div><slot /></div>'}},
+      },
+    });
+    expect(wrapper.text()).not.toContain('Thermal protection');
+  });
+
+  it('saves thermal protection and retains pending changes after an API error', async () => {
+    const thermalDevice = {
+      ...device,
+      config: {
+        thermalProtection: {threshold: 21, enabled: true},
+        thermalProtectionConstraints: {minThreshold: 5, maxThreshold: 30, disableAllowed: true},
+      },
+    };
+    useDevicesStore().all[device.id] = thermalDevice;
+    const wrapper = mount(DeviceDetailsTabSettings, {
+      props: {device: thermalDevice},
+      global: {
+        plugins: [pinia],
+        mocks: {$t: (value) => value},
+        stubs: {
+          DeviceDetailsTabBasicSettings: true,
+          AccordionRoot: {template: '<div><slot /></div>'},
+          AccordionItem: {template: '<div><slot /></div>'},
+          TransitionExpand: {template: '<div><slot /></div>'},
+        },
+      },
+    });
+    await wrapper.get('input[type=number]').setValue(22);
+    devicesApi.update.mockRejectedValueOnce({status: 400});
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Save changes');
+    expect(devicesApi.update.mock.calls[0][1].config.thermalProtection.threshold).toBe(22);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(devicesApi.update).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain('Save changes');
   });
 });

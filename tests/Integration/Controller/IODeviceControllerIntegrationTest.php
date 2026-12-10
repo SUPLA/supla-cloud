@@ -843,6 +843,39 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
         return $anotherDevice->getId();
     }
 
+    public function testThermalProtectionApiRoundTripAndRestrictions() {
+        $this->device->setUserConfigValue('thermalProtection', ['threshold' => 210, 'enabled' => true]);
+        EntityUtils::setField($this->device, 'properties', json_encode([
+            'thermalProtection' => ['minThreshold' => 50, 'maxThreshold' => 300, 'disableAllowed' => false],
+        ]));
+        $this->getEntityManager()->flush();
+        $client = $this->createAuthenticatedClient();
+        $url = '/api/iodevices/' . $this->device->getId();
+        $client->apiRequestV3('GET', $url);
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertEquals(['threshold' => 21, 'enabled' => true], $body['config']['thermalProtection']);
+        $this->assertEquals(5, $body['config']['thermalProtectionConstraints']['minThreshold']);
+        $client->apiRequestV3('PUT', $url . '?safe=false', ['config' => ['thermalProtection' => ['threshold' => 22.5]]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $device = $this->freshEntity($this->device);
+        $this->assertSame(['threshold' => 225, 'enabled' => true], $device->getUserConfigValue('thermalProtection'));
+        $this->assertSuplaCommandExecuted('USER-ON-DEVICE-CONFIG-CHANGED:1,' . $device->getId());
+        $client->apiRequestV3('PUT', $url . '?safe=false', ['config' => ['thermalProtection' => ['enabled' => false]]]);
+        $this->assertStatusCode(400, $client->getResponse());
+        $client->apiRequestV3('PUT', $url . '?safe=false', ['config' => ['thermalProtectionConstraints' => ['minThreshold' => 0]]]);
+        $this->assertStatusCode(400, $client->getResponse());
+    }
+
+    public function testCannotChangeAnotherUsersThermalProtection() {
+        $otherUser = $this->createConfirmedUser('thermal-other@supla.org');
+        $client = $this->createAuthenticatedClient($otherUser->getUsername());
+        $client->apiRequestV3('PUT', '/api/iodevices/' . $this->device->getId() . '?safe=false', [
+            'config' => ['thermalProtection' => ['threshold' => 22]],
+        ]);
+        $this->assertStatusCode(404, $client->getResponse());
+    }
+
     /** @depends testUpdatingConfigWithComparison */
     public function testCantUpdateWithoutConfigBefore(int $deviceId) {
         $client = $this->createAuthenticatedClient();

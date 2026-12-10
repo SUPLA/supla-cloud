@@ -487,11 +487,13 @@ class DevicesFixture extends SuplaFixture {
                 'powerStatusLed' => 'DISABLED',
                 'homeScreen' => ['content' => 'TEMPERATURE', 'offDelay' => 0, 'offDelayType' => 'ALWAYS_ENABLED'],
                 'firmwareUpdatePolicy' => 'DISABLED',
+                'thermalProtection' => ['threshold' => 650, 'enabled' => true],
             ]),
             'properties' => json_encode([
                 'homeScreenContentAvailable' => [
                     'NONE', 'TEMPERATURE', 'HUMIDITY', 'TIME', 'TIME_DATE', 'TEMPERATURE_TIME', 'MAIN_AND_AUX_TEMPERATURE',
                 ],
+                'thermalProtection' => ['minThreshold' => 400, 'maxThreshold' => 900, 'disableAllowed' => true],
             ]),
             'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION | IoDeviceFlags::SUPLAN_SUPPORTED,
         ]);
