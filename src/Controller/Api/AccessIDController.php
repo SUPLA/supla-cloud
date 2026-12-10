@@ -266,7 +266,7 @@ class AccessIDController extends RestController {
             }
         }
         if ($requestData->has('activeHours')) {
-            $activeHours = $requestData->get('activeHours');
+            $activeHours = $requestData->all()['activeHours'];
             if ($activeHours) {
                 Assertion::isArray($activeHours);
                 $accessId->setActiveHours($activeHours);
