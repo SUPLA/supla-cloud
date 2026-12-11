@@ -11,12 +11,15 @@
 namespace App\Tests\Integration\Auth;
 
 use App\Auth\MappedApiClientResolver;
+use App\Entity\Main\AuditEntry;
 use App\Entity\Main\OAuth\AccessToken;
 use App\Entity\Main\OAuth\ApiClient;
 use App\Entity\Main\OAuth\ApiClientAuthorization;
 use App\Entity\Main\OAuth\AuthCode;
 use App\Entity\Main\User;
 use App\Enums\ApiClientType;
+use App\Enums\AuditedEvent;
+use App\Enums\AuthenticationFailureReason;
 use App\Exception\ApiException;
 use App\Supla\SuplaAutodiscoverMock;
 use App\Supla\SuplaServerMock;
@@ -446,6 +449,24 @@ class InternalOAuthAuthorizationIntegrationTest extends IntegrationTestCase {
         $this->assertCount(0, $this->getDoctrine()->getRepository(ApiClientAuthorization::class)->findAll());
     }
 
+    public function testUnknownUserCannotAuthorizeAndReceivesInvalidCredentials(): void {
+        $client = $this->createHttpsClient(false);
+        $client->apiRequest('POST', '/api/internal/oauth/authorize', $this->authorizationRequest([
+            'username' => 'unknown@supla.org',
+        ]), [], [], ['HTTP_SUPLA-Broker-Token' => 'Bearer BROKER']);
+
+        $this->assertStatusCode(401, $client->getResponse());
+        $this->assertSame(['outcome' => 'error', 'errorCode' => 'invalid_credentials'], $client->getResponseBody());
+        $this->assertCount(0, $this->getDoctrine()->getRepository(AuthCode::class)->findAll());
+        $this->assertCount(0, $this->getDoctrine()->getRepository(ApiClientAuthorization::class)->findAll());
+        $entries = $this->getDoctrine()->getRepository(AuditEntry::class)->findAll();
+        $entry = end($entries);
+        $this->assertSame(AuditedEvent::AUTHENTICATION_FAILURE, $entry->getEvent()->getValue());
+        $this->assertSame(AuthenticationFailureReason::NOT_EXISTS, $entry->getIntParam());
+        $this->assertSame('unknown@supla.org', $entry->getTextParam());
+        $this->assertNull($entry->getUser());
+    }
+
     public function testUnsupportedScopeReturnsStructuredErrorWithValidatedCallback(): void {
         $client = $this->createHttpsClient(false);
         $client->apiRequest('POST', '/api/internal/oauth/authorize', $this->authorizationRequest([
@@ -627,6 +648,26 @@ class InternalOAuthAuthorizationIntegrationTest extends IntegrationTestCase {
         $this->assertSame(['outcome' => 'error', 'errorCode' => 'disabled'], $client->getResponseBody());
         $this->assertCount(0, $this->getDoctrine()->getRepository(AuthCode::class)->findAll());
         $this->assertCount(1, $this->getDoctrine()->getRepository(ApiClientAuthorization::class)->findAll());
+    }
+
+    public function testLockedUserTargetTokenIsRejected(): void {
+        $this->user->addApiClientAuthorization($this->oauthClient, 'account_r offline_access');
+        $this->persist($this->user);
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $client = $this->createHttpsClient(false);
+            $client->apiRequest('POST', '/api/internal/oauth/authorize', $this->authorizationRequest([
+                'password' => 'incorrect',
+            ]), [], [], ['HTTP_SUPLA-Broker-Token' => 'Bearer BROKER']);
+            $this->assertStatusCode(401, $client->getResponse());
+        }
+
+        $client = $this->createHttpsClient(false);
+        $client->apiRequest('POST', '/api/internal/oauth/authorize', $this->targetTokenRequest(), [], [], [
+            'HTTP_SUPLA-Broker-Token' => 'Bearer BROKER',
+        ]);
+        $this->assertStatusCode(429, $client->getResponse());
+        $this->assertSame(['outcome' => 'error', 'errorCode' => 'locked'], $client->getResponseBody());
+        $this->assertCount(0, $this->getDoctrine()->getRepository(AuthCode::class)->findAll());
     }
 
     public function testDisabledUserCannotGrantEvenWithCorrectPassword(): void {

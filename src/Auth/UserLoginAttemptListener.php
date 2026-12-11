@@ -25,8 +25,6 @@ use App\Repository\UserRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Security\Core\Event\AuthenticationFailureEvent;
-use Symfony\Component\Security\Http\Event\InteractiveLoginEvent;
 
 class UserLoginAttemptListener {
     use AuditAware;
@@ -73,15 +71,5 @@ class UserLoginAttemptListener {
         if ($user && $user->isEnabled() && $entry->getIntParam() != AuthenticationFailureReason::BLOCKED) {
             $this->messageBus->dispatch(new FailedAuthAttemptNotification($user, $entry->getIpv4()));
         }
-    }
-
-    /* these two methods are called when authenticating to authorize an OAuth app */
-    public function onInteractiveAuthenticationSuccess(InteractiveLoginEvent $event) {
-        $this->onAuthenticationSuccess($event->getAuthenticationToken()->getUsername());
-    }
-
-    public function onInteractiveAuthenticationFailure(AuthenticationFailureEvent $event) {
-        $reason = AuthenticationFailureReason::fromException($event->getAuthenticationException());
-        $this->onAuthenticationFailure($event->getAuthenticationToken()->getUsername(), $reason);
     }
 }

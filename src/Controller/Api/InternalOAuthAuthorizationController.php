@@ -34,7 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Core\Exception\DisabledException;
 use Symfony\Component\Security\Core\Exception\LockedException;
-use Symfony\Component\Security\Core\Exception\UsernameNotFoundException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 
 class InternalOAuthAuthorizationController {
     private const AUTHORIZATION_PARAMETERS = ['client_id', 'redirect_uri', 'response_type', 'scope', 'state', 'code_challenge', 'code_challenge_method'];
@@ -265,7 +265,7 @@ class InternalOAuthAuthorizationController {
             return $this->error('locked', Response::HTTP_TOO_MANY_REQUESTS);
         } catch (DisabledException $e) {
             return $this->error('disabled', Response::HTTP_CONFLICT);
-        } catch (UsernameNotFoundException $e) {
+        } catch (UserNotFoundException $e) {
             return $this->error('invalid_credentials', Response::HTTP_UNAUTHORIZED);
         }
         if (!$user instanceof User) {
@@ -301,7 +301,7 @@ class InternalOAuthAuthorizationController {
             return $this->error('locked', Response::HTTP_TOO_MANY_REQUESTS);
         } catch (DisabledException $e) {
             return $this->error('disabled', Response::HTTP_CONFLICT);
-        } catch (UsernameNotFoundException $e) {
+        } catch (UserNotFoundException $e) {
             return $this->error('invalid_token', Response::HTTP_UNAUTHORIZED);
         }
         if (!$account instanceof User || $account->getId() !== $user->getId()) {
