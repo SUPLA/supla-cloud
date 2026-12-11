@@ -160,6 +160,7 @@ class OAuthAuthenticationIntegrationTest extends IntegrationTestCase {
         $this->assertStringContainsString('error=access_denied', $result['redirectUrl']);
         $this->assertStringContainsString('state=0', $result['redirectUrl']);
         $this->assertSame([], $this->getDoctrine()->getRepository(ApiClientAuthorization::class)->findBy(['apiClient' => $this->client]));
+        $this->assertSame([], $this->getDoctrine()->getRepository(AuthCode::class)->findByClient($this->client));
     }
 
     private function issueTokenBasedOnAuthCode($authCode = null, array $params = []) {
@@ -213,6 +214,46 @@ class OAuthAuthenticationIntegrationTest extends IntegrationTestCase {
 
         $response = $this->issueTokenBasedOnAuthCode($authCodes[0], ['code_verifier' => $verifier]);
         $this->assertArrayHasKey('access_token', $response);
+    }
+
+    public function testLocalS256AuthorizationCodeRejectsInvalidVerifiersAndReplay(): void {
+        $verifier = str_repeat('legacy_verifier_', 4);
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+        $browser = $this->makeOAuthAuthorizeRequest([
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+        ]);
+        $this->assertStatusCode(200, $browser->getResponse());
+        $result = json_decode($browser->getResponse()->getContent(), true);
+        parse_str(parse_url($result['redirectUrl'], PHP_URL_QUERY), $query);
+        $params = [
+            'grant_type' => 'authorization_code',
+            'client_id' => $this->client->getPublicId(),
+            'client_secret' => $this->client->getSecret(),
+            'redirect_uri' => 'https://unicorns.pl',
+            'code' => $query['code'],
+        ];
+        foreach ([null, str_repeat('wrong_verifier_', 4), 'short'] as $invalidVerifier) {
+            $tokenClient = $this->createInsulatedClient();
+            $request = $params;
+            if ($invalidVerifier !== null) {
+                $request['code_verifier'] = $invalidVerifier;
+            }
+            $tokenClient->apiRequest('POST', '/oauth/v2/token', $request);
+            $this->assertStatusCode(400, $tokenClient->getResponse());
+            $this->assertSame('invalid_grant', json_decode($tokenClient->getResponse()->getContent(), true)['error']);
+        }
+
+        $params['code_verifier'] = $verifier;
+        $tokenClient = $this->createInsulatedClient();
+        $tokenClient->apiRequest('POST', '/oauth/v2/token', $params);
+        $this->assertStatusCode(200, $tokenClient->getResponse());
+        $this->assertArrayHasKey('access_token', json_decode($tokenClient->getResponse()->getContent(), true));
+
+        $tokenClient = $this->createInsulatedClient();
+        $tokenClient->apiRequest('POST', '/oauth/v2/token', $params);
+        $this->assertStatusCode(400, $tokenClient->getResponse());
+        $this->assertSame('invalid_grant', json_decode($tokenClient->getResponse()->getContent(), true)['error']);
     }
 
     public function testErrorWhenWrongSecret() {
