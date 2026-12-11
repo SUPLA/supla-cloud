@@ -23,7 +23,7 @@ use Symfony\Component\Security\Core\Exception\AuthenticationServiceException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\Exception\DisabledException;
 use Symfony\Component\Security\Core\Exception\LockedException;
-use Symfony\Component\Security\Core\Exception\UsernameNotFoundException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 
 final class AuthenticationFailureReason extends Enum {
     const UNKNOWN = 0;
@@ -37,7 +37,7 @@ final class AuthenticationFailureReason extends Enum {
             $e = $e->getPrevious();
         }
         switch ($e !== null ? get_class($e) : self::class) {
-            case UsernameNotFoundException::class:
+            case UserNotFoundException::class:
                 return self::NOT_EXISTS();
             case BadCredentialsException::class:
                 return self::BAD_CREDENTIALS();

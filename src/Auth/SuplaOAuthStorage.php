@@ -40,7 +40,7 @@ use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\DisabledException;
 use Symfony\Component\Security\Core\Exception\LockedException;
-use Symfony\Component\Security\Core\Exception\UsernameNotFoundException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 class SuplaOAuthStorage extends OAuthStorage {
@@ -177,7 +177,7 @@ class SuplaOAuthStorage extends OAuthStorage {
         try {
             $this->userProvider->loadUserByIdentifier($username);
             $reason = AuthenticationFailureReason::BAD_CREDENTIALS();
-        } catch (UsernameNotFoundException $e) {
+        } catch (UserNotFoundException $e) {
             $reason = AuthenticationFailureReason::NOT_EXISTS();
         } catch (LockedException $e) {
             $reason = AuthenticationFailureReason::BLOCKED();
