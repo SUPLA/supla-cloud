@@ -390,6 +390,7 @@ class OAuthAuthenticationIntegrationTest extends IntegrationTestCase {
         $client->followRedirects();
         $client->apiRequest('POST', '/oauth/v2/token', $params);
         $this->assertStatusCode(400, $client->getResponse());
+        $this->useAnAccessToken($accessToken);
     }
 
     /**

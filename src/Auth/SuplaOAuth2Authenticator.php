@@ -30,7 +30,6 @@ use Symfony\Component\Security\Core\Exception\AccountStatusException;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
-use Symfony\Component\Security\Http\Authenticator\Passport\PassportInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
 use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
 
@@ -133,7 +132,7 @@ class SuplaOAuth2Authenticator extends Oauth2Authenticator {
         }
     }
 
-    public function createAuthenticatedToken(PassportInterface $passport, string $firewallName): TokenInterface {
+    public function createToken(Passport $passport, string $firewallName): TokenInterface {
         /** @var AccessToken|\App\Entity\Main\OAuth\AccessToken $accessToken */
         $accessToken = $passport->getAttribute('supla_oauth_access_token');
         $tokenString = $passport->getAttribute('supla_oauth_token_string');
