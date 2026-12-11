@@ -345,6 +345,7 @@ class OAuthBrokerAuthorizationIntegrationTest extends IntegrationTestCase {
                 $this->getEntityManager()->find(ApiClient::class, $clientId)
             );
         $this->assertSame('account_r', $authorization->getScope());
+        $this->assertSame([], $this->getDoctrine()->getRepository(AuthCode::class)->findByClient($oauthClient));
 
         $browser->request('POST', '/api/oauth/authorize', $authorizationRequest + ['password' => 'supla123']);
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
