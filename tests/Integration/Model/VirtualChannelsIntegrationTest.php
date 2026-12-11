@@ -154,7 +154,7 @@ class VirtualChannelsIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(2, $content['config']['virtualChannelConfig']['cityId']);
         $this->assertEquals('airCo', $content['config']['virtualChannelConfig']['weatherField']);
         $this->assertEquals(1, $this->getEntityManager()->getRepository(IODevice::class)->count([]));
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $config = $channelParamConfigTranslator->getConfig($this->freshChannelById($content['id']));
         $this->assertArrayNotHasKey('waitingForConfigInit', $config);
         $this->assertArrayHasKey('valueMultiplier', $config);

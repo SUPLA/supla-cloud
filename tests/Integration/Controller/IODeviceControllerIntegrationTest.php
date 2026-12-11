@@ -422,7 +422,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
 
     #[Depends('testSettingDeviceCfgPassword')]
     public function testPreventingToSetDevicePasswordFromApiClient(int $deviceId) {
-        $oauth = self::$container->get(SuplaOAuth2::class);
+        $oauth = self::getContainer()->get(SuplaOAuth2::class);
         $personalToken = $oauth->createPersonalAccessToken($this->user, 'TEST', new OAuthScope(OAuthScope::getSupportedScopes()));
         $this->persist($personalToken);
         self::ensureKernelShutdown();
@@ -580,7 +580,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
     public function testDeletingDeviceClearsRelatedGateOtherDevices() {
         $device = $this->createDeviceFull($this->freshEntity($this->location));
         $client = $this->createAuthenticatedClient();
-        $paramConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
         $anotherDevice = $this->createDevice($this->freshEntity($this->location), [
             [ChannelType::RELAY, ChannelFunction::OPENINGSENSOR_GATE],
@@ -601,7 +601,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
 
     public function testDeletingDeviceClearsRelatedSensorInOtherDevices() {
         $client = $this->createAuthenticatedClient();
-        $paramConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
         $anotherDevice = $this->createDevice($this->freshEntity($this->location), [
             [ChannelType::RELAY, ChannelFunction::OPENINGSENSOR_GATE],
@@ -625,7 +625,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
     public function testDeletingDeviceClearsRelatedSecondaryGateOtherDevices() {
         $device = $this->createDeviceFull($this->freshEntity($this->location));
         $client = $this->createAuthenticatedClient();
-        $paramConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
         $anotherDevice = $this->createDevice($this->freshEntity($this->location), [
             [ChannelType::RELAY, ChannelFunction::OPENINGSENSOR_GATE],
@@ -646,7 +646,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
 
     public function testDeletingDeviceClearsRelatedSecondarySensorInOtherDevices() {
         $client = $this->createAuthenticatedClient();
-        $paramConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
         $anotherDevice = $this->createDevice($this->freshEntity($this->location), [
             [ChannelType::RELAY, ChannelFunction::OPENINGSENSOR_GATE],
@@ -962,7 +962,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testChangingLocationOfADeviceWithChannelRelationsSafe() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $location = $this->createLocation($this->user);
         $device1 = $this->createDevice($location, [[ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATE]]);
         $device2 = $this->createDevice($location, [[ChannelType::RELAY, ChannelFunction::CONTROLLINGTHEGATE]]);
@@ -1027,7 +1027,7 @@ class IODeviceControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testChangingLocationOfADeviceWithChannelRelationsToEachOtherSafe() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $location = $this->createLocation($this->user);
         $device = $this->createDevice($location, [
             [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATE],

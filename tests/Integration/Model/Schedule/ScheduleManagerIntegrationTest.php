@@ -69,10 +69,10 @@ class ScheduleManagerIntegrationTest extends IntegrationTestCase {
             'dateStart' => (new DateTime('2018-01-01 00:00:00'))->format(DateTime::ATOM),
             'dateEnd' => (new DateTime('2018-01-01 01:00:00'))->format(DateTime::ATOM),
         ]);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
         $this->assertTrue($schedule->getEnabled());
         TestTimeProvider::setTime('2018-01-01 01:00:01');
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
         $this->assertFalse($schedule->getEnabled());
     }
 
@@ -83,15 +83,15 @@ class ScheduleManagerIntegrationTest extends IntegrationTestCase {
             'dateStart' => (new DateTime('2018-01-01 00:00:00'))->format(DateTime::ATOM),
             'dateEnd' => (new DateTime('2018-01-01 01:00:00'))->format(DateTime::ATOM),
         ]);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
         $this->assertTrue($schedule->getEnabled());
     }
 
     public function testDoesNotDisableFutureOnceSchedule() {
         $schedule = $this->createSchedule($this->channel, '0 0 1 1 * 2088', ['mode' => ScheduleMode::ONCE]);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
         $this->assertTrue($schedule->getEnabled());
     }
 
@@ -105,7 +105,7 @@ class ScheduleManagerIntegrationTest extends IntegrationTestCase {
         if (!$expectValid) {
             $this->expectException(InvalidArgumentException::class);
         }
-        self::$container->get(ScheduleManager::class)->validateSchedule($schedule);
+        self::getContainer()->get(ScheduleManager::class)->validateSchedule($schedule);
         $this->assertTrue(true);
     }
 

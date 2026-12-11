@@ -40,7 +40,7 @@ class CommonMessageHandlerIntegrationTest extends IntegrationTestCase {
 
     /** @before */
     public function initServices() {
-        $this->handler = self::$container->get(CommonMessageHandler::class);
+        $this->handler = self::getContainer()->get(CommonMessageHandler::class);
     }
 
     public function testSendingFailedAuthAttemptToEmail() {

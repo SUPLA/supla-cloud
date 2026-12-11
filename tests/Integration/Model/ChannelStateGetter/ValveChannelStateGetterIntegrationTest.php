@@ -40,7 +40,7 @@ class ValveChannelStateGetterIntegrationTest extends IntegrationTestCase {
             [ChannelType::VALVEOPENCLOSE, ChannelFunction::VALVEOPENCLOSE],
             [ChannelType::VALVEPERCENTAGE, ChannelFunction::VALVEPERCENTAGE],
         ]);
-        $this->channelStateGetter = self::$container->get(ChannelStateGetter::class);
+        $this->channelStateGetter = self::getContainer()->get(ChannelStateGetter::class);
     }
 
     /** @dataProvider valveStates */

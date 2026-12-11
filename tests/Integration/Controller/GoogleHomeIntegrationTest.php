@@ -116,7 +116,7 @@ class GoogleHomeIntegrationTest extends IntegrationTestCase {
         $response = $client->getResponse();
         $this->assertStatusCode('2xx', $response);
         $channel = $this->freshEntity($this->device->getChannels()[1]);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($channel);
         $this->assertArrayHasKey('googleHome', $channelConfig);
         $this->assertTrue($channelConfig['googleHome']['googleHomeDisabled']);
@@ -143,7 +143,7 @@ class GoogleHomeIntegrationTest extends IntegrationTestCase {
         $response = $client->getResponse();
         $this->assertStatusCode('2xx', $response);
         $channel = $this->freshEntity($this->device->getChannels()[0]);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($channel);
         $this->assertArrayHasKey('googleHome', $channelConfig);
         $this->assertTrue($channelConfig['googleHome']['googleHomeDisabled']);

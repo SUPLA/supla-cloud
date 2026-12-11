@@ -44,7 +44,7 @@ class DisableBrokenSchedulesCommandIntegrationTest extends IntegrationTestCase {
         $location = $this->createLocation($this->user);
         $device = $this->createDevice($location, [[ChannelType::RELAY, ChannelFunction::LIGHTSWITCH]]);
         $this->schedule = $this->createSchedule($device->getChannels()[0], '*/5 * * * *', ['mode' => ScheduleMode::MINUTELY]);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($this->schedule, '+1day');
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($this->schedule, '+1day');
     }
 
     /** @small */
@@ -100,7 +100,7 @@ class DisableBrokenSchedulesCommandIntegrationTest extends IntegrationTestCase {
     }
 
     private function getLatestAuditEntry(): AuditEntry {
-        $entries = self::$container->get(Audit::class)->getRepository()->findAll();
+        $entries = self::getContainer()->get(Audit::class)->getRepository()->findAll();
         $this->assertGreaterThanOrEqual(1, count($entries));
         /** @var \App\Entity\Main\AuditEntry $entry */
         $entry = end($entries);

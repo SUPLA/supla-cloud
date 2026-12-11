@@ -41,7 +41,7 @@ class UserConfigTranslatorIntegrationTest extends IntegrationTestCase {
 
     /** @before */
     public function init() {
-        $this->configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $this->configTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
     }
 

@@ -48,7 +48,7 @@ class CopyActionExecutorIntegrationTest extends IntegrationTestCase {
             [ChannelType::RELAY, ChannelFunction::LIGHTSWITCH],
             [ChannelType::RELAY, ChannelFunction::POWERSWITCH],
         ]);
-        $this->channelActionExecutor = self::$container->get(ChannelActionExecutor::class);
+        $this->channelActionExecutor = self::getContainer()->get(ChannelActionExecutor::class);
         $this->channelGroup = new IODeviceChannelGroup($this->user, $location, [
             $this->device->getChannels()[0],
             $this->device->getChannels()[1],

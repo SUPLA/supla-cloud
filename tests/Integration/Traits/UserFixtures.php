@@ -45,7 +45,7 @@ use DateTime;
 
 trait UserFixtures {
     protected function createConfirmedUser(string $username = 'supler@supla.org', string $password = 'supla123'): User {
-        $userManager = self::$container->get(UserManager::class);
+        $userManager = self::getContainer()->get(UserManager::class);
         $user = new User();
         $user->setEmail($username);
         $user->setPlainPassword($password);
@@ -54,14 +54,14 @@ trait UserFixtures {
         $userManager->confirm($user->getToken());
 
         // create valid access token to speed up integration tests
-        $webappClient = self::$container->get(ApiClientRepository::class)->getWebappClient();
+        $webappClient = self::getContainer()->get(ApiClientRepository::class)->getWebappClient();
         $token = new AccessToken();
         EntityUtils::setField($token, 'client', $webappClient);
         EntityUtils::setField($token, 'user', $user);
         EntityUtils::setField($token, 'expiresAt', (new DateTime('2035-01-01T00:00:00'))->getTimestamp());
         EntityUtils::setField($token, 'token', base64_encode($username));
         EntityUtils::setField($token, 'scope', (string)(new OAuthScope(OAuthScope::getSupportedScopes())));
-        $em = self::$container->get('doctrine')->getManager();
+        $em = self::getContainer()->get('doctrine')->getManager();
         $em->persist($token);
         $em->flush();
 
@@ -69,7 +69,7 @@ trait UserFixtures {
     }
 
     protected function createLocation(User $user): Location {
-        $location = self::$container->get(LocationManager::class)->createLocation($user);
+        $location = self::getContainer()->get(LocationManager::class)->createLocation($user);
         $this->getEntityManager()->persist($location);
         $this->getEntityManager()->flush();
         return $location;
@@ -164,7 +164,7 @@ trait UserFixtures {
         ], $data));
         $schedule->setEnabled(true);
         $this->persist($schedule);
-        self::$container->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
+        self::getContainer()->get(ScheduleManager::class)->generateScheduledExecutions($schedule);
         return $schedule;
     }
 

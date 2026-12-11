@@ -44,7 +44,7 @@ class OnOffChannelStateGetterIntegrationTest extends IntegrationTestCase {
             [ChannelType::RELAY, ChannelFunction::DIMMERANDRGBLIGHTING],
             [ChannelType::RELAY, ChannelFunction::STAIRCASETIMER],
         ]);
-        $this->channelStateGetter = self::$container->get(ChannelStateGetter::class);
+        $this->channelStateGetter = self::getContainer()->get(ChannelStateGetter::class);
     }
 
     public function testGettingOnFromPowerSwitch() {

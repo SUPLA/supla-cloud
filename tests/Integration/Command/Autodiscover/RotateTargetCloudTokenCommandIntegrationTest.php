@@ -46,7 +46,7 @@ class RotateTargetCloudTokenCommandIntegrationTest extends IntegrationTestCase {
         $command = $this->application->find('supla:ad:rotate-token');
 
         $beforeScheduling = time();
-        $this->assertFalse($command->shouldRunNow(self::$container->get(TimeProvider::class)));
+        $this->assertFalse($command->shouldRunNow(self::getContainer()->get(TimeProvider::class)));
         $nextRotationAt = (int)$this->repository->getValue(InstanceSettings::TARGET_TOKEN_ROTATION_NEXT_AT);
         $this->assertGreaterThanOrEqual($beforeScheduling + 5 * 86400, $nextRotationAt);
         $this->assertLessThanOrEqual($beforeScheduling + 10 * 86400, $nextRotationAt);

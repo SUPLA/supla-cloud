@@ -43,7 +43,7 @@ class ValveConfigTranslatorIntegrationTest extends IntegrationTestCase {
 
     /** @before */
     public function init() {
-        $this->translator = self::$container->get(SubjectConfigTranslator::class);
+        $this->translator = self::getContainer()->get(SubjectConfigTranslator::class);
     }
 
     public function testTranslatingValveSensors() {

@@ -64,7 +64,7 @@ class DatabaseV23MigrationTest extends DatabaseMigrationTestCase {
     private function assertChannelParamsConfigIsSet() {
         /** @var \App\Entity\Main\IODeviceChannel $channel */
         $channel = $this->getEntityManager()->find(IODeviceChannel::class, 150);
-        $paramsTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramsTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->assertNotEmpty($channel->getUserConfig());
         $this->assertEquals($paramsTranslator->getConfig($channel), $channel->getUserConfig());
     }
