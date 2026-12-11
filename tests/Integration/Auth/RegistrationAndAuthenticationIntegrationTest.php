@@ -372,6 +372,30 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
         $this->assertStringContainsString('supla.local', $notifyMessage->getHtmlBody());
     }
 
+    public function testAccountConfirmationQueuesAndDeliversAdminNotification() {
+        $createdUser = $this->testCreatingUser();
+        $this->flushMessagesQueue();
+        TestMailerTransport::reset();
+        $connection = $this->getEntityManager()->getConnection();
+        $queuedEmailCountSql = 'SELECT COUNT(*) FROM supla_email_notifications WHERE queue_name != ?';
+        $this->assertSame(0, (int) $connection->fetchOne($queuedEmailCountSql, ['supla-server']));
+
+        $client = $this->createHttpsClient();
+        $client->request('PATCH', '/api/confirm/' . $createdUser->getToken());
+        $this->assertStatusCode('2XX', $client->getResponse());
+        $this->assertGreaterThan(0, (int) $connection->fetchOne($queuedEmailCountSql, ['supla-server']));
+        $this->assertCount(0, TestMailerTransport::getMessages());
+
+        $this->flushMessagesQueue($client);
+        $this->assertSame(0, (int) $connection->fetchOne($queuedEmailCountSql, ['supla-server']));
+        $messages = TestMailerTransport::getMessages();
+        $this->assertCount(1, $messages);
+        $this->assertSame('admin@supla.org', $messages[0]->getTo()[0]->getAddress());
+        $this->assertStringContainsString('New account activated', $messages[0]->getSubject());
+        $this->assertStringContainsString(self::EMAIL, $messages[0]->getHtmlBody());
+        $this->assertStringContainsString('supla.local', $messages[0]->getHtmlBody());
+    }
+
     /** @depends testConfirmingWithGoodToken */
     public function testCannotResendActivationEmailForConfirmedUser() {
         TestTimeProvider::setTime('+6 minutes');
