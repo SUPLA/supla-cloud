@@ -96,6 +96,29 @@ class AccessIdSecurityVoterIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(200, $response);
     }
 
+    public function testTokenWithoutAccessIdCanAccessBothLocations(): void {
+        $token = $this->getEntityManager()->getRepository(AccessToken::class)->findOneBy(['token' => 'abc']);
+        EntityUtils::setField($token, 'accessId', null);
+        $this->flush();
+
+        $client = $this->createInsulatedClient(['debug' => false], ['HTTP_AUTHORIZATION' => 'Bearer abc', 'HTTPS' => true]);
+        foreach ([1, 2] as $channelId) {
+            $client->request('GET', '/api/channels/' . $channelId);
+            $this->assertStatusCode(200, $client->getResponse());
+        }
+    }
+
+    public function testAccessIdDoesNotGrantMissingChannelScope(): void {
+        $this->accessId->updateLocations([$this->location1]);
+        $token = $this->getEntityManager()->getRepository(AccessToken::class)->findOneBy(['token' => 'abc']);
+        EntityUtils::setField($token, 'scope', 'account_r');
+        $this->flush();
+
+        $client = $this->createInsulatedClient(['debug' => false], ['HTTP_AUTHORIZATION' => 'Bearer abc', 'HTTPS' => true]);
+        $client->request('GET', '/api/channels/1');
+        $this->assertStatusCode(403, $client->getResponse());
+    }
+
     /** @small */
     public function testRawRemoteValveReferenceCannotBeMovedIntoAnAuthorizedSlotOutsideAccessIdScope(): void {
         $valveDevice = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location1);
