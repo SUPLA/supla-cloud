@@ -140,7 +140,7 @@ abstract class IntegrationTestCase extends WebTestCase {
     }
 
     protected function getDoctrine(): ManagerRegistry {
-        return self::$container->get('doctrine');
+        return self::getContainer()->get('doctrine');
     }
 
     protected function getEntityManager($name = null): EntityManagerInterface {
@@ -178,13 +178,9 @@ abstract class IntegrationTestCase extends WebTestCase {
 
     /**
      * @see https://stackoverflow.com/a/37864440/878514
-     * @after
      */
-    public function freeUpMemory() {
-        if (self::$container) {
-            self::$container->reset();
-            self::$container = null;
-        }
+    protected function tearDown(): void {
+        parent::tearDown();
         $this->application = null;
         $refl = new ReflectionObject($this);
         foreach ($refl->getProperties() as $prop) {
