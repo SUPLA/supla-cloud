@@ -72,7 +72,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         unset($config['mainThermometerChannelNo']);
         $config['mainThermometerChannelId'] = $thermometer->getId();
         $this->hvacChannel->setUserConfig($config);
-        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->assertSame($thermometer->getId(), $translator->getConfig($this->hvacChannel)['mainThermometerChannelId']);
         $translator->setConfig($this->hvacChannel, ['mainThermometerChannelId' => $thermometer->getId()]);
         $this->assertSame($thermometer->getId(), $this->hvacChannel->getUserConfigValue('mainThermometerChannelId'));
@@ -116,7 +116,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testFixtureConfigsCanBeSavedWithoutModifications(int $hvacChannelIndex) {
         $client = $this->createAuthenticatedClient($this->user);
         $hvacChannel = $this->device->getChannels()[$hvacChannelIndex];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($hvacChannel);
         $client->apiRequestV3('PUT', '/api/channels/' . $hvacChannel->getId(), [
             'config' => $channelConfig,
@@ -223,7 +223,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
 
     public function testSettingMainThermometer() {
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
             'config' => [
                 'mainThermometerChannelId' => $this->device->getChannels()[0]->getId(),
@@ -262,7 +262,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
             EntityUtils::setField($remote->getChannels()[0], 'isVirtual', true);
         }
         $this->flush();
-        $before = self::$container->get(SubjectConfigTranslator::class)->getConfig($this->hvacChannel);
+        $before = self::getContainer()->get(SubjectConfigTranslator::class)->getConfig($this->hvacChannel);
         $client = $this->createAuthenticatedClient($this->user);
         $mainThermometerChannelId = $case === 'nonexistent' ? PHP_INT_MAX : $remote->getChannels()[0]->getId();
         $payload = ['config' => ['mainThermometerChannelId' => $mainThermometerChannelId], 'configBefore' => $before];
@@ -297,7 +297,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testSendingFullConfigButChangingMainThermometerOnly() {
         SuplaServerMock::reset();
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $config = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $configBefore = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $config['mainThermometerChannelId'] = $this->device->getChannels()[1]->getId();
@@ -328,7 +328,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testSettingSubfunction() {
         SuplaServerMock::reset();
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
             'config' => ['subfunction' => 'COOL'],
             'configBefore' => $channelParamConfigTranslator->getConfig($this->hvacChannel),
@@ -351,7 +351,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testSettingSubfunctionAndThermometer() {
         SuplaServerMock::reset();
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
             'config' => ['subfunction' => 'HEAT', 'mainThermometerChannelId' => $this->device->getChannels()[0]->getId()],
             'configBefore' => $channelParamConfigTranslator->getConfig($this->hvacChannel),
@@ -405,7 +405,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testApiQuartersStartWithMondayAndBackendQuartersStartWithSunday() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channel = $this->device->getChannels()[3];
         $channelConfig = $channelParamConfigTranslator->getConfig($channel);
         $week = $channelConfig['weeklySchedule'];
@@ -428,7 +428,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingWeeklySchedule() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $week = $channelConfig['weeklySchedule'];
         $this->assertNotEquals(2, $week['quarters'][123]);
@@ -459,7 +459,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingWeeklyScheduleWithIncompleteQuarters() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $week = $channelConfig['weeklySchedule'];
         $week['quarters'] = [1, 1, 1, 1, 1, 1, 1, 2];
@@ -473,7 +473,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingWeeklyScheduleWithInvalidProgramInQuarters() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $week = $channelConfig['weeklySchedule'];
         $week['quarters'][123] = 8;
@@ -487,7 +487,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingWeeklyScheduleWithInvalidProgramMode() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $week = $channelConfig['weeklySchedule'];
         $week['programSettings'][2]['mode'] = 'COOL';
@@ -501,7 +501,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingAltWeeklySchedule() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $week = $channelConfig['altWeeklySchedule'];
         $this->assertNotEquals(2, $week['quarters'][125]);
@@ -528,7 +528,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingAltWeeklyScheduleWithInvalidProgramMode() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $week = $channelConfig['weeklySchedule'];
         $week['programSettings'][2]['mode'] = 'HEAT';
@@ -628,7 +628,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     /** @depends testConfigInitialized */
     public function testCantSetWeeklyScheduleIfNoneProvided(int $hvacChannelId) {
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $client->apiRequestV24('PUT', '/api/channels/' . $hvacChannelId, [
             'config' => ['weeklySchedule' => $channelConfig['weeklySchedule']],
@@ -769,7 +769,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
 
     /** @dataProvider stateExamples */
     public function testGettingState(string $suplaServerResponse, array $expectedState) {
-        $stateGetter = self::$container->get(ChannelStateGetter::class);
+        $stateGetter = self::getContainer()->get(ChannelStateGetter::class);
         SuplaServerMock::mockResponse('GET-HVAC-VALUE:1,1,3', $suplaServerResponse);
         $state = $stateGetter->getState($this->hvacChannel);
         $this->assertEquals($expectedState, array_intersect_key($state, $expectedState));
@@ -809,7 +809,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testGettingStateInvalid() {
-        $stateGetter = self::$container->get(ChannelStateGetter::class);
+        $stateGetter = self::getContainer()->get(ChannelStateGetter::class);
         SuplaServerMock::mockResponse('GET-HVAC-VALUE:1,1,3', 'VALUE:666,666');
         $state = $stateGetter->getState($this->hvacChannel);
         $this->assertEquals(['connected' => false], $state);
@@ -955,7 +955,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
 
     public function testSettingPumpSwitch() {
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), [
             'config' => [
                 'pumpSwitchChannelId' => $this->device->getChannels()[8]->getId(),
@@ -1017,7 +1017,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
         $hvacChannel = $device->getChannels()[2];
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $hvacChannel->getId(), [
             'config' => [
                 'heatOrColdSourceSwitchChannelId' => $device->getChannels()[9]->getId(),
@@ -1044,7 +1044,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testCannotChangeReadOnlyAttribute() {
         $dhw = $this->device->getChannels()[4];
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $dhw->getId(), [
             'config' => [
                 'usedAlgorithm' => 'ON_OFF_SETPOINT_MIDDLE',
@@ -1063,7 +1063,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         EntityUtils::setField($dhw, 'properties', json_encode($properties));
         $dhw = $this->persist($dhw);
         $client = $this->createAuthenticatedClient($this->user);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $dhw->getId(), [
             'config' => [
                 'auxThermometerChannelId' => $device->getChannels()[1]->getId(),
@@ -1075,7 +1075,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testHeatingNotAvailableWhenSubfunctionCoolReadOnly() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
         $thermostat = $device->getChannels()[2];
         $thermostat->setUserConfigValue('subfunction', 'COOL');
@@ -1150,7 +1150,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSettingMasterThermostat() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
         $thermostatMaser = $device->getChannels()[2];
         $thermostatSlave = $device->getChannels()[3];
@@ -1164,7 +1164,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
 
     /** @depends testSettingMasterThermostat */
     public function testCantSetSlaveThermostatAsMasterForAnother(int $deviceId) {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $device = $this->freshEntityById(IODevice::class, $deviceId);
         $thermostatSlave = $device->getChannels()[3];
         $thermostatOther = $device->getChannels()[4];
@@ -1174,7 +1174,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
 
     /** @depends testSettingMasterThermostat */
     public function testCantSetMasterThermostatForThermostatThatIsMasterForOthers(int $deviceId) {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $device = $this->freshEntityById(IODevice::class, $deviceId);
         $thermostatMaster = $device->getChannels()[2];
         $thermostatOther = $device->getChannels()[4];
@@ -1183,7 +1183,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     }
 
     public function testGettingBatteryPowered() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->hvacChannel = $this->freshEntity($this->hvacChannel);
         $config = $channelParamConfigTranslator->getConfig($this->hvacChannel);
         $this->assertFalse($config['isBatteryAvailable']);
@@ -1298,18 +1298,18 @@ class HvacIntegrationTest extends IntegrationTestCase {
             $connection->update('supla_dev_channel', ['user_config' => json_encode($config)], ['id' => $row['id']]);
         }
         $problematicChannel = $this->freshChannelById(107178);
-        $depFinder = self::$container->get(ChannelDependencies::class);
+        $depFinder = self::getContainer()->get(ChannelDependencies::class);
         $dependencies = $depFinder->getItemsThatDependOnLocation($problematicChannel);
         $this->assertArrayHasKey('channels', $dependencies);
         $this->assertCount(0, $dependencies['channels']);
-        $config = self::$container->get(SubjectConfigTranslator::class)->getConfig($problematicChannel);
+        $config = self::getContainer()->get(SubjectConfigTranslator::class)->getConfig($problematicChannel);
         $this->assertSame((int)$idsByNumber[1], $config['mainThermometerChannelId']);
     }
 
     public function testChangingLocalUILock() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
         $hvac = $device->getChannels()[2];
-        $configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $configTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $currentConfig = $configTranslator->getConfig($hvac);
         $this->assertEquals(['FULL', 'TEMPERATURE'], $currentConfig['localUILockingCapabilities']);
         $this->assertEquals([], $currentConfig['localUILock']);
@@ -1329,7 +1329,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     /** @depends testChangingLocalUILock */
     public function testChangingLocalUILockToTemperature(int $hvacId) {
         $hvac = $this->freshEntityById(IODeviceChannel::class, $hvacId);
-        $configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $configTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client = $this->createAuthenticatedClient();
         $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
             'config' => [
@@ -1353,7 +1353,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     /** @depends testChangingLocalUILockToTemperature */
     public function testChangingLocalUILockTemperatureOnly(int $hvacId) {
         $hvac = $this->freshEntityById(IODeviceChannel::class, $hvacId);
-        $configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $configTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client = $this->createAuthenticatedClient();
         $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
             'config' => [
@@ -1372,7 +1372,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     /** @depends testChangingLocalUILockToTemperature */
     public function testChangingLocalUILockTemperatureToEmpty(int $hvacId) {
         $hvac = $this->freshEntityById(IODeviceChannel::class, $hvacId);
-        $configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $configTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client = $this->createAuthenticatedClient();
         $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
             'config' => [
@@ -1407,7 +1407,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testInvalidReadOnlyTemperatureIsNotValidated() {
         $client = $this->createAuthenticatedClient($this->user);
         $hvacChannel = $this->device->getChannels()[4];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($hvacChannel);
         $newConfig = $channelConfig;
         $newConfig['temperatures']['boost'] = 23.5;
@@ -1425,7 +1425,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
     public function testClearingOptionalTemperatureDoesNotRemoveItFromConfig() {
         $client = $this->createAuthenticatedClient($this->user);
         $hvacChannel = $this->device->getChannels()[2];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($hvacChannel);
         $newConfig = $channelConfig;
         $newConfig['temperatures']['auxHisteresis'] = '';

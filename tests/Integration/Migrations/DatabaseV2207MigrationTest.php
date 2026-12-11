@@ -95,7 +95,7 @@ class DatabaseV2207MigrationTest extends DatabaseMigrationTestCase {
         $tempHumAdjusted = $this->getEntityManager()->find(IODeviceChannel::class, 64);
         $this->assertEquals(123, $tempHumAdjusted->getUserConfigValue('temperatureAdjustment'));
         $this->assertEquals(-123, $tempHumAdjusted->getUserConfigValue('humidityAdjustment'));
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelConfig = $channelParamConfigTranslator->getConfig($tempHumAdjusted);
         $this->assertEquals(1.23, $channelConfig['temperatureAdjustment']);
         $this->assertEquals(-1.23, $channelConfig['humidityAdjustment']);

@@ -52,8 +52,8 @@ trait SuplaApiHelper {
 
     protected function simulateAuthentication(User $user) {
         $token = new UsernamePasswordToken($user, 'main', $user->getRoles());
-        self::$container->get('security.token_storage')->setToken($token);
-        self::$container->get(TokenStorageInterface::class)->setToken($token);
+        self::getContainer()->get('security.token_storage')->setToken($token);
+        self::getContainer()->get(TokenStorageInterface::class)->setToken($token);
     }
 
     public function versionHeader(ApiVersions $version): array {

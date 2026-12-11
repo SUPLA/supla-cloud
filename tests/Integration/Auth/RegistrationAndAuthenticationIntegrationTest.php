@@ -44,7 +44,7 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
     private $audit;
 
     public function initializeDatabaseForTests() {
-        $this->audit = self::$container->get(Audit::class);
+        $this->audit = self::getContainer()->get(Audit::class);
         SuplaAutodiscoverMock::clear();
     }
 

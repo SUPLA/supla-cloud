@@ -40,7 +40,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSerializingIODevice() {
-        $serializedDevice = self::$container->get('serializer')->serialize($this->device, 'json', ['groups' => ['basic']]);
+        $serializedDevice = self::getContainer()->get('serializer')->serialize($this->device, 'json', ['groups' => ['basic']]);
         $deviceJson = json_decode($serializedDevice, true);
         $this->assertEquals($this->device->getId(), $deviceJson['id']);
         $this->assertFalse(isset($deviceJson['location']));
@@ -64,7 +64,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
         ];
         foreach ($cases as $name => [$sleepFlags, $legacyActionsExpected, $syncActionsExpected]) {
             EntityUtils::setField($this->device, 'flags', $actionSupport | $sleepFlags);
-            $deviceJson = json_decode(self::$container->get('serializer')->serialize($this->device, 'json', ['groups' => ['basic']]), true);
+            $deviceJson = json_decode(self::getContainer()->get('serializer')->serialize($this->device, 'json', ['groups' => ['basic']]), true);
             $this->assertSame($syncActionsExpected, $deviceJson['flags']['syncDoneSupported'], $name);
             $this->assertSame($legacyActionsExpected, $deviceJson['calcfgQueueableActions']['enterConfigurationMode'], $name);
             $this->assertSame($legacyActionsExpected, $deviceJson['calcfgQueueableActions']['restartDevice'], $name);
@@ -78,7 +78,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
 
     public function testDoesNotAdvertiseUnsupportedDeviceActions() {
         EntityUtils::setField($this->device, 'flags', IoDeviceFlags::SLEEP_MODE_ENABLED | IoDeviceFlags::SYNC_DONE_SUPPORTED);
-        $deviceJson = json_decode(self::$container->get('serializer')->serialize($this->device, 'json', ['groups' => ['basic']]), true);
+        $deviceJson = json_decode(self::getContainer()->get('serializer')->serialize($this->device, 'json', ['groups' => ['basic']]), true);
 
         foreach ($deviceJson['calcfgQueueableActions'] as $action => $queueable) {
             $this->assertFalse($queueable, "$action must not be advertised without firmware support.");
@@ -91,7 +91,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
         EntityUtils::setField($channel, 'flags', 0);
         $channel->setUserConfig([]);
 
-        $channelJson = json_decode(self::$container->get('serializer')->serialize($channel, 'json', ['groups' => ['basic']]), true);
+        $channelJson = json_decode(self::getContainer()->get('serializer')->serialize($channel, 'json', ['groups' => ['basic']]), true);
 
         $this->assertSame([
             'muteAlarm' => false,
@@ -103,7 +103,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testSerializingIODeviceWithLocation() {
-        $serializedDevice = self::$container->get('serializer')
+        $serializedDevice = self::getContainer()->get('serializer')
             ->serialize($this->device, 'json', ['groups' => ['basic', 'iodevice.location']]);
         $deviceJson = json_decode($serializedDevice, true);
         $this->assertEquals($this->device->getId(), $deviceJson['id']);
@@ -116,7 +116,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
             'time' => (new \DateTime())->format(\DateTime::ATOM),
             'result' => 'ONGOING',
         ]));
-        $serializedDevice = self::$container->get('serializer')
+        $serializedDevice = self::getContainer()->get('serializer')
             ->serialize($this->device, 'json', ['groups' => ['basic', 'pairingResult']]);
         $deviceJson = json_decode($serializedDevice, true);
         $this->assertEquals($this->device->getId(), $deviceJson['id']);
@@ -130,7 +130,7 @@ class IODeviceSerializerIntegrationTest extends IntegrationTestCase {
             'result' => 'ONGOING',
         ]));
         TestTimeProvider::setTime('+10 minutes');
-        $serializedDevice = self::$container->get('serializer')
+        $serializedDevice = self::getContainer()->get('serializer')
             ->serialize($this->device, 'json', ['groups' => ['basic', 'pairingResult']]);
         $deviceJson = json_decode($serializedDevice, true);
         $this->assertEquals($this->device->getId(), $deviceJson['id']);

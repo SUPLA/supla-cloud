@@ -55,7 +55,7 @@ class GateClosingRuleParamTranslatorIntegrationTest extends IntegrationTestCase 
 
     /** @before */
     public function init() {
-        $this->paramsTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $this->paramsTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
     }
 

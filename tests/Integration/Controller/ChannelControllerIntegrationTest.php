@@ -90,7 +90,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             [ChannelType::RELAY, ChannelFunction::LIGHTSWITCH],
             [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
         ]);
-        $oauth = self::$container->get(SuplaOAuth2::class);
+        $oauth = self::getContainer()->get(SuplaOAuth2::class);
         $this->peronsalToken = $oauth->createPersonalAccessToken($this->user, 'TEST', new OAuthScope(OAuthScope::getSupportedScopes()));
         $this->getEntityManager()->persist($this->peronsalToken);
         $this->getEntityManager()->flush();
@@ -582,7 +582,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
 
     public function testChangingChannelFunctionClearsRelatedSensorInOtherDevices() {
         $client = $this->createAuthenticatedClient();
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
         $anotherDevice = $this->createDevice($this->getEntityManager()->find(Location::class, $this->location->getId()), [
             [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATE],
@@ -946,7 +946,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             'relayModeAutomaticSupported' => false,
             'relayModeNotSetSupported' => false,
         ];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $config = $channelParamConfigTranslator->getConfig($gateChannel);
         $userConfig = array_diff_key($config, ['googleHome' => '', 'alexa' => '', 'closingRule' => '']);
         $this->assertEquals($expectedConfig, $userConfig);
@@ -1093,7 +1093,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             'subjectId' => $channel->getId(), 'subjectType' => ActionableSubjectType::CHANNEL,
             'action' => ['id' => $channel->getPossibleActions()[0]->getId()]]];
         $client = $this->createAuthenticatedClient();
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client->apiRequestV3('PUT', '/api/channels/' . $trigger->getId(), [
             'config' => ['actions' => $actions],
             'configBefore' => $channelParamConfigTranslator->getConfig($trigger),
@@ -1419,7 +1419,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(200, $client->getResponse());
         $relay = $this->freshEntity($relay);
         $measurement = $this->freshEntity($measurement);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->assertEquals($relay->getId(), $channelParamConfigTranslator->getConfig($measurement)['relatedRelayChannelId']);
         $this->assertEquals($measurement->getId(), $channelParamConfigTranslator->getConfig($relay)['relatedMeterChannelId']);
         // change relay function
@@ -1581,7 +1581,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $anotherDevice = $this->createDevice($this->getEntityManager()->find(Location::class, $this->location->getId()), [
             [ChannelType::THERMOMETER, ChannelFunction::THERMOMETER],
         ]);
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channel = $anotherDevice->getChannels()[0];
         $channelParamConfigTranslator->setConfig($channel, ['temperatureAdjustment' => 10]);
         $this->getEntityManager()->persist($channel);
@@ -1652,7 +1652,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             'numberOfAttemptsToOpen' => 5,
             'numberOfAttemptsToClose' => 5,
         ];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $gateChannel = $this->freshEntity($gateChannel);
         $channelParamConfigTranslator->setConfig($gateChannel, $initialConfig);
         $this->getEntityManager()->persist($gateChannel);
@@ -1692,7 +1692,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $channelId = $channel->getId();
         $client = $this->createAuthenticatedClient();
         $client->disableReboot();
-        $dispatcher = self::$container->get('event_dispatcher');
+        $dispatcher = self::getContainer()->get('event_dispatcher');
         $called = false;
         $listener = function (\Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent $event) use ($channelId, &$called) {
             foreach ($event->getArguments() as $argument) {
@@ -1722,7 +1722,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testCannotChangeLocationOfPairedChannelWithoutConfirmation() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $deviceLocation = $this->createLocation($this->user);
         $device1 = $this->createDevice($deviceLocation, [
             [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATE],
@@ -1800,7 +1800,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testCannotChangeHiddenOfPairedChannelWithoutConfirmation() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $deviceLocation = $this->createLocation($this->user);
         $device1 = $this->createDevice($deviceLocation, [
             [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATE],
@@ -1874,7 +1874,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testCannotLinkHiddenAndNotHiddenChannel() {
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $deviceLocation = $this->createLocation($this->user);
         $device1 = $this->createDevice($deviceLocation, [
             [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATE],
@@ -2090,7 +2090,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
     public function testDeletingFloodSensorRemovesItFromValveConfirm() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $valve = $device->getChannels()[11];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelParamConfigTranslator->setConfig($valve, ['floodSensorChannelIds' => [
             $device->getChannels()[12]->getId(),
             $device->getChannels()[20]->getId(),
@@ -2118,7 +2118,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient();
         $client->request('DELETE', "/api/channels/{$sensorFromSubDevice->getId()}");
         $this->assertStatusCode(204, $client->getResponse());
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $valve = $this->freshEntity($valve);
         $config = $channelParamConfigTranslator->getConfig($valve);
         $this->assertSame([
@@ -2137,7 +2137,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             $device->getChannels()[20]->getId(),
             $device->getChannels()[21]->getId(),
         ];
-        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator = self::getContainer()->get(SubjectConfigTranslator::class);
         $translator->setConfig($valve, ['floodSensorChannelIds' => $references]);
         $properties = [
             'hiddenConfigFields' => ['floodSensorChannelIds'],
@@ -2147,7 +2147,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         EntityUtils::setField($valve, 'properties', json_encode($properties));
         $this->flush();
 
-        $dependencies = self::$container->get(\App\Model\Dependencies\ChannelDependencies::class);
+        $dependencies = self::getContainer()->get(\App\Model\Dependencies\ChannelDependencies::class);
         try {
             $dependencies->clearDependencies($device->getChannels()[20], true);
             self::fail('Cleanup must respect protected reference fields.');
@@ -2290,7 +2290,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $anotherLocation = $this->createLocation($this->user);
         $valve = $device->getChannels()[11];
         $sensor = $device->getChannels()[20];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelParamConfigTranslator->setConfig($valve, ['floodSensorChannelIds' => [$sensor->getId()]]);
         $this->flush();
         $client = $this->createAuthenticatedClient();
@@ -2309,7 +2309,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
         $this->flush();
-        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client = $this->createAuthenticatedClient();
         SuplaServerMock::reset();
         $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
@@ -2337,7 +2337,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $properties['readOnlyConfigFields'] = ['sensors.channelId'];
         EntityUtils::setField($tank, 'properties', json_encode($properties));
         $this->flush();
-        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator = self::getContainer()->get(SubjectConfigTranslator::class);
         $client = $this->createAuthenticatedClient();
         $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
             'config' => ['levelSensors' => [
@@ -2351,7 +2351,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
     public function testTankApiPreservesSensorSlots() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
-        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator = self::getContainer()->get(SubjectConfigTranslator::class);
         $translator->setConfig($tank, ['levelSensors' => [
             ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10, 'label' => 'lower'],
             null,
@@ -2374,7 +2374,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
     public function testDeletingLevelSensorRemovesItFromTankConfirm() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
         $tank = $device->getChannels()[0];
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $channelParamConfigTranslator->setConfig($tank, ['levelSensors' => [
             ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10],
             ['channelId' => $device->getChannels()[9]->getId(), 'fillLevel' => 20],
@@ -2402,7 +2402,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient();
         $client->request('DELETE', "/api/channels/{$sensorFromSubDevice->getId()}");
         $this->assertStatusCode(204, $client->getResponse());
-        $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $channelParamConfigTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $tank = $this->freshEntity($tank);
         $config = $channelParamConfigTranslator->getConfig($tank);
         $this->assertCount(3, $config['levelSensors']);

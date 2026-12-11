@@ -42,7 +42,7 @@ class ElectricityMetersChannelStateGetterIntegrationTest extends IntegrationTest
             [ChannelType::IMPULSECOUNTER, ChannelFunction::IC_GASMETER],
             [ChannelType::ELECTRICITYMETER, ChannelFunction::ELECTRICITYMETER],
         ]);
-        $this->channelStateGetter = self::$container->get(ChannelStateGetter::class);
+        $this->channelStateGetter = self::getContainer()->get(ChannelStateGetter::class);
     }
 
     public function testGettingStateForImpulseCounterElectricity() {

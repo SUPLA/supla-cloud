@@ -12,13 +12,13 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
 
 class TestInfrastructureLifecycleIntegrationTest extends IntegrationTestCase {
-    public function testSupportedAndLegacyContainerAccessResolveTheSameServices(): void {
+    public function testSupportedContainerAccessResolvesWorkingDoctrineService(): void {
         self::assertSame([], TestMailerTransport::getMessages());
         self::assertSame([], TestSuplaHttpClient::$mockedResponses);
         self::assertSame([], SuplaServerMock::$mockedResponses);
         self::assertSame(self::getContainer()->get('doctrine'), $this->getDoctrine());
         self::assertInstanceOf(ManagerRegistry::class, $this->getDoctrine());
-        self::assertSame(self::getContainer(), self::$container);
+        self::assertSame(1, (int) $this->getDoctrine()->getConnection()->fetchOne('SELECT 1'));
     }
 
     #[DataProvider('lifecycleScenarios')]

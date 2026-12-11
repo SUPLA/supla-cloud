@@ -41,7 +41,7 @@ class ControllingAnyLockTimeIntegrationTest extends IntegrationTestCase {
             [ChannelType::RELAY, ChannelFunction::CONTROLLINGTHEDOORLOCK],
             [ChannelType::RELAY, ChannelFunction::CONTROLLINGTHEGATE],
         ]);
-        $this->paramsTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $this->paramsTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $this->simulateAuthentication($this->user);
     }
 
