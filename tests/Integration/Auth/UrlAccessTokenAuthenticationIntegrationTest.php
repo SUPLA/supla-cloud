@@ -29,10 +29,9 @@ use App\Tests\Integration\Traits\SuplaApiHelper;
 
 /**
  * Verifies that bearer tokens can be transported via the Authorization header
- * and via the `access_token` query string parameter (RFC 6750 §2.1 and §2.3).
- * For URL transport we additionally enforce that only ROLE_CHANNELS_FILES is
- * granted, regardless of the token's full scope, because URL tokens leak into
- * server logs, browser history and Referer headers.
+ * and via the `access_token` query string or form body (RFC 6750 §2).
+ * For URL and body transport only ROLE_CHANNELS_FILES is granted, regardless
+ * of the token's full scope; URL tokens can leak into logs, history and Referer headers.
  *
  * @small
  */
@@ -111,6 +110,43 @@ class UrlAccessTokenAuthenticationIntegrationTest extends IntegrationTestCase {
         $client = $this->newClient();
         $client->request('GET', '/api/channels?access_token=TKN_R_FILES_URL');
         $this->assertStatusCode(403, $client->getResponse());
+    }
+
+    public function testBodyAccessTokenWithChannelsFilesScopeReturnsImage() {
+        $client = $this->newClient();
+        $client->request('POST', $this->iconImageUrl(), ['_method' => 'GET', 'access_token' => 'TKN_FILES_URL']);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame(self::IMAGE_DATA, $client->getResponse()->getContent());
+    }
+
+    public function testBodyAccessTokenCannotReachNonFilesEndpointEvenIfTokenHasReadScope() {
+        $client = $this->newClient();
+        $client->request('POST', '/api/channels', ['_method' => 'GET', 'access_token' => 'TKN_R_FILES_URL']);
+        $this->assertStatusCode(403, $client->getResponse());
+    }
+
+    public function testBodyAccessTokenWithoutChannelsFilesScopeIsRejected() {
+        $client = $this->newClient();
+        $client->request('POST', $this->iconImageUrl(), ['_method' => 'GET', 'access_token' => 'TKN_R_URL']);
+        $this->assertStatusCode(401, $client->getResponse());
+    }
+
+    public function testHeaderTakesPriorityOverUrlAndBodyTokens() {
+        $client = $this->newClient(['HTTP_AUTHORIZATION' => 'Bearer TKN_R_HEADER']);
+        $client->request('POST', '/api/channels?access_token=TKN_R_FILES_URL', [
+            '_method' => 'GET',
+            'access_token' => 'TKN_FILES_URL',
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+    }
+
+    public function testUrlTakesPriorityOverBodyToken() {
+        $client = $this->newClient();
+        $client->request('POST', $this->iconImageUrl(0, 'TKN_R_URL'), [
+            '_method' => 'GET',
+            'access_token' => 'TKN_FILES_URL',
+        ]);
+        $this->assertStatusCode(401, $client->getResponse());
     }
 
     public function testHeaderBearerWithReadScopeStillReachesNonFilesEndpoint() {
