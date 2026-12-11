@@ -33,7 +33,7 @@ class BrokerRequestSecurityVoter extends Voter {
     }
 
     /** @inheritdoc */
-    protected function supports($attribute, $subject) {
+    protected function supports(string $attribute, $subject): bool {
         return $attribute == self::PERMISSION_NAME;
     }
 
@@ -41,7 +41,7 @@ class BrokerRequestSecurityVoter extends Voter {
      * @param Request $request
      * @inheritdoc
      */
-    protected function voteOnAttribute($attribute, $request, TokenInterface $token) {
+    protected function voteOnAttribute(string $attribute, $request, TokenInterface $token): bool {
         if ($request instanceof Request) {
             return $this->isRequestFromBroker($request);
         }

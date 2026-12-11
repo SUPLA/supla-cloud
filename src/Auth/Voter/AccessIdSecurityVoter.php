@@ -28,11 +28,11 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 class AccessIdSecurityVoter extends Voter {
     const PERMISSION_NAME = 'accessIdContains';
 
-    protected function supports($attribute, $subject) {
+    protected function supports(string $attribute, $subject): bool {
         return $attribute == self::PERMISSION_NAME;
     }
 
-    protected function voteOnAttribute($attribute, $subject, TokenInterface $token) {
+    protected function voteOnAttribute(string $attribute, $subject, TokenInterface $token): bool {
         $accessId = $token->getAttribute(SuplaOAuth2Authenticator::REQUEST_ATTRIBUTE_ACCESS_ID);
         if (!$accessId) {
             return true;
