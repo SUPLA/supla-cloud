@@ -18,6 +18,7 @@
 namespace App\Tests\Integration\Controller;
 
 use App\Auth\OAuthScope;
+use App\Entity\Main\OAuth\AccessToken;
 use App\Entity\Main\User;
 use App\Model\ApiVersions;
 use App\Tests\Integration\IntegrationTestCase;
@@ -110,8 +111,14 @@ class OAuthControllerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testAccessApiWithPersonalAccessToken() {
-        $token = $this->testCreatingPersonalAccessToken()['token'];
-        $client = self::createClient(['debug' => false], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token, 'HTTPS' => true]);
+        $tokenValue = $this->testCreatingPersonalAccessToken()['token'];
+        $entityManager = $this->getEntityManager();
+        $entityManager->clear();
+        $token = $entityManager->getRepository(AccessToken::class)->findOneBy(['token' => $tokenValue]);
+        $this->assertNotNull($token, 'HTTP-created personal token should be persisted.');
+        $this->assertNull($token->getClient(), 'Personal tokens should not be associated with an OAuth client.');
+
+        $client = self::createClient(['debug' => false], ['HTTP_AUTHORIZATION' => 'Bearer ' . $tokenValue, 'HTTPS' => true]);
         $client->followRedirects();
         $client->request('GET', '/api/users/current');
         $this->assertStatusCode(200, $client->getResponse());
@@ -119,6 +126,57 @@ class OAuthControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(403, $client->getResponse());
         $client->request('GET', '/api/unicorns');
         $this->assertStatusCode(404, $client->getResponse());
+    }
+
+    public function testPersistedPreexistingPersonalTokenWithoutClientCanAccessApi() {
+        $token = new AccessToken();
+        $token->setUser($this->user);
+        $token->setToken('PREEXISTING_PERSONAL_TOKEN');
+        $token->setName('Preexisting personal token');
+        $token->setScope((string)(new OAuthScope('account_r')));
+        $entityManager = $this->getEntityManager();
+        $entityManager->persist($token);
+        $entityManager->flush();
+
+        $entityManager->clear();
+        $reloadedToken = $entityManager->getRepository(AccessToken::class)
+            ->findOneBy(['token' => 'PREEXISTING_PERSONAL_TOKEN']);
+        $this->assertNotNull($reloadedToken, 'Preexisting personal token should survive persistence and reload.');
+        $this->assertNull($reloadedToken->getClient());
+
+        $client = self::createClient(
+            ['debug' => false],
+            ['HTTP_AUTHORIZATION' => 'Bearer PREEXISTING_PERSONAL_TOKEN', 'HTTPS' => true]
+        );
+        $client->followRedirects();
+        $client->request('GET', '/api/users/current');
+        $this->assertStatusCode(200, $client->getResponse());
+        $client->request('GET', '/api/iodevices');
+        $this->assertStatusCode(403, $client->getResponse());
+    }
+
+    public function testRevokedPersonalTokenIsDeniedAndRemainsAbsent() {
+        $tokenValue = $this->testCreatingPersonalAccessToken()['token'];
+        $entityManager = $this->getEntityManager();
+        $token = $entityManager->getRepository(AccessToken::class)->findOneBy(['token' => $tokenValue]);
+        $this->assertNotNull($token);
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequest('DELETE', '/api/oauth-personal-tokens/' . $token->getId());
+        $this->assertStatusCode(204, $client->getResponse());
+
+        $entityManager->clear();
+        $this->assertNull(
+            $entityManager->getRepository(AccessToken::class)->findOneBy(['token' => $tokenValue]),
+            'Revoked token should remain absent after reloading from the database.'
+        );
+
+        $client = self::createClient(
+            ['debug' => false],
+            ['HTTP_AUTHORIZATION' => 'Bearer ' . $tokenValue, 'HTTPS' => true]
+        );
+        $client->request('GET', '/api/users/current');
+        $this->assertStatusCode(401, $client->getResponse());
     }
 
     public function testFullAccessPersonalTokenDoesNotAllowToIssuePersonalTokens() {

@@ -83,6 +83,33 @@ class AccessTokenLifetimeIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(200, $client->getResponse());
     }
 
+    public function testUnknownBearerCannotAuthenticate() {
+        self::ensureKernelShutdown();
+        $client = self::createClient(
+            ['debug' => false],
+            ['HTTP_AUTHORIZATION' => 'Bearer TKN_UNKNOWN', 'HTTPS' => true]
+        );
+        $client->request('GET', '/api/users/current');
+        $this->assertStatusCode(401, $client->getResponse());
+    }
+
+    public function testZeroExpiryTokenAuthenticatesNormally() {
+        $this->createAccessToken($this->apiClient, $this->user, 'account_r', 'TKN_ZERO_HTTP');
+        $this->setExpiresAtRaw('TKN_ZERO_HTTP', 0);
+
+        $token = $this->findToken('TKN_ZERO_HTTP');
+        self::assertNotNull($token);
+        self::assertFalse($token->hasExpired());
+
+        self::ensureKernelShutdown();
+        $client = self::createClient(
+            ['debug' => false],
+            ['HTTP_AUTHORIZATION' => 'Bearer TKN_ZERO_HTTP', 'HTTPS' => true]
+        );
+        $client->request('GET', '/api/users/current');
+        $this->assertStatusCode(200, $client->getResponse());
+    }
+
     public function testLegacyNullExpiryTokenSurvivesCleanupCommand() {
         // Legacy tokens (created before klapaudius migration) have NULL.
         $this->createAccessToken($this->apiClient, $this->user, 'account_r', 'TKN_LEGACY_NULL');
