@@ -1022,7 +1022,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
         $accessId->updateLocations($locations);
         $this->getEntityManager()->persist($accessId);
         $token = new AccessToken();
-        EntityUtils::setField($token, 'client', self::$container->get(ApiClientRepository::class)->getWebappClient());
+        EntityUtils::setField($token, 'client', self::getContainer()->get(ApiClientRepository::class)->getWebappClient());
         EntityUtils::setField($token, 'user', $this->user);
         EntityUtils::setField($token, 'expiresAt', (new DateTime('2035-01-01T00:00:00'))->getTimestamp());
         $tokenString = 'resource-access-scope-' . bin2hex(random_bytes(8));
@@ -1039,7 +1039,7 @@ class SupLanControllerIntegrationTest extends IntegrationTestCase {
 
     private function createReadOnlyClient() {
         $token = new AccessToken();
-        EntityUtils::setField($token, 'client', self::$container->get(ApiClientRepository::class)->getWebappClient());
+        EntityUtils::setField($token, 'client', self::getContainer()->get(ApiClientRepository::class)->getWebappClient());
         EntityUtils::setField($token, 'user', $this->user);
         EntityUtils::setField($token, 'expiresAt', (new DateTime('2035-01-01T00:00:00'))->getTimestamp());
         $tokenString = 'resource-access-read-' . bin2hex(random_bytes(8));

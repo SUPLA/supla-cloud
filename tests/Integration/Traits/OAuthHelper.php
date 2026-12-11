@@ -25,14 +25,10 @@ use App\Entity\Main\User;
 use App\Repository\ApiClientAuthorizationRepository;
 use FOS\OAuthServerBundle\Model\ClientManagerInterface;
 use OAuth2\OAuth2;
-use Psr\Container\ContainerInterface;
 
-/**
- * @property ContainerInterface $container
- */
 trait OAuthHelper {
     protected function createApiClient(?string $publicId = null): ApiClient {
-        $clientManager = self::$container->get(ClientManagerInterface::class);
+        $clientManager = self::getContainer()->get(ClientManagerInterface::class);
         /** @var ApiClient $client */
         $client = $clientManager->createClient();
         if ($publicId) {

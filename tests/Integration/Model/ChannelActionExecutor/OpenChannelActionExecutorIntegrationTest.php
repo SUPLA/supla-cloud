@@ -50,7 +50,7 @@ class OpenChannelActionExecutorIntegrationTest extends IntegrationTestCase {
             [ChannelType::RELAY, ChannelFunction::CONTROLLINGTHEDOORLOCK],
             [ChannelType::VALVEOPENCLOSE, ChannelFunction::VALVEOPENCLOSE],
         ]);
-        $this->channelActionExecutor = self::$container->get(ChannelActionExecutor::class);
+        $this->channelActionExecutor = self::getContainer()->get(ChannelActionExecutor::class);
         $this->channelGroupGarageDoor = new IODeviceChannelGroup($user, $location, [
             $this->device->getChannels()[0],
             $this->device->getChannels()[2],

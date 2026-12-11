@@ -620,7 +620,7 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
     public function testGettingElectricityMeasurementsLogsCountFromRelatedRelay() {
         $this->device1 = $this->getEntityManager()->find(IODevice::class, $this->device1->getId());
         /** @var SubjectConfigTranslator $paramsTranslator */
-        $paramsTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramsTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $relayChannel = $this->device1->getChannels()[0];
         $paramsTranslator->setConfig($relayChannel, ['relatedMeterChannelId' => 4]);
         $this->persist($relayChannel);
@@ -631,7 +631,7 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
     public function testGettingElectricityMeasurementsLogsCountFromRelatedStaircaseTimer() {
         $this->device1 = $this->getEntityManager()->find(IODevice::class, $this->device1->getId());
         /** @var SubjectConfigTranslator $paramsTranslator */
-        $paramsTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $paramsTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $staircaseTimerChannel = $this->device1->getChannels()[10];
         $paramsTranslator->setConfig($staircaseTimerChannel, ['relatedMeterChannelId' => 4]);
         $this->persist($staircaseTimerChannel);

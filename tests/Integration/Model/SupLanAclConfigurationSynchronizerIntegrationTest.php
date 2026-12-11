@@ -710,7 +710,7 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $hvac->setUserConfigValue('pumpSwitchChannelId', $relayId);
         $this->flush();
         $client = $this->createAuthenticatedClient($this->user);
-        $configTranslator = self::$container->get(SubjectConfigTranslator::class);
+        $configTranslator = self::getContainer()->get(SubjectConfigTranslator::class);
         $config = $configTranslator->getConfig($hvac);
         $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
             'config' => array_replace($config, ['minOnTimeS' => 60]),
@@ -1007,7 +1007,7 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $channel = $this->freshEntity($this->hvacChannel);
         $channel->setUserConfigValue('mainThermometerChannelId', $second->getChannels()[0]->getId());
         $this->flush();
-        $config = self::$container->get(SubjectConfigTranslator::class)->getConfig($channel);
+        $config = self::getContainer()->get(SubjectConfigTranslator::class)->getConfig($channel);
         $client->apiRequestV3('PUT', $url, [
             'config' => array_replace($config, ['minOnTimeS' => 60]),
             'configBefore' => $config,
@@ -1209,16 +1209,16 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
             $this->assertEquals($first->getId(), $connection->fetchOne('SELECT source_device_id FROM supla_suplan_acl WHERE id = ?', [$aclId]));
             $channel = $em->find(\App\Entity\Main\IODeviceChannel::class, $this->hvacChannel->getId());
             try {
-                self::$container->get(ChannelController::class)->putChannelAction(
+                self::getContainer()->get(ChannelController::class)->putChannelAction(
                     Request::create('/api/channels/' . $channel->getId() . '?version=3', 'PUT', [
                         'config' => ['mainThermometerChannelId' => null],
                     ]),
                     $channel,
-                    self::$container->get(ChannelDependencies::class),
-                    self::$container->get(SubjectConfigTranslator::class),
-                    self::$container->get(SupLanAclConfigurationSynchronizer::class),
-                    self::$container->get(LocationRepository::class),
-                    self::$container->get(UserIconRepository::class)
+                    self::getContainer()->get(ChannelDependencies::class),
+                    self::getContainer()->get(SubjectConfigTranslator::class),
+                    self::getContainer()->get(SupLanAclConfigurationSynchronizer::class),
+                    self::getContainer()->get(LocationRepository::class),
+                    self::getContainer()->get(UserIconRepository::class)
                 );
                 $this->fail('A stale locking read must result in a conflict.');
             } catch (DriverException $e) {

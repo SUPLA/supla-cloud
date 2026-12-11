@@ -39,7 +39,7 @@ class TankChannelStateGetterIntegrationTest extends IntegrationTestCase {
         $this->device = $this->createDevice($location, [
             [ChannelType::CONTAINER, ChannelFunction::SEPTIC_TANK],
         ]);
-        $this->channelStateGetter = self::$container->get(ChannelStateGetter::class);
+        $this->channelStateGetter = self::getContainer()->get(ChannelStateGetter::class);
     }
 
     /** @dataProvider valveStates */

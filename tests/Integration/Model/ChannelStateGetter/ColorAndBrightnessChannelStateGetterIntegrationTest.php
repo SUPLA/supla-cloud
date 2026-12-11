@@ -40,7 +40,7 @@ class ColorAndBrightnessChannelStateGetterIntegrationTest extends IntegrationTes
             [ChannelType::DIMMERANDRGBLED, ChannelFunction::DIMMERANDRGBLIGHTING],
             [ChannelType::DIMMERANDRGBLED, ChannelFunction::DIMMER_CCT_AND_RGB],
         ]);
-        $this->channelStateGetter = self::$container->get(ChannelStateGetter::class);
+        $this->channelStateGetter = self::getContainer()->get(ChannelStateGetter::class);
     }
 
     public function testGettingRgbValue() {

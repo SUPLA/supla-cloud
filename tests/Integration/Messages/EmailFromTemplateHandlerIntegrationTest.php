@@ -39,7 +39,7 @@ class EmailFromTemplateHandlerIntegrationTest extends IntegrationTestCase {
 
     /** @before */
     public function initServices() {
-        $this->handler = self::$container->get(EmailFromTemplateHandler::class);
+        $this->handler = self::getContainer()->get(EmailFromTemplateHandler::class);
     }
 
     public function testSendingFailedAuthAttempt() {

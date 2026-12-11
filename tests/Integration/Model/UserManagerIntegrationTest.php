@@ -24,7 +24,7 @@ use App\Tests\Integration\IntegrationTestCase;
 /** @small */
 class UserManagerIntegrationTest extends IntegrationTestCase {
     public function testCreatingUser() {
-        $userManager = self::$container->get(UserManager::class);
+        $userManager = self::getContainer()->get(UserManager::class);
         $user = new User();
         $user->setEmail('test@supla.org');
         $user->setPlainPassword('test');
@@ -36,7 +36,7 @@ class UserManagerIntegrationTest extends IntegrationTestCase {
 
     /** @depends testCreatingUser */
     public function testCheckingPasswordValidity(int $userId) {
-        $userManager = self::$container->get(UserManager::class);
+        $userManager = self::getContainer()->get(UserManager::class);
         $user = $this->freshEntityById(User::class, $userId);
         $userManager->setPassword('ala', $user, true);
         $this->assertTrue($userManager->isPasswordValid($user, 'ala'));
