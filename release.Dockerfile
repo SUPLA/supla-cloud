@@ -5,7 +5,7 @@ ARG RELEASE_VERSION
 ENV RELEASE_VERSION=$RELEASE_VERSION
 ENV APP_ENV=prod
 ENV APP_DEBUG=0
-RUN composer install --optimize-autoloader --ignore-platform-reqs --no-dev \
+RUN composer install --optimize-autoloader --ignore-platform-reqs --no-dev --no-scripts \
     && composer dump-version
 
 FROM node:26.13.0-alpine AS frontend
