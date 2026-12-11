@@ -96,6 +96,25 @@ class LocationControllerIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(1, $relationsCount['accessIds']);
     }
 
+    public function testLocationPasswordIsOnlyReturnedWhenExplicitlyIncluded() {
+        $this->location->setPassword('location-secret');
+        $this->getEntityManager()->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+
+        $client->apiRequestV24('GET', '/api/locations');
+        $this->assertStatusCode(200, $client->getResponse());
+        $locations = json_decode($client->getResponse()->getContent(), true);
+        $this->assertCount(1, $locations);
+        $this->assertSame($this->location->getId(), $locations[0]['id']);
+        $this->assertArrayNotHasKey('password', $locations[0]);
+
+        $client->apiRequestV24('GET', '/api/locations?include=password');
+        $this->assertStatusCode(200, $client->getResponse());
+        $locations = json_decode($client->getResponse()->getContent(), true);
+        $this->assertCount(1, $locations);
+        $this->assertSame('location-secret', $locations[0]['password']);
+    }
+
     public function testGettingLocationsListWithIncludes() {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV22('GET', '/api/locations?include=channels,channelGroups');
