@@ -1161,6 +1161,55 @@ class SupLanSqlProceduresIntegrationTest extends IntegrationTestCase {
         }
     }
 
+    public function testProjectionRejectsBindingOverflowWithoutTruncatingThePreviousSnapshot(): void {
+        $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
+        $source = $this->createDevice($user->getLocations()[0], array_fill(0, 71, [
+            ChannelType::HVAC, ChannelFunction::HVAC_THERMOSTAT,
+        ]));
+        $target = $this->createDevice($user->getLocations()[0], [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        $relay = $target->getChannels()[0]->getId();
+        $ids = array_map(fn($channel) => $channel->getId(), $source->getChannels()->toArray());
+        sort($ids);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement('UPDATE supla_iodevice SET flags = flags | 524288 WHERE id IN (?, ?)', [
+                $source->getId(), $target->getId(),
+            ]);
+            $connection->executeStatement('CALL supla_suplan_accept_identity(?, ?, ?, ?)', [1, $source->getId(), 1, pack('N*', ...$ids)]);
+            $project = fn() => $connection->executeStatement('CALL supla_suplan_project(?, ?, ?, ?)', [
+                1, $source->getId(), $target->getId(), 1,
+            ]);
+            $read = fn() => $connection->fetchAssociative(
+                'SELECT canonical_bindings, change_revision FROM supla_suplan_peer_state WHERE source_device_id = ?',
+                [$source->getId()]
+            );
+            foreach (array_reverse($ids) as $index => $id) {
+                if ($index === 70) {
+                    $project();
+                    $before = $read();
+                    $this->assertSame(implode('', array_map(fn($id) => pack('NN', $id, $relay), array_slice($ids, 1))), $before['canonical_bindings']);
+                }
+                $connection->executeStatement(
+                    'INSERT INTO supla_suplan_acl
+                        (user_id, source_device_id, source_channel_id, destination_device_id, configuration_channel_id,
+                         configuration_key, binding_target_channel_id, origin, permissions, status, source_type, source_function, created_at)
+                     SELECT 1, ?, id, ?, id, ?, ?, 1, 1, 2, type, func, UTC_TIMESTAMP() FROM supla_dev_channel WHERE id = ?',
+                    [$source->getId(), $target->getId(), 'pumpSwitchChannelId', $relay, $id]
+                );
+            }
+            try {
+                $project();
+                $this->fail('A 71st pair must be rejected');
+            } catch (Exception $e) {
+                $this->assertStringContainsString('binding capacity exceeded', $e->getMessage());
+            }
+            $this->assertSame($before, $read());
+        } finally {
+            $connection->rollBack();
+        }
+    }
+
     public function testProjectionRejectsMoreThan89ChannelsWithoutCreatingPeer() {
         $user = $this->getEntityManager()->getRepository(\App\Entity\Main\User::class)->find(1);
         $source = $this->createDevice($user->getLocations()[0], array_fill(0, 90, [

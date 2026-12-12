@@ -12,6 +12,11 @@ proc: BEGIN
     DECLARE v_destination_removed BOOLEAN DEFAULT FALSE;
     DECLARE v_channel INT;
     DECLARE v_permissions INT;
+    DECLARE v_target INT;
+    DECLARE v_pair BINARY(8);
+    DECLARE v_previous BINARY(8);
+    DECLARE v_bindings VARBINARY(560) DEFAULT NULL;
+    DECLARE v_old_bindings VARBINARY(560);
     DECLARE v_current INT DEFAULT 0;
     DECLARE v_union INT DEFAULT 0;
     DECLARE v_count INT DEFAULT 0;
@@ -26,7 +31,7 @@ proc: BEGIN
     DECLARE v_revision BIGINT UNSIGNED;
     DECLARE v_provisioned BIGINT UNSIGNED;
     DECLARE entries CURSOR FOR
-        SELECT a.source_channel_id, a.permissions
+        SELECT a.source_channel_id, a.permissions, a.binding_target_channel_id
         FROM supla_v_suplan_valid_acl a
         JOIN supla_dev_channel c ON c.id = a.source_channel_id AND c.is_virtual = 0
         JOIN supla_iodevice s ON s.id = a.source_device_id AND s.user_id = a.user_id
@@ -36,7 +41,7 @@ proc: BEGIN
         WHERE a.user_id = p_user AND a.source_device_id = p_source
             AND a.destination_device_id = p_destination
             AND v_source_removed = 0 AND v_destination_removed = 0
-        ORDER BY a.source_channel_id, a.id FOR UPDATE;
+        ORDER BY a.source_channel_id, a.binding_target_channel_id, a.id FOR UPDATE;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
 
     IF @@in_transaction = 0 OR p_source = p_destination OR p_create IS NULL THEN
@@ -58,7 +63,7 @@ proc: BEGIN
 
     OPEN entries;
     entry_loop: LOOP
-        FETCH entries INTO v_channel, v_permissions;
+        FETCH entries INTO v_channel, v_permissions, v_target;
         IF v_done THEN LEAVE entry_loop; END IF;
         SET v_member = FALSE;
         SET v_offset = 1;
@@ -78,6 +83,16 @@ proc: BEGIN
                 SET v_acl = CONCAT(v_acl, X'01', UNHEX(LPAD(HEX(v_current), 8, '0')),
                     UNHEX(LPAD(HEX(IF((v_union & 2) <> 0, v_union & 6, v_union)), 2, '0')));
                 SET v_union = 0;
+            END IF;
+            IF v_target IS NOT NULL THEN
+                SET v_pair = UNHEX(CONCAT(LPAD(HEX(v_channel), 8, '0'), LPAD(HEX(v_target), 8, '0')));
+                IF NOT (v_previous <=> v_pair) THEN
+                    IF OCTET_LENGTH(v_bindings) >= 560 THEN
+                        SIGNAL SQLSTATE '45001' SET MESSAGE_TEXT = 'SupLAN binding capacity exceeded';
+                    END IF;
+                    SET v_bindings = CONCAT(IFNULL(v_bindings, X''), v_pair);
+                    SET v_previous = v_pair;
+                END IF;
             END IF;
             SET v_current = v_channel;
             SET v_union = v_union | v_permissions;
@@ -99,10 +114,20 @@ proc: BEGIN
             VALUES (p_user, p_source, p_destination, X'');
         SET v_id = LAST_INSERT_ID();
     END IF;
-    SELECT lifecycle, peer_generation, acl_revision, canonical_acl, provisioned_root_epoch
-        INTO v_lifecycle, v_generation, v_revision, v_old, v_provisioned
+    SELECT lifecycle, peer_generation, acl_revision, canonical_acl, canonical_bindings, provisioned_root_epoch
+        INTO v_lifecycle, v_generation, v_revision, v_old, v_old_bindings, v_provisioned
         FROM supla_suplan_peer_state WHERE id = v_id FOR UPDATE;
-    IF v_acl = v_old THEN LEAVE proc; END IF;
+    -- NULL means never managed. Keep an explicit withdrawal for offline Destinations.
+    IF v_bindings IS NULL AND v_old_bindings IS NOT NULL AND OCTET_LENGTH(v_acl) > 0 THEN
+        SET v_bindings = X'';
+    END IF;
+    IF v_acl = v_old THEN
+        IF NOT (v_bindings <=> v_old_bindings) THEN
+            UPDATE supla_suplan_peer_state SET canonical_bindings = v_bindings,
+                dirty = 1, change_revision = change_revision + 1 WHERE id = v_id;
+        END IF;
+        LEAVE proc;
+    END IF;
     IF OCTET_LENGTH(v_acl) > 0 AND v_lifecycle <> 1 THEN
         IF v_root IS NOT NULL AND v_root = v_provisioned THEN SET v_generation = v_generation + 1; END IF;
         SET v_revision = 1;
@@ -118,7 +143,8 @@ proc: BEGIN
     END IF;
     IF OCTET_LENGTH(v_acl) = 0 THEN SET v_lifecycle = 2; END IF;
     UPDATE supla_suplan_peer_state SET lifecycle = v_lifecycle, peer_generation = v_generation,
-        acl_revision = v_revision, canonical_acl = v_acl, dirty = 1, change_revision = change_revision + 1,
+        acl_revision = v_revision, canonical_acl = v_acl, canonical_bindings = v_bindings,
+        dirty = 1, change_revision = change_revision + 1,
         source_empty_acked = 0, destination_empty_acked = 0,
         provisioned_root_epoch = IF(OCTET_LENGTH(v_acl) = 0 AND v_root BETWEEN 1 AND 4294967294, v_root, provisioned_root_epoch)
         WHERE id = v_id;

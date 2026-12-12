@@ -258,7 +258,7 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
         $this->assertSame($peer['canonical_acl'], $after['canonical_acl']);
         $this->assertEquals($peer['acl_revision'], $after['acl_revision']);
-        $this->assertEquals($peer['change_revision'], $after['change_revision']);
+        $this->assertEquals($peer['change_revision'] + 1, $after['change_revision']);
     }
 
     public function testRemovingBindingPublishesConfigWhenIndependentReadKeepsAclUnchanged(): void {
@@ -318,8 +318,9 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $after = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$peer['id']]);
         $this->assertSame($peer['canonical_acl'], $after['canonical_acl']);
         $this->assertEquals($peer['acl_revision'], $after['acl_revision']);
-        $this->assertEquals($peer['change_revision'], $after['change_revision']);
-        $this->assertEquals(0, $after['dirty']);
+        $this->assertSame('', $after['canonical_bindings']);
+        $this->assertEquals($peer['change_revision'] + 1, $after['change_revision']);
+        $this->assertEquals(1, $after['dirty']);
         $this->assertEquals(1, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE id = ?', [$manualId]));
         $this->assertEquals(0, $connection->fetchOne(
             'SELECT COUNT(*) FROM supla_suplan_acl WHERE configuration_channel_id = ? AND configuration_key = ?',
@@ -335,7 +336,7 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
     }
 
     /** @dataProvider sourceFirstRelayReferences */
-    public function testShareDemandRequiresTheExactConfiguredRelay(string $key, int $function): void {
+    public function testRetargetOnSameDeviceOnlyChangesBindings(string $key, int $function): void {
         $target = $this->createDevice($this->createLocation($this->user), [
             [ChannelType::RELAY, $function],
             [ChannelType::RELAY, $function],
@@ -366,39 +367,24 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
               WHERE configuration_channel_id = ? AND configuration_key = ?',
             [$hvac->getId(), $key]
         );
-        $connection->beginTransaction();
-        try {
-            $connection->executeStatement('CALL supla_suplan_share_demand(?, ?, ?, ?)', [
-                $this->user->getId(), $target->getId(), $hvac->getId(), $otherRelay->getId(),
-            ]);
-            $this->fail('A different relay on the same destination device must not satisfy the binding.');
-        } catch (DriverException $e) {
-            $this->assertStringContainsString('No exact SupLAN binding', $e->getMessage());
-        } finally {
-            if ($connection->isTransactionActive()) {
-                $connection->rollBack();
-            }
-        }
-
-        $connection->beginTransaction();
-        try {
-            $connection->executeStatement('CALL supla_suplan_share_demand(?, ?, ?, ?)', [
-                $this->user->getId(), $target->getId(), $hvac->getId(), $relay->getId(),
-            ]);
-            $connection->commit();
-        } catch (\Throwable $e) {
-            if ($connection->isTransactionActive()) {
-                $connection->rollBack();
-            }
-            throw $e;
-        }
-        $this->assertSame(
-            "\x01" . pack('N', $hvac->getId()) . "\x01",
-            $connection->fetchOne(
-                'SELECT canonical_acl FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
-                [$this->device->getId(), $target->getId()]
-            )
+        $read = fn() => $connection->fetchAssociative(
+            'SELECT * FROM supla_suplan_peer_state WHERE source_device_id = ? AND destination_device_id = ?',
+            [$this->device->getId(), $target->getId()]
         );
+        $before = $read();
+        $this->assertSame(pack('NN', $hvac->getId(), $relay->getId()), $before['canonical_bindings']);
+        foreach ([1, 2] as $attempt) {
+            $client->apiRequestV3('PUT', '/api/channels/' . $hvac->getId(), [
+                'config' => [$key => $otherRelay->getId()],
+            ]);
+            $this->assertStatusCode(200, $client->getResponse());
+            $after = $read();
+            $this->assertSame(pack('NN', $hvac->getId(), $otherRelay->getId()), $after['canonical_bindings']);
+            $this->assertSame($before['canonical_acl'], $after['canonical_acl']);
+            $this->assertEquals($before['acl_revision'], $after['acl_revision']);
+            $this->assertEquals($before['peer_generation'], $after['peer_generation']);
+            $this->assertEquals($before['change_revision'] + 1, $after['change_revision']);
+        }
     }
 
     public function testRetargetingBindingProjectsBothOldAndNewPairs(): void {
@@ -449,7 +435,8 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $oldAfter = $connection->fetchAssociative('SELECT * FROM supla_suplan_peer_state WHERE id = ?', [$oldPair['id']]);
         $this->assertSame($oldPair['canonical_acl'], $oldAfter['canonical_acl']);
         $this->assertEquals($oldPair['acl_revision'], $oldAfter['acl_revision']);
-        $this->assertEquals($oldPair['change_revision'], $oldAfter['change_revision']);
+        $this->assertEquals($oldPair['change_revision'] + 1, $oldAfter['change_revision']);
+        $this->assertSame('', $oldAfter['canonical_bindings']);
         $this->assertSame(
             "\x01" . pack('N', $hvac->getId()) . "\x01",
             $connection->fetchOne(
@@ -571,7 +558,11 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
         $this->assertCount(2, $after);
         foreach ($after as $peer) {
             $previous = $before[$peer['destination_device_id']];
-            foreach (['canonical_acl', 'peer_generation', 'acl_revision', 'change_revision', 'dirty'] as $field) {
+            $relay = $peer['destination_device_id'] == $pumpDeviceId ? $hocsOnPumpDevice : $pumpOnHocsDevice;
+            $this->assertSame(pack('NN', $hvac->getId(), $relay->getId()), $peer['canonical_bindings']);
+            $this->assertEquals($previous['change_revision'] + 1, $peer['change_revision']);
+            $this->assertEquals(1, $peer['dirty']);
+            foreach (['canonical_acl', 'peer_generation', 'acl_revision'] as $field) {
                 $this->assertSame((string)$previous[$field], (string)$peer[$field], "$field changed for destination {$peer['destination_device_id']}.");
             }
         }
@@ -1247,6 +1238,42 @@ class SupLanAclConfigurationSynchronizerIntegrationTest extends IntegrationTestC
             [$second->getId(), $this->device->getId()]
         ));
         $other->close();
+    }
+
+    public function testBindingLimitRejectsThe71stBindingAndRollsBackConfigAndAcl(): void {
+        $location = $this->createLocation($this->user);
+        $source = $this->createDevice($location, array_fill(0, 71, [ChannelType::HVAC, ChannelFunction::HVAC_THERMOSTAT]));
+        $target = $this->createDevice($location, [[ChannelType::RELAY, ChannelFunction::PUMPSWITCH]]);
+        EntityUtils::setField($source, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($target, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $relay = $target->getChannels()[0]->getId();
+        $ids = array_map(fn($channel) => $channel->getId(), $source->getChannels()->toArray());
+        sort($ids);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'UPDATE supla_iodevice SET suplan_root_epoch = 7, suplan_accepted_channels = ? WHERE id = ?',
+            [pack('N*', ...$ids), $source->getId()]
+        );
+        $connection->executeStatement(
+            'INSERT INTO supla_suplan_acl
+                (user_id, source_device_id, source_channel_id, destination_device_id, configuration_channel_id,
+                 configuration_key, binding_target_channel_id, origin, permissions, status, source_type, source_function, created_at)
+             SELECT user_id, iodevice_id, id, ?, id, ?, ?, 1, 1, 2, type, func, UTC_TIMESTAMP()
+             FROM supla_dev_channel WHERE iodevice_id = ? AND id < ?',
+            [$target->getId(), 'pumpSwitchChannelId', $relay, $source->getId(), $ids[69]]
+        );
+        $client = $this->createAuthenticatedClient($this->user);
+        $payload = ['config' => ['pumpSwitchChannelId' => $relay]];
+        $client->apiRequestV3('PUT', '/api/channels/' . $ids[69], $payload);
+        $this->assertStatusCode(200, $client->getResponse());
+        $readConfig = fn() => $connection->fetchOne('SELECT user_config FROM supla_dev_channel WHERE id = ?', [$ids[70]]);
+        $before = $readConfig();
+        $client->apiRequestV3('PUT', '/api/channels/' . $ids[70], $payload);
+        $this->assertStatusCode(400, $client->getResponse());
+        $this->assertStringContainsString('70 bindings', json_decode($client->getResponse()->getContent(), true)['message']);
+        $this->assertSame($before, $readConfig());
+        $this->assertEquals(70, $connection->fetchOne('SELECT COUNT(*) FROM supla_suplan_acl WHERE source_device_id = ?', [$source->getId()]));
     }
 
     public function testProjectionFailureRollsBackConfigAndAcl() {

@@ -62,6 +62,9 @@ class SupLanPeerState {
     /** @ORM\Column(name="canonical_acl", type="binary", length=534) */
     private $canonicalAcl;
 
+    /** @ORM\Column(name="canonical_bindings", type="binary", length=560, nullable=true) */
+    private $canonicalBindings;
+
     /** @ORM\Column(name="source_empty_acked", type="boolean", options={"default"=false}) */
     private $sourceEmptyAcked = false;
 

@@ -7,10 +7,12 @@ use App\Entity\Main\SupLanAcl;
 use App\Enums\ChannelType;
 use App\Enums\IoDeviceFlags;
 use App\Enums\SupLanAclOrigin;
+use App\Exception\ApiException;
 use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use App\Model\UserConfigTranslator\HvacThermostatConfigTranslator;
 use App\Model\UserConfigTranslator\TankConfigTranslator;
 use App\Model\UserConfigTranslator\ValveConfigTranslator;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
@@ -61,10 +63,17 @@ readonly class SupLanAclConfigurationSynchronizer {
     }
 
     public function persistAclRules(int $userId, int $sourceId, int $destinationId, bool $createPeer): void {
-        $this->entityManager->getConnection()->executeStatement(
-            'CALL supla_suplan_project(?, ?, ?, ?)',
-            [$userId, $sourceId, $destinationId, (int)$createPeer]
-        );
+        try {
+            $this->entityManager->getConnection()->executeStatement(
+                'CALL supla_suplan_project(?, ?, ?, ?)',
+                [$userId, $sourceId, $destinationId, (int)$createPeer]
+            );
+        } catch (DriverException $e) {
+            if ($e->getSQLState() === '45001') {
+                throw new ApiException('SupLAN allows at most 70 bindings per source and destination device pair.', 400, $e);
+            }
+            throw $e;
+        }
     }
 
     private function synchronizeValveSlots(
