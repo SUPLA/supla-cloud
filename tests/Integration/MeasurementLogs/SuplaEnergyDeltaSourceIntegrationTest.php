@@ -138,12 +138,14 @@ class SuplaEnergyDeltaSourceIntegrationTest extends IntegrationTestCase {
         $this->assertSame('2026-12-31T23:00:00+00:00', $result->range->to->format(DATE_ATOM));
         $this->assertSame(2, $result->processedDeltaCount);
         $this->assertSame('0', $result->usage['ACTIVE_ENERGY_IMPORT']);
-        $this->assertCount(12, $result->billingPeriods);
-        foreach ($result->billingPeriods as $index => $period) {
-            $observed = in_array($index, [8, 9], true);
-            $this->assertSame($observed ? '12.3' : '0', $period['costs']['gross']['periodic']['total']);
-            $this->assertSame($observed ? '2.3' : '0', $period['costs']['taxes']['total']);
-            $this->assertSame($observed ? '12.3' : '0', $period['costs']['gross']['total']);
+        $this->assertCount(2, $result->billingPeriods);
+        $this->assertEquals(new DateTimeImmutable('2026-09-01T00:00:00+02:00'), new DateTimeImmutable($result->billingPeriods[0]['from']));
+        $this->assertEquals(new DateTimeImmutable('2026-10-01T00:00:00+02:00'), new DateTimeImmutable($result->billingPeriods[1]['from']));
+        $this->assertEquals(new DateTimeImmutable('2026-11-01T00:00:00+01:00'), new DateTimeImmutable($result->billingPeriods[1]['to']));
+        foreach ($result->billingPeriods as $period) {
+            $this->assertSame('12.3', $period['costs']['gross']['periodic']['total']);
+            $this->assertSame('2.3', $period['costs']['taxes']['total']);
+            $this->assertSame('12.3', $period['costs']['gross']['total']);
         }
         $this->assertSame('2', $result->periodicCharges[0]['calculated']['units']);
         $this->assertSame('24.6', $result->periodicCharges[0]['calculated']['amounts']['gross']);
@@ -164,7 +166,7 @@ class SuplaEnergyDeltaSourceIntegrationTest extends IntegrationTestCase {
         $this->assertSame(0, $outside->processedDeltaCount);
         $this->assertTrue($outside->reportSummary['fixedChargesComplete']);
         $this->assertSame('0', $outside->reportSummary['costs']['gross']['total']);
-        $this->assertSame('0', $outside->billingPeriods[0]['costs']['gross']['periodic']['total']);
+        $this->assertSame([], $outside->billingPeriods);
     }
 
     public function testCompletePeriodWithoutSelectedMeasurementsInsideHistoryStillHasFixedCharges(): void {
@@ -181,7 +183,8 @@ class SuplaEnergyDeltaSourceIntegrationTest extends IntegrationTestCase {
         $this->insertDelta(1, '2026-09-30 22:00:00');
         $result = $this->calculate('2026-09-01T00:00:00+02:00', '2026-11-01T00:00:00+01:00');
         $this->assertSame('12.3', $result->reportSummary['costs']['gross']['periodic']['total']);
-        $this->assertSame('0', $result->billingPeriods[1]['costs']['gross']['periodic']['total']);
+        $this->assertCount(1, $result->billingPeriods);
+        $this->assertEquals(new DateTimeImmutable('2026-10-01T00:00:00+02:00'), new DateTimeImmutable($result->billingPeriods[0]['to']));
     }
 
     public function testEmptyHistoryDoesNotPassUnrestrictedNullObservationRange(): void {
