@@ -294,7 +294,7 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
 
     public function testGettingTemperatureLogsInFloatsV24() {
         $content = $this->getMeasurementLogsV24(2);
-        $temperaturesInOrder = [23, 22.23, 21.3];
+        $temperaturesInOrder = [23.0, 22.23, 21.3];
         $this->assertSame($temperaturesInOrder, array_column($content, 'temperature'));
     }
 
@@ -352,7 +352,7 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
     public function testGettingGeneralPurposeMeasurementLogs() {
         $firstLog = $this->getMeasurementLogsV24(13)[0];
         $this->assertIsInt($firstLog['date_timestamp']);
-        $this->assertSame(23, $firstLog['avg_value']);
+        $this->assertSame(23.0, $firstLog['avg_value']);
         $this->assertEqualsWithDelta(20.7, $firstLog['open_value'], 0.001);
         $this->assertEqualsWithDelta(25.3, $firstLog['close_value'], 0.001);
         $this->assertEqualsWithDelta(23, $firstLog['avg_value'], 0.001);
@@ -385,7 +385,7 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
 
     private function ensureImpulseCounterLogsV24($channelId) {
         $content = $this->getMeasurementLogsV24($channelId);
-        $impulsesInOrder = [300, 200, 100];
+        $impulsesInOrder = [300.0, 200.0, 100.0];
         $calculatedValuesInOrder = [0.3, 0.2, 0.1];
 
         $this->assertSame($impulsesInOrder, array_column($content, 'counter'));
@@ -526,8 +526,8 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
     public function testGettingThermostatLogsV24() {
         $firstLog = $this->getMeasurementLogsV24(9)[0];
         $this->assertTrue($firstLog['on']);
-        $this->assertSame(30, $firstLog['measured_temperature']);
-        $this->assertSame(35, $firstLog['preset_temperature']);
+        $this->assertSame(30.0, $firstLog['measured_temperature']);
+        $this->assertSame(35.0, $firstLog['preset_temperature']);
     }
 
     private function getMeasurementLogsWithTimestampRange(int $channelId) {
@@ -722,10 +722,8 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs");
         $memBefore = memory_get_usage();
-        ob_start();
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs-csv");
-        $data = ob_get_contents();
-        ob_end_clean();
+        $data = $client->getInternalResponse()->getContent();
         $memAfter = memory_get_usage();
         $memDiff = ($memAfter - $memBefore) / 1024;
         $this->assertLessThan(5000, $memDiff); // less than ~5MB memory consumption
@@ -750,10 +748,8 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs");
         $memBefore = memory_get_usage();
-        ob_start();
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs-csv?logsType=voltage");
-        $data = ob_get_contents();
-        ob_end_clean();
+        $data = $client->getInternalResponse()->getContent();
         $memAfter = memory_get_usage();
         $memDiff = ($memAfter - $memBefore) / 1024;
         $this->assertLessThan(5000, $memDiff); // less than ~5MB memory consumption
@@ -779,10 +775,8 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs");
         $memBefore = memory_get_usage();
-        ob_start();
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs-csv?logsType=voltageHistory");
-        $data = ob_get_contents();
-        ob_end_clean();
+        $data = $client->getInternalResponse()->getContent();
         $memAfter = memory_get_usage();
         $memDiff = ($memAfter - $memBefore) / 1024;
         $this->assertLessThan(5000, $memDiff); // less than ~5MB memory consumption
@@ -807,10 +801,8 @@ class ChannelMeasurementLogsControllerIntegrationTest extends IntegrationTestCas
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs");
         $memBefore = memory_get_usage();
-        ob_start();
         $client->apiRequestV24('GET', "/api/channels/{$channelId}/measurement-logs-csv");
-        $data = ob_get_contents();
-        ob_end_clean();
+        $data = $client->getInternalResponse()->getContent();
         $memAfter = memory_get_usage();
         $memDiff = ($memAfter - $memBefore) / 1024;
         $this->assertLessThan(5000, $memDiff); // less than ~5MB memory consumption
