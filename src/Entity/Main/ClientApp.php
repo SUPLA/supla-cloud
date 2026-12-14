@@ -19,124 +19,92 @@ namespace App\Entity\Main;
 
 use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
-use Doctrine\ORM\Mapping\UniqueConstraint;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\ClientAppRepository")
- * @ORM\Table(name="supla_client", uniqueConstraints={@UniqueConstraint(name="UNIQUE_CLIENTAPP", columns={"user_id", "guid"})})
- */
+#[ORM\Table(name: 'supla_client')]
+#[ORM\UniqueConstraint(name: 'UNIQUE_CLIENTAPP', columns: ['user_id', 'guid'])]
+#[ORM\Entity(repositoryClass: \App\Repository\ClientAppRepository::class)]
 class ClientApp {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="guid", type="binary", length=16, nullable=false, unique=false)
-     */
+    #[ORM\Column(name: 'guid', type: 'binary', length: 16, nullable: false, unique: false)]
     private $guid;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="AccessID", inversedBy="clientApps")
-     * @ORM\JoinColumn(name="access_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     */
     #[Groups(['clientApp.accessId'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'access_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    #[ORM\ManyToOne(targetEntity: AccessID::class, inversedBy: 'clientApps')]
     private $accessId;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="clientApps")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'clientApps')]
     private $user;
 
-    /**
-     * @ORM\Column(name="name", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'name', type: 'string', length: 100, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $name;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     private $enabled = false;
 
-    /**
-     * @ORM\Column(name="reg_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'reg_ipv4', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $regIpv4;
 
-    /**
-     * @ORM\Column(name="reg_date", type="utcdatetime")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'reg_date', type: 'utcdatetime')]
     private $regDate;
 
-    /**
-     * @ORM\Column(name="last_access_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'last_access_ipv4', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $lastAccessIpv4;
 
-    /**
-     * @ORM\Column(name="last_access_date", type="utcdatetime")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'last_access_date', type: 'utcdatetime')]
     private $lastAccessDate;
 
-    /**
-     * @ORM\Column(name="software_version", type="string", length=20, nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'software_version', type: 'string', length: 20, nullable: false)]
     private $softwareVersion;
 
-    /**
-     * @ORM\Column(name="protocol_version", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'protocol_version', type: 'integer', nullable: false)]
     private $protocolVersion;
 
-    /**
-     * @ORM\Column(name="auth_key", type="string", length=64, nullable=true)
-     */
+    #[ORM\Column(name: 'auth_key', type: 'string', length: 64, nullable: true)]
     private $authKey;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 100, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="disable_after_date", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'disable_after_date', type: 'utcdatetime', nullable: true)]
     private $disableAfterDate;
 
-    /** @ORM\Column(name="push_token", type="string", length=255, nullable=true) */
+    #[ORM\Column(name: 'push_token', type: 'string', length: 255, nullable: true)]
     private $pushToken;
 
-    /** @ORM\Column(name="push_token_update_time", type="datetime", nullable=true) */
+    #[ORM\Column(name: 'push_token_update_time', type: 'datetime', nullable: true)]
     private $pushTokenUpdateTime;
 
-    /** @ORM\Column(name="platform", type="tinyint", nullable=true, options={"unsigned": true}) */
+    #[ORM\Column(name: 'platform', type: 'tinyint', nullable: true, options: ['unsigned' => true])]
     private $platform;
 
-    /** @ORM\Column(name="app_id", type="integer", nullable=false, options={"default": 0}) */
+    #[ORM\Column(name: 'app_id', type: 'integer', nullable: false, options: ['default' => 0])]
     private $appId = 0;
 
-    /** @ORM\Column(name="devel_env", type="boolean", options={"default": 0}) */
+    #[ORM\Column(name: 'devel_env', type: 'boolean', options: ['default' => 0])]
     private $isDevEnv = false;
 
-    /** @ORM\Column(name="profile_name", type="string", length=50, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
+    #[ORM\Column(name: 'profile_name', type: 'string', length: 50, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $profileName;
 
     public function getId(): int {

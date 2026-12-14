@@ -23,35 +23,25 @@ use FOS\OAuthServerBundle\Entity\RefreshToken as BaseRefreshToken;
 use FOS\OAuthServerBundle\Model\ClientInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_oauth_refresh_tokens")
- * @ORM\AttributeOverrides({@ORM\AttributeOverride(name="scope", column=@ORM\Column(length=2000))})
- */
+#[ORM\Table(name: 'supla_oauth_refresh_tokens')]
+#[ORM\Entity]
+#[ORM\AttributeOverrides([new ORM\AttributeOverride(name: 'scope', column: new ORM\Column(length: 2000))])]
 class RefreshToken extends BaseRefreshToken {
-    /**
-     * @ORM\Id
-     * @ORM\Column(type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     protected $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="ApiClient")
-     * @ORM\JoinColumn(nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: ApiClient::class)]
     protected ?ClientInterface $client;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\User")
-     * @ORM\JoinColumn(nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\User::class)]
     protected ?UserInterface $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\OAuth\ApiClientAuthorization")
-     * @ORM\JoinColumn(name="api_client_authorization_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'api_client_authorization_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\OAuth\ApiClientAuthorization::class)]
     private $apiClientAuthorization;
 
     public function setScope($scope) {

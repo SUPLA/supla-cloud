@@ -35,53 +35,38 @@ use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\UserRepository")
- * @ORM\Table(name="supla_user", indexes={
- *     @ORM\Index(name="client_reg_enabled_idx", columns={"client_reg_enabled"}),
- *     @ORM\Index(name="iodevice_reg_enabled_idx", columns={"iodevice_reg_enabled"})
- * })
- */
+#[ORM\Table(name: 'supla_user')]
+#[ORM\Index(name: 'client_reg_enabled_idx', columns: ['client_reg_enabled'])]
+#[ORM\Index(name: 'iodevice_reg_enabled_idx', columns: ['iodevice_reg_enabled'])]
+#[ORM\Entity(repositoryClass: \App\Repository\UserRepository::class)]
 class User implements UserInterface, PasswordAuthenticatedUserInterface, PasswordHasherAwareInterface, HasRelationsCount {
     use HasRelationsCountTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="short_unique_id", type="string", length=32, unique=true, options={"fixed" = true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'short_unique_id', type: 'string', length: 32, unique: true, options: ['fixed' => true])]
     private $shortUniqueId;
 
-    /**
-     * @ORM\Column(name="long_unique_id", type="string", length=200, unique=true, options={"fixed" = true})
-     */
     #[Groups(['longUniqueId'])]
+    #[ORM\Column(name: 'long_unique_id', type: 'string', length: 200, unique: true, options: ['fixed' => true])]
     private $longUniqueId;
 
-    /** @ORM\Column(name="salt", type="string", length=32) */
+    #[ORM\Column(name: 'salt', type: 'string', length: 32)]
     private $salt;
 
-    /**
-     * @ORM\Column(name="email", type="string", length=255, unique=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'email', type: 'string', length: 255, unique: true)]
     private $email;
 
-    /**
-     * @ORM\Column(name="password", type="string", length=64, nullable=true)
-     */
+    #[ORM\Column(name: 'password', type: 'string', length: 64, nullable: true)]
     private $password;
 
-    /**
-     * @ORM\Column(name="legacy_password", type="string", length=64, nullable=true)
-     */
+    #[ORM\Column(name: 'legacy_password', type: 'string', length: 64, nullable: true)]
     private $legacyPassword;
 
     /**
@@ -89,267 +74,165 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
      */
     private $plainPassword;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean')]
     private $enabled;
 
-    /**
-     * @ORM\Column(name="reg_date", type="utcdatetime")
-     */
+    #[ORM\Column(name: 'reg_date', type: 'utcdatetime')]
     private $regDate;
 
-    /**
-     * @ORM\Column(name="token", type="string", nullable=true)
-     */
+    #[ORM\Column(name: 'token', type: 'string', nullable: true)]
     private $token;
 
-    /**
-     * @ORM\Column(name="password_requested_at", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'password_requested_at', type: 'utcdatetime', nullable: true)]
     private $passwordRequestedAt;
 
-    /**
-     * @ORM\Column(name="account_removal_requested_at", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'account_removal_requested_at', type: 'utcdatetime', nullable: true)]
     private $accountRemovalRequestedAt;
 
     private $recaptcha;
 
-    /**
-     * @ORM\Column(name="timezone", type="string", length=50, nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'timezone', type: 'string', length: 50, nullable: false)]
     private $timezone;
 
-    /**
-     * @ORM\Column(name="limit_aid", type="integer", options={"default"=10})
-     */
+    #[ORM\Column(name: 'limit_aid', type: 'integer', options: ['default' => 10])]
     private $limitAid;
 
-    /**
-     * @ORM\Column(name="limit_loc", type="integer", options={"default"=10})
-     */
+    #[ORM\Column(name: 'limit_loc', type: 'integer', options: ['default' => 10])]
     private $limitLoc;
 
-    /**
-     * @ORM\Column(name="limit_iodev", type="integer", options={"default"=100})
-     */
+    #[ORM\Column(name: 'limit_iodev', type: 'integer', options: ['default' => 100])]
     private $limitIoDev;
 
-    /**
-     * @ORM\Column(name="limit_client", type="integer", options={"default"=200})
-     */
+    #[ORM\Column(name: 'limit_client', type: 'integer', options: ['default' => 200])]
     private $limitClientApp;
 
-    /**
-     * @ORM\Column(name="limit_schedule", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_schedule', type: 'integer', options: ['default' => 20])]
     private $limitSchedule;
 
-    /**
-     * @ORM\Column(name="limit_actions_per_schedule", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_actions_per_schedule', type: 'integer', options: ['default' => 20])]
     private $limitActionsPerSchedule;
 
-    /**
-     * @ORM\Column(name="limit_channel_group", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_channel_group', type: 'integer', options: ['default' => 20])]
     private $limitChannelGroup;
 
-    /**
-     * @ORM\Column(name="limit_channel_per_group", type="integer", options={"default"=10})
-     */
+    #[ORM\Column(name: 'limit_channel_per_group', type: 'integer', options: ['default' => 10])]
     private $limitChannelPerGroup;
 
-    /**
-     * @ORM\Column(name="limit_direct_link", type="integer", options={"default"=50})
-     */
+    #[ORM\Column(name: 'limit_direct_link', type: 'integer', options: ['default' => 50])]
     private $limitDirectLink;
 
-    /**
-     * @ORM\Column(name="limit_scene", type="integer", options={"default"=50})
-     */
+    #[ORM\Column(name: 'limit_scene', type: 'integer', options: ['default' => 50])]
     private $limitScene;
 
-    /**
-     * @ORM\Column(name="limit_operations_per_scene", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_operations_per_scene', type: 'integer', options: ['default' => 20])]
     private $limitOperationsPerScene;
 
-    /**
-     * @ORM\Column(name="limit_oauth_client", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_oauth_client', type: 'integer', options: ['default' => 20])]
     private $limitOAuthClient;
 
-    /**
-     * @ORM\Column(name="limit_push_notifications", type="integer", options={"default"=200})
-     */
+    #[ORM\Column(name: 'limit_push_notifications', type: 'integer', options: ['default' => 200])]
     private $limitPushNotifications;
 
-    /**
-     * @ORM\Column(name="limit_push_notifications_per_hour", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_push_notifications_per_hour', type: 'integer', options: ['default' => 20])]
     private $limitPushNotificationsPerHour;
 
-    /**
-     * @ORM\Column(name="limit_value_based_triggers", type="integer", options={"default"=50})
-     */
+    #[ORM\Column(name: 'limit_value_based_triggers', type: 'integer', options: ['default' => 50])]
     private $limitValueBasedTriggers;
 
-    /**
-     * @ORM\Column(name="limit_virtual_channels", type="integer", options={"default"=20})
-     */
+    #[ORM\Column(name: 'limit_virtual_channels', type: 'integer', options: ['default' => 20])]
     private $limitVirtualChannels;
 
-    /**
-     * @ORM\OneToMany(targetEntity="AccessID", mappedBy="user", cascade={"persist"}, fetch="EXTRA_LAZY")
-     */
+    #[ORM\OneToMany(targetEntity: AccessID::class, mappedBy: 'user', cascade: ['persist'], fetch: 'EXTRA_LAZY')]
     private $accessids;
 
-    /**
-     * @ORM\OneToMany(targetEntity="ClientApp", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: ClientApp::class, mappedBy: 'user', cascade: ['persist'])]
     private $clientApps;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODeviceChannel", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: IODeviceChannel::class, mappedBy: 'user', cascade: ['persist'])]
     private $channels;
 
-    /**
-     * @ORM\OneToMany(targetEntity="UserIcon", mappedBy="user")
-     */
+    #[ORM\OneToMany(targetEntity: UserIcon::class, mappedBy: 'user')]
     private $userIcons;
 
-    /**
-     * @ORM\OneToMany(targetEntity="Location", mappedBy="user", cascade={"persist"}, fetch="EXTRA_LAZY")
-     */
+    #[ORM\OneToMany(targetEntity: Location::class, mappedBy: 'user', cascade: ['persist'], fetch: 'EXTRA_LAZY')]
     private $locations;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODevice", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: IODevice::class, mappedBy: 'user', cascade: ['persist'])]
     private $iodevices;
 
-    /**
-     * @ORM\OneToMany(targetEntity="App\Entity\Main\OAuth\ApiClient", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: \App\Entity\Main\OAuth\ApiClient::class, mappedBy: 'user', cascade: ['persist'])]
     private $apiClients;
 
-    /**
-     * @ORM\OneToMany(targetEntity="Schedule", mappedBy="user", cascade={"persist"}, fetch="EXTRA_LAZY")
-     */
+    #[ORM\OneToMany(targetEntity: Schedule::class, mappedBy: 'user', cascade: ['persist'], fetch: 'EXTRA_LAZY')]
     private $schedules;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODeviceChannelGroup", mappedBy="user", cascade={"persist"}, fetch="EXTRA_LAZY")
-     */
+    #[ORM\OneToMany(targetEntity: IODeviceChannelGroup::class, mappedBy: 'user', cascade: ['persist'], fetch: 'EXTRA_LAZY')]
     private $channelGroups;
 
-    /**
-     * @ORM\OneToMany(targetEntity="DirectLink", mappedBy="user", cascade={"persist"}, fetch="EXTRA_LAZY")
-     */
+    #[ORM\OneToMany(targetEntity: DirectLink::class, mappedBy: 'user', cascade: ['persist'], fetch: 'EXTRA_LAZY')]
     private $directLinks;
 
-    /**
-     * @ORM\OneToMany(targetEntity="Scene", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: Scene::class, mappedBy: 'user', cascade: ['persist'])]
     private $scenes;
 
-    /**
-     * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="user")
-     */
+    #[ORM\OneToMany(targetEntity: ValueBasedTrigger::class, mappedBy: 'user')]
     private $valueBasedTriggers;
 
-    /**
-     * @ORM\OneToMany(targetEntity="PushNotification", mappedBy="user")
-     */
+    #[ORM\OneToMany(targetEntity: PushNotification::class, mappedBy: 'user')]
     private $pushNotifications;
 
-    /**
-     * @ORM\OneToMany(targetEntity="AuditEntry", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: AuditEntry::class, mappedBy: 'user', cascade: ['persist'])]
     private $auditEntries;
 
-    /**
-     * @ORM\Column(name="iodevice_reg_enabled", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'iodevice_reg_enabled', type: 'utcdatetime', nullable: true)]
     private $ioDevicesRegistrationEnabled;
 
-    /**
-     * @ORM\Column(name="client_reg_enabled", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'client_reg_enabled', type: 'utcdatetime', nullable: true)]
     private $clientsRegistrationEnabled;
 
-    /**
-     * @ORM\Column(name="rules_agreement", type="boolean", options={"default"=false})
-     */
+    #[ORM\Column(name: 'rules_agreement', type: 'boolean', options: ['default' => false])]
     private $rulesAgreement = false;
 
-    /**
-     * @ORM\Column(name="cookies_agreement", type="boolean", options={"default"=false})
-     */
+    #[ORM\Column(name: 'cookies_agreement', type: 'boolean', options: ['default' => false])]
     private $cookiesAgreement = false;
 
-    /**
-     * @ORM\Column(name="locale", type="string", length=5, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'locale', type: 'string', length: 5, nullable: true)]
     private $locale = null;
 
-    /**
-     * @ORM\Column(name="oauth_compat_username", type="string", length=64, nullable=true,
-     *     options={"comment":"For backward compatibility purpose"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'oauth_compat_username', type: 'string', length: 64, nullable: true, options: ['comment' => 'For backward compatibility purpose'])]
     private $oauthCompatUserName;
 
-    /**
-     * @ORM\Column(name="oauth_compat_password", type="string", length=64, nullable=true,
-     *     options={"comment":"For backward compatibility purpose"})
-     */
+    #[ORM\Column(name: 'oauth_compat_password', type: 'string', length: 64, nullable: true, options: ['comment' => 'For backward compatibility purpose'])]
     private $oauthCompatUserPassword;
 
     private $oauthOldApiCompatEnabled;
 
-    /**
-     * @ORM\OneToMany(targetEntity="App\Entity\Main\OAuth\ApiClientAuthorization", mappedBy="user", cascade={"persist"})
-     */
+    #[ORM\OneToMany(targetEntity: \App\Entity\Main\OAuth\ApiClientAuthorization::class, mappedBy: 'user', cascade: ['persist'])]
     private $apiClientAuthorizations;
 
-    /**
-     * @ORM\Column(name="api_rate_limit", type="string", length=100, nullable=true)
-     */
+    #[ORM\Column(name: 'api_rate_limit', type: 'string', length: 100, nullable: true)]
     private $apiRateLimit;
 
-    /**
-     * @ORM\Column(name="mqtt_broker_enabled", type="boolean", options={"default"=false})
-     */
+    #[ORM\Column(name: 'mqtt_broker_enabled', type: 'boolean', options: ['default' => false])]
     private $mqttBrokerEnabled = false;
 
-    /**
-     * @ORM\Column(name="mqtt_broker_auth_password", type="string", length=128, nullable=true)
-     */
+    #[ORM\Column(name: 'mqtt_broker_auth_password', type: 'string', length: 128, nullable: true)]
     private $mqttBrokerAuthPassword;
 
-    /**
-     * @ORM\Column(name="preferences", type="string", length=4096, nullable=false, options={"default"="{}"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'preferences', type: 'string', length: 4096, nullable: false, options: ['default' => '{}'])]
     private $preferences;
 
-    /**
-     * @ORM\Column(name="home_latitude", type="decimal", precision=9, scale=6, nullable=false)
-     */
+    #[ORM\Column(name: 'home_latitude', type: 'decimal', precision: 9, scale: 6, nullable: false)]
     private $homeLatitude;
 
-    /**
-     * @ORM\Column(name="home_longitude", type="decimal", precision=9, scale=6, nullable=false)
-     */
+    #[ORM\Column(name: 'home_longitude', type: 'decimal', precision: 9, scale: 6, nullable: false)]
     private $homeLongitude;
 
     const PREDEFINED_LIMITS = [

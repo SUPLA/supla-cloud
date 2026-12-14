@@ -15,7 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 class IODeviceChannelEntityListener {
     use SuplaServerAware;
 
-    /** @ORM\PostUpdate */
+    #[ORM\PostUpdate]
     public function postUpdate(IODeviceChannel $channel, PostUpdateEventArgs $args) {
         $changeArray = $args->getObjectManager()->getUnitOfWork()->getEntityChangeSet($args->getObject());
         $changes = new PrzemekBitsBuilder();

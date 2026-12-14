@@ -26,63 +26,43 @@ use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\StateWebhookRepository")
- * @ORM\Table(name="supla_state_webhooks")
- */
+#[ORM\Table(name: 'supla_state_webhooks')]
+#[ORM\Entity(repositoryClass: \App\Repository\StateWebhookRepository::class)]
 class StateWebhook {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\OAuth\ApiClient")
-     * @ORM\JoinColumn(nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\OAuth\ApiClient::class)]
     private $client;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\User")
-     * @ORM\JoinColumn(nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\User::class)]
     private $user;
 
-    /**
-     * @ORM\Column(name="url", type="string", length=255, nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'url', type: 'string', length: 255, nullable: false)]
     private $url;
 
-    /**
-     * @ORM\Column(name="access_token", type="string", length=255, nullable=false)
-     */
+    #[ORM\Column(name: 'access_token', type: 'string', length: 255, nullable: false)]
     private $accessToken;
 
-    /**
-     * @ORM\Column(name="refresh_token", type="string", length=255, nullable=false)
-     */
+    #[ORM\Column(name: 'refresh_token', type: 'string', length: 255, nullable: false)]
     private $refreshToken;
 
-    /**
-     * @ORM\Column(name="expires_at", type="utcdatetime", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'expires_at', type: 'utcdatetime', nullable: false)]
     private $expiresAt;
 
-    /**
-     * @ORM\Column(name="functions_ids", type="string", length=1024, nullable=false)
-     */
+    #[ORM\Column(name: 'functions_ids', type: 'string', length: 1024, nullable: false)]
     private $functionsIds;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false, options={"default"=1})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false, options: ['default' => 1])]
     private $enabled = false;
 
     public function __construct(?ApiClient $client, User $user) {

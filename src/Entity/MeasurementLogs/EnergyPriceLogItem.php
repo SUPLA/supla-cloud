@@ -20,50 +20,32 @@ namespace App\Entity\MeasurementLogs;
 use App\Utils\DateUtils;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_energy_price_log")
- */
+#[ORM\Table(name: 'supla_energy_price_log')]
+#[ORM\Entity]
 class EnergyPriceLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date_from", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date_from', type: 'stringdatetime')]
     private $dateFrom;
 
-    /**
-     * @ORM\Column(name="date_to", type="stringdatetime")
-     */
+    #[ORM\Column(name: 'date_to', type: 'stringdatetime')]
     private $dateTo;
 
-    /**
-     * @ORM\Column(name="rce", type="decimal", precision=8, scale=4, nullable=true)
-     */
+    #[ORM\Column(name: 'rce', type: 'decimal', precision: 8, scale: 4, nullable: true)]
     private ?float $rce = null;
 
-    /**
-     * @ORM\Column(name="pdgsz", type="tinyint", nullable=true)
-     */
+    #[ORM\Column(name: 'pdgsz', type: 'tinyint', nullable: true)]
     private ?int $pdgsz = null;
 
-    /**
-     * @ORM\Column(name="fixing1", type="decimal", precision=8, scale=4, nullable=true)
-     */
+    #[ORM\Column(name: 'fixing1', type: 'decimal', precision: 8, scale: 4, nullable: true)]
     private ?float $fixing1 = null;
 
-    /**
-     * @ORM\Column(name="fixing2", type="decimal", precision=8, scale=4, nullable=true)
-     */
+    #[ORM\Column(name: 'fixing2', type: 'decimal', precision: 8, scale: 4, nullable: true)]
     private ?float $fixing2 = null;
 
-    /**
-     * @ORM\Column(name="fixing1_hourly", type="decimal", precision=8, scale=4, nullable=true)
-     */
+    #[ORM\Column(name: 'fixing1_hourly', type: 'decimal', precision: 8, scale: 4, nullable: true)]
     private ?float $fixing1Hourly = null;
 
-    /**
-     * @ORM\Column(name="fixing2_hourly", type="decimal", precision=8, scale=4, nullable=true)
-     */
+    #[ORM\Column(name: 'fixing2_hourly', type: 'decimal', precision: 8, scale: 4, nullable: true)]
     private ?float $fixing2Hourly = null;
 
     public function __construct(\DateTime $dateFrom, \DateTime $dateTo) {

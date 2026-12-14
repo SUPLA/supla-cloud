@@ -33,180 +33,141 @@ use Doctrine\ORM\Mapping\UniqueConstraint;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\IODeviceRepository")
- * @ORM\EntityListeners({IODeviceEntityListener::class})
- * @ORM\Table(name="supla_iodevice", uniqueConstraints={@UniqueConstraint(name="UNIQUE_USER_GUID", columns={"user_id", "guid"})})
- */
+#[ORM\Table(name: 'supla_iodevice')]
+#[\Doctrine\ORM\Mapping\UniqueConstraint(name: 'UNIQUE_USER_GUID', columns: ['user_id', 'guid'])]
+#[ORM\Entity(repositoryClass: \App\Repository\IODeviceRepository::class)]
+#[ORM\EntityListeners([IODeviceEntityListener::class])]
 class IODevice implements HasLocation, HasRelationsCount {
     use BelongsToUser;
     use HasRelationsCountTrait;
     use HasUserConfigTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="guid", type="binary", length=16, nullable=false)
-     */
+    #[ORM\Column(name: 'guid', type: 'binary', length: 16, nullable: false)]
     private $guid;
 
-    /**
-     * @ORM\Column(name="name", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'name', type: 'string', length: 100, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $name;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Location", inversedBy="ioDevices")
-     * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=false)
-     */
     #[Groups(['iodevice.location'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'location_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: Location::class, inversedBy: 'ioDevices')]
     private $location;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Location", inversedBy="ioDevices_ol")
-     * @ORM\JoinColumn(name="original_location_id", referencedColumnName="id", nullable=true)
-     */
     #[Groups(['iodevice.originalLocation'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'original_location_id', referencedColumnName: 'id', nullable: true)]
+    #[ORM\ManyToOne(targetEntity: Location::class, inversedBy: 'ioDevices_ol')]
     private $originalLocation;
 
     /**
      * @var IODeviceChannel[]
-     * @ORM\OneToMany(targetEntity="IODeviceChannel", mappedBy="iodevice")
-     * @ORM\OrderBy({"channelNumber"="ASC"})
      */
     #[Groups(['iodevice.channels'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: IODeviceChannel::class, mappedBy: 'iodevice')]
+    #[ORM\OrderBy(['channelNumber' => 'ASC'])]
     private $channels;
 
     /**
      * @var SubDevice[]
-     * @ORM\OneToMany(targetEntity="SubDevice", mappedBy="device")
      */
+    #[ORM\OneToMany(targetEntity: SubDevice::class, mappedBy: 'device')]
     private $subDevices;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="iodevices")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'iodevices')]
     private $user;
 
     /**
      * @var PushNotification[]
-     * @ORM\OneToMany(targetEntity="PushNotification", mappedBy="device", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: PushNotification::class, mappedBy: 'device', cascade: ['remove'])]
     private $pushNotifications;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     private $enabled = true;
 
-    /**
-     * @ORM\Column(name="comment", type="string", length=200, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'comment', type: 'string', length: 200, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $comment;
 
-    /**
-     * @ORM\Column(name="reg_date", type="utcdatetime")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'reg_date', type: 'utcdatetime')]
     private $regDate;
 
-    /**
-     * @ORM\Column(name="reg_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'reg_ipv4', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $regIpv4;
 
-    /**
-     * @ORM\Column(name="last_connected", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'last_connected', type: 'utcdatetime', nullable: true)]
     private $lastConnected;
 
-    /**
-     * @ORM\Column(name="last_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'last_ipv4', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $lastIpv4;
 
-    /**
-     * @ORM\Column(name="software_version", type="string", length=20, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'software_version', type: 'string', length: 20, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $softwareVersion;
 
-    /**
-     * @ORM\Column(name="protocol_version", type="integer", nullable=false)
-     */
+    #[ORM\Column(name: 'protocol_version', type: 'integer', nullable: false)]
     private $protocolVersion;
 
-    /**
-     * @ORM\Column(name="auth_key", type="string", length=64, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
+    #[ORM\Column(name: 'auth_key', type: 'string', length: 64, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $authKey;
 
-    /**
-     * @ORM\Column(name="flags", type="integer", nullable=true)
-     */
+    #[ORM\Column(name: 'flags', type: 'integer', nullable: true)]
     private $flags = 0;
 
-    /** @ORM\Column(name="suplan_root_epoch", type="integer", nullable=true, options={"unsigned"=true}) */
+    #[ORM\Column(name: 'suplan_root_epoch', type: 'integer', nullable: true, options: ['unsigned' => true])]
     private $suplanRootEpoch;
 
-    /** @ORM\Column(name="suplan_accepted_channels", type="binary", length=512, nullable=true) */
+    #[ORM\Column(name: 'suplan_accepted_channels', type: 'binary', length: 512, nullable: true)]
     private $suplanAcceptedChannels;
 
-    /**
-     * @ORM\Column(name="manufacturer_id", type="smallint", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'manufacturer_id', type: 'smallint', nullable: true)]
     private $manufacturer;
 
-    /**
-     * @ORM\Column(name="product_id", type="smallint", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'product_id', type: 'smallint', nullable: true)]
     private $productId;
 
-    /** @ORM\Column(name="user_config", type="string", length=4096, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
+    #[ORM\Column(name: 'user_config', type: 'string', length: 4096, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $userConfig;
 
-    /** @ORM\Column(name="properties", type="string", length=2048, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
+    #[ORM\Column(name: 'properties', type: 'string', length: 2048, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $properties;
 
-    /**
-     * @ORM\Column(name="channel_addition_blocked", type="boolean", nullable=false, options={"default"=false})
-     */
+    #[ORM\Column(name: 'channel_addition_blocked', type: 'boolean', nullable: false, options: ['default' => false])]
     private $channelAdditionBlocked = false;
 
-    /**
-     * @ORM\Column(name="pairing_result", type="string", length=512, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['pairingResult'])]
+    #[ORM\Column(name: 'pairing_result', type: 'string', length: 512, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $pairingResult;
 
-    /**
-     * @ORM\Column(name="is_virtual", type="boolean", nullable=false, options={"default"=false})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'is_virtual', type: 'boolean', nullable: false, options: ['default' => false])]
     private bool $isVirtual = false;
 
-    /**
-     * @ORM\Column(name="checksum", type="string", length=32, nullable=false, options={"charset"="ascii", "collation"="ascii_bin", "default"="", "fixed" = true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(
+        name: 'checksum',
+        type: 'string',
+        length: 32,
+        nullable: false,
+        options: ['charset' => 'ascii', 'collation' => 'ascii_bin', 'default' => '', 'fixed' => true]
+    )]
     private string $checksum = '';
 
     public function __construct() {

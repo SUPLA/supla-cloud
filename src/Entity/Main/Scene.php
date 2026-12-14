@@ -40,132 +40,108 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\SceneRepository")
- * @ORM\EntityListeners({SceneEntityListener::class})
- * @ORM\Table(name="supla_scene")
- */
+#[ORM\Table(name: 'supla_scene')]
+#[ORM\Entity(repositoryClass: \App\Repository\SceneRepository::class)]
+#[ORM\EntityListeners([SceneEntityListener::class])]
 class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUserConfig, HasIcon, HasActivityConditions {
     use BelongsToUser;
     use HasRelationsCountTrait;
     use HasUserConfigTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="scenes")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'scenes')]
     private $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Location", inversedBy="scenes")
-     * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=false)
-     */
     #[Groups(['scene.location'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'location_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: Location::class, inversedBy: 'scenes')]
     private $location;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     private $enabled = true;
 
-    /**
-     * @ORM\Column(name="hidden", type="boolean", nullable=false, options={"default"=0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'hidden', type: 'boolean', nullable: false, options: ['default' => 0])]
     private $hidden = false;
 
-    /** @ORM\Column(name="user_config", type="string", length=2048, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
+    #[ORM\Column(name: 'user_config', type: 'string', length: 2048, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $userConfig;
 
-    /**
-     * @ORM\Column(name="estimated_execution_time", type="integer", nullable=false, options={"default": 0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'estimated_execution_time', type: 'integer', nullable: false, options: ['default' => 0])]
     private $estimatedExecutionTime = 0;
 
-    /**
-     * @ORM\Column(name="alt_icon", type="tinyint", nullable=false, options={"unsigned"=true, "default": 0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'alt_icon', type: 'tinyint', nullable: false, options: ['unsigned' => true, 'default' => 0])]
     private $altIcon = 0;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="UserIcon", inversedBy="scenes")
-     * @ORM\JoinColumn(name="user_icon_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     */
+    #[ORM\JoinColumn(name: 'user_icon_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    #[ORM\ManyToOne(targetEntity: UserIcon::class, inversedBy: 'scenes')]
     private $userIcon;
 
     /**
-     * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="owningScene", cascade={"persist"})
      * @var Collection|SceneOperation[]
      */
     #[Groups(['scene.operations'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: SceneOperation::class, mappedBy: 'owningScene', cascade: ['persist'])]
     private $operations;
 
     /**
      * @var SceneOperation[]
-     * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="scene", cascade={"remove"})
      */
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: SceneOperation::class, mappedBy: 'scene', cascade: ['remove'])]
     private $sceneOperations;
 
     /**
      * @var Schedule[]
-     * @ORM\OneToMany(targetEntity="Schedule", mappedBy="scene", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: Schedule::class, mappedBy: 'scene', cascade: ['remove'])]
     private $schedules;
 
-    /**
-     * @ORM\OneToMany(targetEntity="DirectLink", mappedBy="scene")
-     */
+    #[ORM\OneToMany(targetEntity: DirectLink::class, mappedBy: 'scene')]
     private $directLinks;
 
     /**
      * @var ValueBasedTrigger[]
-     * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="scene", cascade={"remove"})
      */
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: ValueBasedTrigger::class, mappedBy: 'scene', cascade: ['remove'])]
     private $reactions;
 
-    /**
-     * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_from', type: 'utcdatetime', nullable: true)]
     private $activeFrom;
 
-    /**
-     * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_to', type: 'utcdatetime', nullable: true)]
     private $activeTo;
 
-    /**
-     * @ORM\Column(name="active_hours", type="string", length=768, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_hours', type: 'string', length: 768, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $activeHours;
 
-    /**
-     * @ORM\Column(name="activity_conditions", type="string", length=1024, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(
+        name: 'activity_conditions',
+        type: 'string',
+        length: 1024,
+        nullable: true,
+        options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci']
+    )]
     private $activityConditions;
 
     private $commandExecutionsCount = 0;

@@ -30,112 +30,84 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity
- * @ORM\EntityListeners({ValueBasedTriggerEntityListener::class})
- * @ORM\Table(name="supla_value_based_trigger")
- */
+#[ORM\Table(name: 'supla_value_based_trigger')]
+#[ORM\Entity]
+#[ORM\EntityListeners([ValueBasedTriggerEntityListener::class])]
 class ValueBasedTrigger implements HasSubject, HasActivityConditions {
     use HasSubjectTrait;
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="pushNotifications")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'pushNotifications')]
     private $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="ownReactions")
-     * @ORM\JoinColumn(name="owning_channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
     #[Groups(['reaction.owningChannel'])]
+    #[ORM\JoinColumn(name: 'owning_channel_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class, inversedBy: 'ownReactions')]
     private $owningChannel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="reactions")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class, inversedBy: 'reactions')]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannelGroup", inversedBy="reactions")
-     * @ORM\JoinColumn(name="channel_group_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_group_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannelGroup::class, inversedBy: 'reactions')]
     private $channelGroup;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Scene", inversedBy="reactions")
-     * @ORM\JoinColumn(name="scene_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'scene_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Scene::class, inversedBy: 'reactions')]
     private $scene;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Schedule", inversedBy="reactions")
-     * @ORM\JoinColumn(name="schedule_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'schedule_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Schedule::class, inversedBy: 'reactions')]
     private $schedule;
 
-    /**
-     * @ORM\OneToOne(targetEntity="PushNotification", inversedBy="reaction", cascade={"persist", "remove"})
-     * @ORM\JoinColumn(name="push_notification_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'push_notification_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\OneToOne(targetEntity: PushNotification::class, inversedBy: 'reaction', cascade: ['persist', 'remove'])]
     private $pushNotification;
 
-    /**
-     * @ORM\Column(name="`trigger`", type="string", length=2048, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: '`trigger`', type: 'string', length: 2048, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $trigger;
 
-    /**
-     * @ORM\Column(name="action", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'action', type: 'integer', nullable: false)]
     private $action;
 
-    /**
-     * @ORM\Column(name="action_param", type="string", nullable=true, length=255, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'action_param', type: 'string', nullable: true, length: 255, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $actionParam;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false, options={"default": 1})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false, options: ['default' => 1])]
     protected $enabled = true;
 
-    /**
-     * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_from', type: 'utcdatetime', nullable: true)]
     private $activeFrom;
 
-    /**
-     * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_to', type: 'utcdatetime', nullable: true)]
     private $activeTo;
 
-    /**
-     * @ORM\Column(name="active_hours", type="string", length=768, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_hours', type: 'string', length: 768, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $activeHours;
 
-    /**
-     * @ORM\Column(name="activity_conditions", type="string", length=1024, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(
+        name: 'activity_conditions',
+        type: 'string',
+        length: 1024,
+        nullable: true,
+        options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci']
+    )]
     private $activityConditions;
 
     public function __construct(IODeviceChannel $channel) {

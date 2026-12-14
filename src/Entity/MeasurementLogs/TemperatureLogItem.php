@@ -19,26 +19,18 @@ namespace App\Entity\MeasurementLogs;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_temperature_log")
- */
+#[ORM\Table(name: 'supla_temperature_log')]
+#[ORM\Entity]
 class TemperatureLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Column(name="temperature", type="decimal", precision=8, scale=4)
-     */
+    #[ORM\Column(name: 'temperature', type: 'decimal', precision: 8, scale: 4)]
     private $temperature;
 
     public function getChannelId() {

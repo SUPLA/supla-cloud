@@ -19,30 +19,24 @@ namespace App\Entity\Main;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_dev_channel_extended_value")
- */
+#[ORM\Table(name: 'supla_dev_channel_extended_value')]
+#[ORM\Entity]
 class IODeviceChannelExtendedValue {
-    /**
-     * @ORM\Id
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="extendedValues")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\Id]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class, inversedBy: 'extendedValues')]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="channelExtendedValues")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'channelExtendedValues')]
     private $user;
 
-    /** @ORM\Column(name="update_time", type="utcdatetime", nullable=true) */
+    #[ORM\Column(name: 'update_time', type: 'utcdatetime', nullable: true)]
     private $updateTime;
 
-    /** @ORM\Column(name="type", type="tinyint", nullable=false) */
+    #[ORM\Column(name: 'type', type: 'tinyint', nullable: false)]
     private $type;
 
-    /** @ORM\Column(name="value", type="binary", length=1024, nullable=true) */
+    #[ORM\Column(name: 'value', type: 'binary', length: 1024, nullable: true)]
     private $value;
 }

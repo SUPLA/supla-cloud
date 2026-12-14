@@ -21,39 +21,27 @@ use App\Entity\BelongsToUser;
 use App\Enums\ChannelFunction;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\ChannelValueRepository")
- * @ORM\Table(name="supla_dev_channel_value")
- */
+#[ORM\Table(name: 'supla_dev_channel_value')]
+#[ORM\Entity(repositoryClass: \App\Repository\ChannelValueRepository::class)]
 class ChannelValue {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\Id]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class)]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class)]
     private $user;
 
-    /**
-     * @ORM\Column(name="update_time", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'update_time', type: 'utcdatetime', nullable: true)]
     private $updateTime;
 
-    /**
-     * @ORM\Column(name="valid_to", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'valid_to', type: 'utcdatetime', nullable: true)]
     private $validTo;
 
-    /**
-     * @ORM\Column(name="value", type="binary", length=8, nullable=false, unique=false)
-     */
+    #[ORM\Column(name: 'value', type: 'binary', length: 8, nullable: false, unique: false)]
     private $value;
 
     public function getUser(): User {

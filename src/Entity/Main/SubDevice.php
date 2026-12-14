@@ -20,58 +20,40 @@ namespace App\Entity\Main;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_subdevice")
- */
+#[ORM\Table(name: 'supla_subdevice')]
+#[ORM\Entity]
 class SubDevice {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer', nullable: false)]
     private $id;
 
-    /**
-     * @ORM\Id
-     * @ORM\ManyToOne(targetEntity="IODevice")
-     * @ORM\JoinColumn(name="iodevice_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'iodevice_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\Id]
+    #[ORM\ManyToOne(targetEntity: IODevice::class)]
     private $device;
 
-    /**
-     * @ORM\Column(name="reg_date", type="utcdatetime")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'reg_date', type: 'utcdatetime')]
     private $regDate;
 
-    /**
-     * @ORM\Column(name="updated_at", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'updated_at', type: 'utcdatetime', nullable: true)]
     private $updatedAt;
 
-    /**
-     * @ORM\Column(name="name", type="string", length=200, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'name', type: 'string', length: 200, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $name;
 
-    /**
-     * @ORM\Column(name="software_version", type="string", length=20, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'software_version', type: 'string', length: 20, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $softwareVersion;
 
-    /**
-     * @ORM\Column(name="product_code", type="string", length=50, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'product_code', type: 'string', length: 50, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $productCode;
 
-    /**
-     * @ORM\Column(name="serial_number", type="string", length=50, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'serial_number', type: 'string', length: 50, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $serialNumber;
 
     public function getId(): ?int {

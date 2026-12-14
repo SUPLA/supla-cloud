@@ -16,78 +16,76 @@ use App\Enums\SupLanAclStatus;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_suplan_acl",
- *     uniqueConstraints={
- *         @ORM\UniqueConstraint(name="suplan_acl_configuration", columns={"configuration_channel_id", "configuration_key"}),
- *         @ORM\UniqueConstraint(name="suplan_acl_open_request", columns={"user_id", "destination_device_id", "source_channel_id", "open_request"})
- *     },
- *     indexes={
- *         @ORM\Index(name="suplan_acl_destination", columns={"user_id", "destination_device_id", "status", "id"}),
- *         @ORM\Index(name="suplan_acl_resource", columns={"user_id", "source_channel_id", "status"}),
- *         @ORM\Index(name="suplan_acl_source", columns={"user_id", "source_device_id", "destination_device_id"})
- *     })
- */
+#[ORM\Table(name: 'supla_suplan_acl')]
+#[ORM\Index(name: 'suplan_acl_destination', columns: ['user_id', 'destination_device_id', 'status', 'id'])]
+#[ORM\Index(name: 'suplan_acl_resource', columns: ['user_id', 'source_channel_id', 'status'])]
+#[ORM\Index(name: 'suplan_acl_source', columns: ['user_id', 'source_device_id', 'destination_device_id'])]
+#[ORM\UniqueConstraint(name: 'suplan_acl_configuration', columns: ['configuration_channel_id', 'configuration_key'])]
+#[ORM\UniqueConstraint(name: 'suplan_acl_open_request', columns: ['user_id', 'destination_device_id', 'source_channel_id', 'open_request'])]
+#[ORM\Entity]
 class SupLanAcl {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /** @ORM\ManyToOne(targetEntity="User") @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, onDelete="CASCADE") */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: User::class)]
     private $user;
 
-    /** @ORM\ManyToOne(targetEntity="IODevice") @ORM\JoinColumn(name="source_device_id", referencedColumnName="id", nullable=false, onDelete="CASCADE") */
+    #[ORM\JoinColumn(name: 'source_device_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODevice::class)]
     private $sourceDevice;
 
-    /** @ORM\ManyToOne(targetEntity="IODeviceChannel") @ORM\JoinColumn(name="source_channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE") */
+    #[ORM\JoinColumn(name: 'source_channel_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class)]
     private $sourceChannel;
 
-    /** @ORM\ManyToOne(targetEntity="IODevice") @ORM\JoinColumn(name="destination_device_id", referencedColumnName="id", nullable=false, onDelete="CASCADE") */
+    #[ORM\JoinColumn(name: 'destination_device_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODevice::class)]
     private $destinationDevice;
 
-    /** @ORM\Column(name="origin", type="tinyint", options={"unsigned"=true}) */
+    #[ORM\Column(name: 'origin', type: 'tinyint', options: ['unsigned' => true])]
     private $origin;
 
-    /** @ORM\ManyToOne(targetEntity="IODeviceChannel") @ORM\JoinColumn(name="configuration_channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE") */
+    #[ORM\JoinColumn(name: 'configuration_channel_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class)]
     private $configurationChannel;
 
-    /** @ORM\Column(name="configuration_key", type="string", length=64, nullable=true) */
+    #[ORM\Column(name: 'configuration_key', type: 'string', length: 64, nullable: true)]
     private $configurationKey;
 
-    /** @ORM\ManyToOne(targetEntity="IODeviceChannel") @ORM\JoinColumn(name="binding_target_channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE") */
+    #[ORM\JoinColumn(name: 'binding_target_channel_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class)]
     private $bindingTargetChannel;
 
-    /** @ORM\Column(name="permissions", type="tinyint", options={"unsigned"=true}) */
+    #[ORM\Column(name: 'permissions', type: 'tinyint', options: ['unsigned' => true])]
     private $permissions;
 
-    /** @ORM\Column(name="status", type="tinyint", options={"unsigned"=true}) */
+    #[ORM\Column(name: 'status', type: 'tinyint', options: ['unsigned' => true])]
     private $status;
 
-    /** @ORM\Column(name="peer_requested", type="boolean", nullable=true) */
+    #[ORM\Column(name: 'peer_requested', type: 'boolean', nullable: true)]
     private $peerRequested;
 
-    /** @ORM\Column(name="source_type", type="integer") */
+    #[ORM\Column(name: 'source_type', type: 'integer')]
     private $sourceType;
 
-    /** @ORM\Column(name="source_function", type="integer") */
+    #[ORM\Column(name: 'source_function', type: 'integer')]
     private $sourceFunction;
 
-    /** @ORM\Column(name="revision", type="integer", options={"unsigned"=true, "default"=1}) */
+    #[ORM\Column(name: 'revision', type: 'integer', options: ['unsigned' => true, 'default' => 1])]
     private $revision = 1;
 
-    /** @ORM\Column(name="created_at", type="utcdatetime") */
+    #[ORM\Column(name: 'created_at', type: 'utcdatetime')]
     private $createdAt;
 
-    /** @ORM\Column(name="decided_at", type="utcdatetime", nullable=true) */
+    #[ORM\Column(name: 'decided_at', type: 'utcdatetime', nullable: true)]
     private $decidedAt;
 
-    /** @ORM\Column(name="open_request", type="boolean", nullable=true) */
+    #[ORM\Column(name: 'open_request', type: 'boolean', nullable: true)]
     private $openRequest;
 
     public function getId(): ?int {

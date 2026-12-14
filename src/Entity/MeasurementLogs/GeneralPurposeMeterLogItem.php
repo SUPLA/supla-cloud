@@ -20,26 +20,18 @@ namespace App\Entity\MeasurementLogs;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_gp_meter_log")
- */
+#[ORM\Table(name: 'supla_gp_meter_log')]
+#[ORM\Entity]
 class GeneralPurposeMeterLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Column(name="value", type="float")
-     */
+    #[ORM\Column(name: 'value', type: 'float')]
     private $value;
 
     public function getChannelId(): int {

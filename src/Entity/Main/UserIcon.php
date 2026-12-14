@@ -23,86 +23,56 @@ use Assert\Assertion;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\UserIconRepository")
- * @ORM\Table(name="supla_user_icons")
- */
+#[ORM\Table(name: 'supla_user_icons')]
+#[ORM\Entity(repositoryClass: \App\Repository\UserIconRepository::class)]
 class UserIcon {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="userIcons")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'userIcons')]
     private $user;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODeviceChannel", mappedBy="userIcon")
-     */
+    #[ORM\OneToMany(targetEntity: IODeviceChannel::class, mappedBy: 'userIcon')]
     private $channels;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODeviceChannelGroup", mappedBy="userIcon")
-     */
+    #[ORM\OneToMany(targetEntity: IODeviceChannelGroup::class, mappedBy: 'userIcon')]
     private $channelGroups;
 
-    /**
-     * @ORM\OneToMany(targetEntity="Scene", mappedBy="userIcon")
-     */
+    #[ORM\OneToMany(targetEntity: Scene::class, mappedBy: 'userIcon')]
     private $scenes;
 
-    /**
-     * @ORM\Column(name="func", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'func', type: 'integer', nullable: false)]
     private $function;
 
-    /**
-     * @ORM\Column(name="image1", type="blob", nullable=false)
-     */
+    #[ORM\Column(name: 'image1', type: 'blob', nullable: false)]
     private $image1;
 
-    /**
-     * @ORM\Column(name="image2", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image2', type: 'blob', nullable: true)]
     private $image2;
 
-    /**
-     * @ORM\Column(name="image3", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image3', type: 'blob', nullable: true)]
     private $image3;
 
-    /**
-     * @ORM\Column(name="image4", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image4', type: 'blob', nullable: true)]
     private $image4;
 
-    /**
-     * @ORM\Column(name="image_dark1", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image_dark1', type: 'blob', nullable: true)]
     private $imageDark1;
 
-    /**
-     * @ORM\Column(name="image_dark2", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image_dark2', type: 'blob', nullable: true)]
     private $imageDark2;
 
-    /**
-     * @ORM\Column(name="image_dark3", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image_dark3', type: 'blob', nullable: true)]
     private $imageDark3;
 
-    /**
-     * @ORM\Column(name="image_dark4", type="blob", nullable=true)
-     */
+    #[ORM\Column(name: 'image_dark4', type: 'blob', nullable: true)]
     private $imageDark4;
 
     private $fetchedImages;

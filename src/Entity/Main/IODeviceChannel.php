@@ -40,216 +40,163 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\IODeviceChannelRepository")
- * @ORM\EntityListeners({IODeviceChannelEntityListener::class})
- * @ORM\Table(name="supla_dev_channel",
- *     uniqueConstraints={@ORM\UniqueConstraint(name="UNIQUE_CHANNEL", columns={"iodevice_id","channel_number"})},
- *     indexes={
- *       @ORM\Index(name="supla_dev_channel_param1_idx", columns={"param1"}),
- *       @ORM\Index(name="supla_dev_channel_param2_idx", columns={"param2"}),
- *       @ORM\Index(name="supla_dev_channel_param3_idx", columns={"param3"}),
- *       @ORM\Index(name="supla_dev_channel_param4_idx", columns={"param4"})
- *     }
- * )
- */
+#[ORM\Table(name: 'supla_dev_channel')]
+#[ORM\Index(name: 'supla_dev_channel_param1_idx', columns: ['param1'])]
+#[ORM\Index(name: 'supla_dev_channel_param2_idx', columns: ['param2'])]
+#[ORM\Index(name: 'supla_dev_channel_param3_idx', columns: ['param3'])]
+#[ORM\Index(name: 'supla_dev_channel_param4_idx', columns: ['param4'])]
+#[ORM\UniqueConstraint(name: 'UNIQUE_CHANNEL', columns: ['iodevice_id', 'channel_number'])]
+#[ORM\Entity(repositoryClass: \App\Repository\IODeviceChannelRepository::class)]
+#[ORM\EntityListeners([IODeviceChannelEntityListener::class])]
 class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCount, HasUserConfig, HasIcon {
     use BelongsToUser;
     use HasRelationsCountTrait;
     use HasUserConfigTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="channel_number", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'channel_number', type: 'integer', nullable: false)]
     private $channelNumber;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODevice", inversedBy="channels")
-     * @ORM\JoinColumn(name="iodevice_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
     #[Groups(['channel.iodevice'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'iodevice_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODevice::class, inversedBy: 'channels')]
     private $iodevice;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="channels")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'channels')]
     private $user;
 
     /**
      * @var Schedule[]
-     * @ORM\OneToMany(targetEntity="Schedule", mappedBy="channel", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: Schedule::class, mappedBy: 'channel', cascade: ['remove'])]
     private $schedules;
 
     /**
      * @var SceneOperation[]
-     * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="channel", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: SceneOperation::class, mappedBy: 'channel', cascade: ['remove'])]
     private $sceneOperations;
 
     /**
      * @var ValueBasedTrigger[]
-     * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="owningChannel", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: ValueBasedTrigger::class, mappedBy: 'owningChannel', cascade: ['remove'])]
     private $ownReactions;
 
     /**
      * @var ValueBasedTrigger[]
-     * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="channel", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: ValueBasedTrigger::class, mappedBy: 'channel', cascade: ['remove'])]
     private $reactions;
 
     /**
      * @var PushNotification[]
-     * @ORM\OneToMany(targetEntity="PushNotification", mappedBy="channel", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: PushNotification::class, mappedBy: 'channel', cascade: ['remove'])]
     private $pushNotifications;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Location", inversedBy="channels")
-     * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=true)
-     */
     #[Groups(['channel.location'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'location_id', referencedColumnName: 'id', nullable: true)]
+    #[ORM\ManyToOne(targetEntity: Location::class, inversedBy: 'channels')]
     private $location;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 100, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="type", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'type', type: 'integer', nullable: false)]
     private $type;
 
-    /**
-     * @ORM\Column(name="func", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'func', type: 'integer', nullable: false)]
     private $function;
 
-    /**
-     * @ORM\Column(name="flist", type="integer", nullable=true)
-     */
+    #[ORM\Column(name: 'flist', type: 'integer', nullable: true)]
     private $funcList;
 
-    /**
-     * @ORM\Column(name="param1", type="integer", nullable=false)
-     */
+    #[ORM\Column(name: 'param1', type: 'integer', nullable: false)]
     private $param1 = 0;
 
-    /**
-     * @ORM\Column(name="param2", type="integer", nullable=false)
-     */
+    #[ORM\Column(name: 'param2', type: 'integer', nullable: false)]
     private $param2 = 0;
 
-    /**
-     * @ORM\Column(name="param3", type="integer", nullable=false)
-     */
+    #[ORM\Column(name: 'param3', type: 'integer', nullable: false)]
     private $param3 = 0;
 
-    /**
-     * @ORM\Column(name="param4", type="integer", nullable=false, options={"default"=0})
-     */
+    #[ORM\Column(name: 'param4', type: 'integer', nullable: false, options: ['default' => 0])]
     private $param4 = 0;
 
-    /**
-     * @ORM\Column(name="text_param1", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
+    #[ORM\Column(name: 'text_param1', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $textParam1;
 
-    /**
-     * @ORM\Column(name="text_param2", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
+    #[ORM\Column(name: 'text_param2', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $textParam2;
 
-    /**
-     * @ORM\Column(name="text_param3", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
+    #[ORM\Column(name: 'text_param3', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $textParam3;
 
-    /**
-     * @ORM\Column(name="alt_icon", type="integer", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'alt_icon', type: 'integer', nullable: true)]
     private $altIcon = 0;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="UserIcon", inversedBy="channels")
-     * @ORM\JoinColumn(name="user_icon_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     */
     #[MaxDepth(1)]
     #[Groups(['channel.userIcon'])]
+    #[ORM\JoinColumn(name: 'user_icon_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    #[ORM\ManyToOne(targetEntity: UserIcon::class, inversedBy: 'channels')]
     private $userIcon;
 
-    /**
-     * @ORM\Column(name="hidden", type="boolean", nullable=false, options={"default"=0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'hidden', type: 'boolean', nullable: false, options: ['default' => 0])]
     private $hidden = false;
 
-    /**
-     * @ORM\ManyToMany(targetEntity="IODeviceChannelGroup", mappedBy="channels", cascade={"persist"})
-     */
+    #[ORM\ManyToMany(targetEntity: IODeviceChannelGroup::class, mappedBy: 'channels', cascade: ['persist'])]
     private $channelGroups;
 
-    /**
-     * @ORM\OneToMany(targetEntity="DirectLink", mappedBy="channel")
-     */
+    #[ORM\OneToMany(targetEntity: DirectLink::class, mappedBy: 'channel')]
     private $directLinks;
 
-    /**
-     * @ORM\OneToOne(targetEntity="ChannelState", mappedBy="channel")
-     */
+    #[ORM\OneToOne(targetEntity: ChannelState::class, mappedBy: 'channel')]
     private ?ChannelState $lastKnownChannelState = null;
 
-    /**
-     * @ORM\Column(name="flags", type="bigint", nullable=true, options={"unsigned"=true})
-     */
+    #[ORM\Column(name: 'flags', type: 'bigint', nullable: true, options: ['unsigned' => true])]
     private $flags = 0;
 
-    /** @ORM\Column(name="user_config", type="text", length=8192, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
+    #[ORM\Column(name: 'user_config', type: 'text', length: 8192, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $userConfig;
 
-    /** @ORM\Column(name="properties", type="text", length=8192, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
+    #[ORM\Column(name: 'properties', type: 'text', length: 8192, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $properties;
 
-    /**
-     * @ORM\Column(name="sub_device_id", type="smallint", nullable=false, options={"default"=0, "unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'sub_device_id', type: 'smallint', nullable: false, options: ['default' => 0, 'unsigned' => true])]
     private $subDeviceId = 0;
 
-    /**
-     * @ORM\Column(name="conflict_details", type="string", length=256, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'conflict_details', type: 'string', length: 256, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $conflictDetails;
 
-    /**
-     * @ORM\Column(name="checksum", type="string", length=32, nullable=false, options={"charset"="ascii", "collation"="ascii_bin", "default"="", "fixed" = true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(
+        name: 'checksum',
+        type: 'string',
+        length: 32,
+        nullable: false,
+        options: ['charset' => 'ascii', 'collation' => 'ascii_bin', 'default' => '', 'fixed' => true]
+    )]
     private string $checksum = '';
 
-    /**
-     * @ORM\Column(name="is_virtual", type="boolean", nullable=false, options={"default"=false})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'is_virtual', type: 'boolean', nullable: false, options: ['default' => false])]
     private bool $isVirtual = false;
 
     public function __construct() {
