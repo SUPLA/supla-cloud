@@ -17,11 +17,13 @@
 
 namespace App\Supla;
 
+use Symfony\Contracts\Service\Attribute\Required;
+
 trait SuplaServerAware {
     /** @var SuplaServer */
     protected $suplaServer;
 
-    /** @required */
+    #[Required]
     public function setSuplaServer(SuplaServer $suplaServer) {
         $this->suplaServer = $suplaServer;
     }

@@ -2,12 +2,13 @@
 namespace App\Model\Audit;
 
 use App\Enums\AuditedEvent;
+use Symfony\Contracts\Service\Attribute\Required;
 
 trait AuditAware {
     /** @var Audit */
     protected $audit;
 
-    /** @required */
+    #[Required]
     public function setAudit(Audit $audit) {
         $this->audit = $audit;
     }
