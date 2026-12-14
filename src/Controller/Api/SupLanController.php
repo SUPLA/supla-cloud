@@ -23,7 +23,8 @@ use Assert\Assertion;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,9 +54,7 @@ class SupLanController extends RestController {
     ) {
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_R') and is_granted('ROLE_IODEVICES_R')")
-     */
+    #[IsGranted(new Expression("is_granted('ROLE_CHANNELS_R') and is_granted('ROLE_IODEVICES_R')"))]
     #[Route('/resource-access', name: 'resourceAccess_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/resource-access')]
     #[OAS\Parameter(name: 'deviceId', in: 'query', schema: new OAS\Schema(type: 'integer'))]
@@ -144,9 +143,7 @@ class SupLanController extends RestController {
         ]);
     }
 
-    /**
-     * @Security("entry.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('ROLE_IODEVICES_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('ROLE_IODEVICES_RW')"), subject: 'entry')]
     #[Route(
         '/resource-access/{entry}/{action}',
         requirements: ['entry' => '\d+', 'action' => 'approve|reject|remove'],

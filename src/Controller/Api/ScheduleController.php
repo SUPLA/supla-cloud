@@ -32,7 +32,8 @@ use Assert\Assert;
 use Assert\Assertion;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
@@ -112,9 +113,7 @@ class ScheduleController extends RestController {
         }
     }
 
-    /**
-     * @Security("is_granted('ROLE_SCHEDULES_R')")
-     */
+    #[IsGranted('ROLE_SCHEDULES_R')]
     #[Route('/schedules', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/schedules', operationId: 'getSchedules', summary: 'Get Schedules', tags: ['Schedules'])]
     #[OAS\Parameter(
@@ -130,25 +129,19 @@ class ScheduleController extends RestController {
         return $this->returnSchedules(ScheduleListQuery::create()->filterByUser($this->getUser()), $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'channel')]
     #[Route('/channels/{channel}/schedules', methods: ['GET'])]
     public function getChannelSchedulesAction(IODeviceChannel $channel, Request $request) {
         return $this->returnSchedules(ScheduleListQuery::create()->filterByChannel($channel), $request);
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')"), subject: 'channelGroup')]
     #[Route('/channel-groups/{channelGroup}/schedules', methods: ['GET'])]
     public function getChannelGroupSchedulesAction(IODeviceChannelGroup $channelGroup, Request $request) {
         return $this->returnSchedules(ScheduleListQuery::create()->filterByChannelGroup($channelGroup), $request);
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_R')"), subject: 'scene')]
     #[Route('/scenes/{scene}/schedules', methods: ['GET'])]
     public function getSceneSchedulesAction(Scene $scene, Request $request) {
         return $this->returnSchedules(ScheduleListQuery::create()->filterByScene($scene), $request);
@@ -164,17 +157,13 @@ class ScheduleController extends RestController {
         return $view;
     }
 
-    /**
-     * @Security("schedule.belongsToUser(user) and is_granted('ROLE_SCHEDULES_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCHEDULES_R')"), subject: 'schedule')]
     #[Route('/schedules/{schedule}', methods: ['GET'])]
     public function getScheduleAction(Request $request, Schedule $schedule) {
         return $this->serializedView($schedule, $request, ['subject.relationsCount']);
     }
 
-    /**
-     * @Security("is_granted('ROLE_SCHEDULES_RW')")
-     */
+    #[IsGranted('ROLE_SCHEDULES_RW')]
     #[Route('/schedules', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function postScheduleAction(Request $request) {
@@ -189,9 +178,7 @@ class ScheduleController extends RestController {
         return $this->serializedView($schedule, $request, ['subject.relationsCount'], Response::HTTP_CREATED);
     }
 
-    /**
-     * @Security("schedule.belongsToUser(user) and is_granted('ROLE_SCHEDULES_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCHEDULES_RW')"), subject: 'schedule')]
     #[Route('/schedules/{schedule}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     public function putScheduleAction(Request $request, Schedule $schedule) {
@@ -244,9 +231,7 @@ class ScheduleController extends RestController {
         return $schedule;
     }
 
-    /**
-     * @Security("is_granted('ROLE_SCHEDULES_RW')")
-     */
+    #[IsGranted('ROLE_SCHEDULES_RW')]
     #[Route('/schedules', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function patchSchedulesAction(Request $request) {
@@ -263,9 +248,7 @@ class ScheduleController extends RestController {
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Security("schedule.belongsToUser(user) and is_granted('ROLE_SCHEDULES_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCHEDULES_RW')"), subject: 'schedule')]
     #[Route('/schedules/{schedule}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     public function deleteScheduleAction(Schedule $schedule) {
@@ -274,9 +257,9 @@ class ScheduleController extends RestController {
     }
 
     /**
-     * @Security("is_granted('ROLE_SCHEDULES_R')")
      * @deprecated
      */
+    #[IsGranted('ROLE_SCHEDULES_R')]
     #[Route('/schedules/next-run-dates', methods: ['POST'])]
     public function getNextRunDatesAction(Request $request) {
         Assertion::false(ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request), 'Endpoint not available in v2.4.');
@@ -288,9 +271,7 @@ class ScheduleController extends RestController {
         }, $nextRunDates), Response::HTTP_OK);
     }
 
-    /**
-     * @Security("is_granted('ROLE_SCHEDULES_R')")
-     */
+    #[IsGranted('ROLE_SCHEDULES_R')]
     #[Route('/schedules/next-schedule-executions', methods: ['POST'])]
     public function getNextScheduleExecutionsAction(Request $request) {
         $data = $request->request->all();

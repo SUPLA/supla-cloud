@@ -28,7 +28,8 @@ use App\Repository\AccessIdRepository;
 use Assert\Assertion;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
@@ -56,9 +57,10 @@ class NotificationController extends RestController {
         ];
     }
 
-    /**
-     * @Security("notification.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', notification.getChannel())")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject.getChannel())"),
+        subject: 'notification'
+    )]
     #[Route('/notifications/{notification}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/notifications/{id}', operationId: 'getNotification', summary: 'Get Notification', tags: ['Notifications'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -75,9 +77,7 @@ class NotificationController extends RestController {
         return $this->serializedView($notification, $request);
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_EA')")
-     */
+    #[IsGranted('ROLE_CHANNELS_EA')]
     #[Route('/notifications', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/notifications',
@@ -97,9 +97,10 @@ class NotificationController extends RestController {
         return $this->handleView($this->view(null, Response::HTTP_ACCEPTED));
     }
 
-    /**
-     * @Security("notification.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', notification.getChannel())")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', subject.getChannel())"),
+        subject: 'notification'
+    )]
     #[Route('/notifications/{notification}', methods: ['PUT'])]
     #[OAS\Operation\Put(
         path: '/notifications/{notification}',
@@ -151,9 +152,10 @@ class NotificationController extends RestController {
         return $this->serializedView($notification, $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/notifications', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/notifications', operationId: 'getChannelNotifications', tags: ['Channels'])]
     #[OAS\Parameter(name: 'channel', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -178,9 +180,10 @@ class NotificationController extends RestController {
         return $this->serializedView($notifications, $request);
     }
 
-    /**
-     * @Security("device.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', device)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', subject)"),
+        subject: 'device'
+    )]
     #[Route('/iodevices/{device}/notifications', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/iodevices/{device}/notifications', operationId: 'getIoDeviceNotifications', tags: ['Devices'])]
     #[OAS\Parameter(name: 'device', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]

@@ -36,7 +36,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -138,9 +139,7 @@ class ScenesController extends RestController {
         }
     }
 
-    /**
-     * @Security("is_granted('ROLE_SCENES_R')")
-     */
+    #[IsGranted('ROLE_SCENES_R')]
     #[Route('/scenes', name: 'scenes_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes', operationId: 'getScenes', summary: 'Get Scenes', tags: ['Scenes'])]
     #[OAS\Parameter(
@@ -169,9 +168,7 @@ class ScenesController extends RestController {
         return $this->serializedView($this->returnScenes($filters)->getValues(), $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'channel')]
     #[Route('/channels/{channel}/scenes', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/scenes', operationId: 'getChannelScenes', summary: 'Get channel scenes', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -190,9 +187,7 @@ class ScenesController extends RestController {
         return $this->serializedView($scenes->getValues(), $request);
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')"), subject: 'channelGroup')]
     #[Route('/channel-groups/{channelGroup}/scenes', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups/{channelGroup}/scenes', operationId: 'getChannelGroupScenes', summary: 'Get channel group scenes', tags: ['Channel Groups'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channelGroup', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -211,9 +206,7 @@ class ScenesController extends RestController {
         return $this->serializedView($directLinks->getValues(), $request);
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_R')"), subject: 'scene')]
     #[Route('/scenes/{scene}/scenes', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes/{scene}/scenes', operationId: 'getSceneScenes', summary: 'Get scene scenes', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -232,9 +225,7 @@ class ScenesController extends RestController {
         return $this->serializedView($directLinks->getValues(), $request);
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_R')"), subject: 'scene')]
     #[Route('/scenes/{scene}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes/{scene}', operationId: 'getScene', summary: 'Get Scene', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -252,9 +243,7 @@ class ScenesController extends RestController {
         return $this->serializedView($scene, $request, ['scene.relationsCount', 'location.relationsCount']);
     }
 
-    /**
-     * @Security("is_granted('ROLE_SCENES_RW')")
-     */
+    #[IsGranted('ROLE_SCENES_RW')]
     #[Route('/scenes', methods: ['POST'])]
     #[OAS\Operation\Post(
         path: '/scenes',
@@ -306,9 +295,7 @@ class ScenesController extends RestController {
         return $this->serializedView($scene, $request, ['scene.relationsCount'], Response::HTTP_CREATED);
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_RW')"), subject: 'scene')]
     #[Route('/scenes/{scene}', methods: ['PUT'])]
     #[OAS\Operation\Put(
         path: '/scenes/{scene}',
@@ -359,9 +346,7 @@ class ScenesController extends RestController {
         return $sceneResponse;
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_RW')"), subject: 'scene')]
     #[Route('/scenes/{scene}', methods: ['DELETE'])]
     #[OAS\Operation\Delete(path: '/scenes/{scene}', operationId: 'deleteScene', summary: 'Delete the scene', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -384,9 +369,7 @@ class ScenesController extends RestController {
         return new Response('', Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_EA') and is_granted('accessIdContains', scene)")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_EA') and is_granted('accessIdContains', subject)"), subject: 'scene')]
     #[Route('/scenes/{scene}', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/scenes/{scene}',

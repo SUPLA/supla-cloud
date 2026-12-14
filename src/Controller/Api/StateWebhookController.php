@@ -24,7 +24,7 @@ use App\Supla\SuplaServerAware;
 use Assert\Assertion;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -58,9 +58,7 @@ class StateWebhookController extends RestController {
         $this->stateWebhooksForPublicAppsOnly = $stateWebhooksForPublicAppsOnly;
     }
 
-    /**
-     * @Security("is_granted('ROLE_STATE_WEBHOOK')")
-     */
+    #[IsGranted('ROLE_STATE_WEBHOOK')]
     #[Route('/integrations/state-webhook', methods: ['PUT'])]
     public function updateStateWebhookAction(Request $request) {
         $data = $request->request->all();
@@ -104,9 +102,7 @@ class StateWebhookController extends RestController {
         return $this->view($webhook);
     }
 
-    /**
-     * @Security("is_granted('ROLE_STATE_WEBHOOK')")
-     */
+    #[IsGranted('ROLE_STATE_WEBHOOK')]
     #[Route('/integrations/state-webhook', methods: ['DELETE'])]
     public function deleteStateWebhookAction() {
         $webhook = $this->stateWebhookRepository->findOrCreateForApiClientAndUser($this->getCurrentApiClient(), $this->getCurrentUser());
@@ -118,9 +114,7 @@ class StateWebhookController extends RestController {
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Security("is_granted('ROLE_STATE_WEBHOOK')")
-     */
+    #[IsGranted('ROLE_STATE_WEBHOOK')]
     #[Route('/integrations/state-webhook', methods: ['GET'])]
     public function getStateWebhookAction() {
         $webhook = $this->stateWebhookRepository->findOrCreateForApiClientAndUser($this->getCurrentApiClient(), $this->getCurrentUser());

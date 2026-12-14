@@ -34,7 +34,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Pagination\Paginator;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
@@ -90,9 +91,7 @@ class DirectLinkController extends RestController {
         });
     }
 
-    /**
-     * @Security("is_granted('ROLE_DIRECTLINKS_R')")
-     */
+    #[IsGranted('ROLE_DIRECTLINKS_R')]
     #[Route('/direct-links', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/direct-links', operationId: 'getDirectLinks', summary: 'Get Direct Links', tags: ['Direct Links'])]
     #[OAS\Parameter(name: 'subjectType', in: 'query', description: 'Return links only for particular subjectType. Must be used with subjectId.', required: false, schema: new OAS\Schema(ref: '#/components/schemas/ActionableSubjectTypeNames'))]
@@ -119,9 +118,7 @@ class DirectLinkController extends RestController {
         return $this->serializedView($directLinks->getValues(), $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'channel')]
     #[Route('/channels/{channel}/direct-links', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/direct-links', operationId: 'getChannelDirectLinks', summary: 'Get channel direct links', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -139,9 +136,7 @@ class DirectLinkController extends RestController {
         return $this->serializedView($directLinks->getValues(), $request);
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')"), subject: 'channelGroup')]
     #[Route('/channel-groups/{channelGroup}/direct-links', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups/{channelGroup}/direct-links', operationId: 'getChannelGroupDirectLinks', summary: 'Get channel group direct links', tags: ['Channel Groups'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channelGroup', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -159,9 +154,7 @@ class DirectLinkController extends RestController {
         return $this->serializedView($directLinks->getValues(), $request);
     }
 
-    /**
-     * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_SCENES_R')"), subject: 'scene')]
     #[Route('/scenes/{scene}/direct-links', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes/{scene}/direct-links', operationId: 'getSceneDirectLinks', summary: 'Get scene direct links', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -179,9 +172,7 @@ class DirectLinkController extends RestController {
         return $this->serializedView($directLinks->getValues(), $request);
     }
 
-    /**
-     * @Security("directLink.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_R')"), subject: 'directLink')]
     #[Route('/direct-links/{directLink}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/direct-links/{directLink}', operationId: 'getDirectLink', summary: 'Get direct link', tags: ['Direct Links'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'directLink', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -198,9 +189,7 @@ class DirectLinkController extends RestController {
         return $this->serializedView($directLink, $request, ['subject.relationsCount']);
     }
 
-    /**
-     * @Security("is_granted('ROLE_DIRECTLINKS_RW')")
-     */
+    #[IsGranted('ROLE_DIRECTLINKS_RW')]
     #[Route('/direct-links', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function postDirectLinkAction(
@@ -227,9 +216,7 @@ class DirectLinkController extends RestController {
         return $view;
     }
 
-    /**
-     * @Security("directLink.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_RW')"), subject: 'directLink')]
     #[Route('/direct-links/{directLink}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     public function putDirectLinkAction(
@@ -252,9 +239,7 @@ class DirectLinkController extends RestController {
         return $this->getDirectLinkAction($request, $directLink);
     }
 
-    /**
-     * @Security("directLink.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_RW')"), subject: 'directLink')]
     #[Route('/direct-links/{directLink}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     public function deleteDirectLinkAction(DirectLink $directLink) {
@@ -264,9 +249,7 @@ class DirectLinkController extends RestController {
         });
     }
 
-    /**
-     * @Security("directLink.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_DIRECTLINKS_R')"), subject: 'directLink')]
     #[Route('/direct-links/{directLink}/audit', methods: ['GET'])]
     public function getDirectLinkAuditAction(DirectLink $directLink, Request $request) {
         $page = $request->get('page', 1);

@@ -29,7 +29,8 @@ use App\Supla\SuplaServerAware;
 use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
@@ -114,9 +115,7 @@ class AccessIDController extends RestController {
         return ['accessids' => $result];
     }
 
-    /**
-     * @Security("is_granted('ROLE_ACCESSIDS_R')")
-     */
+    #[IsGranted('ROLE_ACCESSIDS_R')]
     #[Route('/accessids', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/accessids', operationId: 'getAccessIdentifiers', summary: 'Get Access Identifiers', tags: ['Access Identifiers'])]
     #[OAS\Parameter(
@@ -137,9 +136,7 @@ class AccessIDController extends RestController {
         }
     }
 
-    /**
-     * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_R')"), subject: 'accessId')]
     #[Route('/accessids/{accessId}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/accessids/{id}', operationId: 'getAccessIdentifier', summary: 'Get AID by ID', tags: ['Access Identifiers'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -156,9 +153,7 @@ class AccessIDController extends RestController {
         return $this->serializedView($accessId, $request, ['accessId.relationsCount']);
     }
 
-    /**
-     * @Security("is_granted('ROLE_ACCESSIDS_RW')")
-     */
+    #[IsGranted('ROLE_ACCESSIDS_RW')]
     #[Route('/accessids', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(path: '/accessids', operationId: 'createAccessIdentifier', summary: 'Create a new Access Identifier', tags: ['Access Identifiers'])]
@@ -179,9 +174,7 @@ class AccessIDController extends RestController {
         }
     }
 
-    /**
-     * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_RW')"), subject: 'accessId')]
     #[Route('/accessids/{accessId}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/accessids/{id}', operationId: 'deleteAccessIdentifier', summary: 'Delete the access identifier', tags: ['Access Identifiers'])]
@@ -197,9 +190,7 @@ class AccessIDController extends RestController {
         return $result;
     }
 
-    /**
-     * @Security("accessId.belongsToUser(user)")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user)"), subject: 'accessId')]
     #[Route('/accessids/{accessId}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(

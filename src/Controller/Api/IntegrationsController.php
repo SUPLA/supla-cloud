@@ -31,7 +31,8 @@ use App\Supla\SuplaAutodiscover;
 use App\Supla\SuplaOcrClient;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -41,9 +42,7 @@ class IntegrationsController extends RestController {
     use SuplaServerAware;
     use Transactional;
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_EA')")
-     */
+    #[IsGranted('ROLE_CHANNELS_EA')]
     #[Route('/integrations/amazon-alexa', methods: ['PUT'])]
     public function putAmazonAlexaAction(
         Request $request,
@@ -75,9 +74,7 @@ class IntegrationsController extends RestController {
         return $this->handleView($this->view(null, Response::HTTP_OK));
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_EA')")
-     */
+    #[IsGranted('ROLE_CHANNELS_EA')]
     #[Route('/integrations/google-home', methods: ['PUT'])]
     public function putGoogleHomeAction(
         Request $request,
@@ -106,9 +103,10 @@ class IntegrationsController extends RestController {
         return $this->handleView($this->view(null, Response::HTTP_OK));
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/integrations/ocr/{channel}/images/latest', methods: ['GET'])]
     public function getLatestOcrImageAction(
         Request $request,
@@ -131,9 +129,10 @@ class IntegrationsController extends RestController {
         return $this->view($image);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/integrations/ocr/{channel}/images', methods: ['GET'])]
     public function getLatestOcrImagesAction(
         Request $request,
@@ -156,9 +155,7 @@ class IntegrationsController extends RestController {
         return $this->view($images);
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted('ROLE_CHANNELS_R')]
     #[Route('/integrations/openweather/cities', methods: ['GET'])]
     public function getAvailableOpenWeatherCitiesAction(Request $request, SuplaAutodiscover $ad) {
         if (!ApiVersions::V3()->isRequestedEqualOrGreaterThan($request)) {
@@ -168,9 +165,7 @@ class IntegrationsController extends RestController {
         return $this->view($cities);
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted('ROLE_CHANNELS_R')]
     #[Route('/integrations/energy-price-forecast/parameters', methods: ['GET'])]
     public function getAvailableEnergyPriceParameters(
         Request $request,
