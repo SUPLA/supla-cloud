@@ -26,6 +26,7 @@
         "composer-runtime-api": "^2",
         "beberlei/assert": "^3.3.3",
         "cocur/slugify": "^4.7",
+        "doctrine/annotations": "^2.0",
         "doctrine/doctrine-bundle": "^2.7.0",
         "doctrine/doctrine-migrations-bundle": "^3.7",
         "doctrine/orm": "^2.5",
@@ -39,7 +40,6 @@
         "monolog/monolog": "^2.11",
         "myclabs/php-enum": "1.5.*",
         "nelmio/cors-bundle": "^2.6.0",
-        "sensio/framework-extra-bundle": "^6.0",
         "symfony/console": "^6.4",
         "symfony/doctrine-messenger": "^6.4",
         "symfony/dotenv": "^6.4",
@@ -152,9 +152,6 @@
             "klapaudius/oauth-server-bundle": {
                 "Make nullable parameter types explicit for PHP 8.4": "patches/klapaudius-oauth-server-bundle-php84-nullable.patch",
                 "Support personal access tokens without an OAuth client": "patches/klapaudius-oauth-server-bundle-nullable-token-client.patch"
-            },
-            "sensio/framework-extra-bundle": {
-                "Make nullable parameter types explicit for PHP 8.4": "patches/sensio-framework-extra-bundle-php84-nullable.patch"
             }
         },
         "symfony": {
