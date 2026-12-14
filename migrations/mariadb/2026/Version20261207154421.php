@@ -34,5 +34,6 @@ class Version20261207154421 extends NoWayBackMigration {
         $this->addSql('ALTER TABLE supla_suplan_acl ADD CONSTRAINT FK_7B5040DB284CEE0B FOREIGN KEY (binding_target_channel_id) REFERENCES supla_dev_channel (id) ON DELETE CASCADE');
         $this->addSql('ALTER TABLE supla_suplan_peer_state ADD CONSTRAINT FK_F87ABC4AA76ED395 FOREIGN KEY (user_id) REFERENCES supla_user (id) ON DELETE CASCADE');
         $this->addSql('ALTER TABLE supla_iodevice ADD suplan_root_epoch INT UNSIGNED DEFAULT NULL, ADD suplan_accepted_channels VARBINARY(512) DEFAULT NULL');
+        $this->addSql('ALTER TABLE supla_suplan_peer_state ADD canonical_bindings VARBINARY(560) DEFAULT NULL');
     }
 }
