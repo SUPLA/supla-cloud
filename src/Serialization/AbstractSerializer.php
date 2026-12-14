@@ -24,6 +24,7 @@ use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
+use Symfony\Contracts\Service\Attribute\Required;
 
 abstract class AbstractSerializer extends ObjectNormalizer {
     private $defaultCircularReferenceHandler;
@@ -37,17 +38,17 @@ abstract class AbstractSerializer extends ObjectNormalizer {
         return ['object' => false];
     }
 
-    /** @required */
+    #[Required]
     public function setPropertyAccessor(PropertyAccessorInterface $propertyAccessor) {
         $this->propertyAccessor = $propertyAccessor;
     }
 
-    /** @required */
+    #[Required]
     public function setNameConverter(NameConverterInterface $nameConverter) {
         $this->nameConverter = $nameConverter;
     }
 
-    /** @required */
+    #[Required]
     public function setClassMetadataFactory(ClassMetadataFactoryInterface $classMetadataFactory) {
         $this->classMetadataFactory = $classMetadataFactory;
     }

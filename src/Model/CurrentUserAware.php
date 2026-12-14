@@ -25,6 +25,7 @@ use Assert\Assertion;
 use FOS\OAuthServerBundle\Model\AccessTokenManagerInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Contracts\Service\Attribute\Required;
 
 trait CurrentUserAware {
     /** @var TokenStorageInterface */
@@ -32,12 +33,12 @@ trait CurrentUserAware {
     /** @var AccessTokenManagerInterface */
     protected $accessTokenManager;
 
-    /** @required */
+    #[Required]
     public function setTokenStorage(TokenStorageInterface $tokenStorage) {
         $this->tokenStorage = $tokenStorage;
     }
 
-    /** @required */
+    #[Required]
     public function setAccessTokenManager(AccessTokenManagerInterface $accessTokenManager) {
         $this->accessTokenManager = $accessTokenManager;
     }

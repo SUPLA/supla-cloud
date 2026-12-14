@@ -7,6 +7,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use FOS\OAuthServerBundle\Entity\AccessTokenManager;
 use FOS\OAuthServerBundle\Model\TokenInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class SuplaAccessTokenManager extends AccessTokenManager {
     /** @var RequestStack */
@@ -19,7 +20,7 @@ class SuplaAccessTokenManager extends AccessTokenManager {
         $this->entityManager = $em;
     }
 
-    /** @required */
+    #[Required]
     public function setRequestStack(RequestStack $requestStack): void {
         $this->requestStack = $requestStack;
     }

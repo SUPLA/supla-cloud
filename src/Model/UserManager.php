@@ -39,6 +39,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class UserManager {
     use Transactional;
@@ -99,12 +100,12 @@ class UserManager {
         $this->messageBus = $messageBus;
     }
 
-    /** @required */
+    #[Required]
     public function setAutodiscover(SuplaAutodiscover $autodiscover) {
         $this->autodiscover = $autodiscover;
     }
 
-    /** @required */
+    #[Required]
     public function setAudit(Audit $audit) {
         $this->audit = $audit;
     }

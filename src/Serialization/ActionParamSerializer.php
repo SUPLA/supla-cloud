@@ -20,11 +20,12 @@ namespace App\Serialization;
 use App\Entity\Main\SceneOperation;
 use App\Entity\Main\ValueBasedTrigger;
 use App\Model\ChannelActionExecutor\ChannelActionExecutor;
+use Symfony\Contracts\Service\Attribute\Required;
 
 trait ActionParamSerializer {
     private ChannelActionExecutor $channelActionExecutor;
 
-    /** @required */
+    #[Required]
     public function setChannelActionExecutor(ChannelActionExecutor $channelActionExecutor): void {
         $this->channelActionExecutor = $channelActionExecutor;
     }

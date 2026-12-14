@@ -20,13 +20,14 @@ namespace App\Model;
 use App\Entity\Main\User;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\Service\Attribute\Required;
 
 trait Transactional {
     use SuplaServerAware;
 
     protected EntityManagerInterface $entityManager;
 
-    /** @required */
+    #[Required]
     public function setEntityManager(EntityManagerInterface $entityManager) {
         $this->entityManager = $entityManager;
     }

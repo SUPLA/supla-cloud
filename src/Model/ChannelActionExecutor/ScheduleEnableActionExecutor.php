@@ -6,12 +6,13 @@ use App\Entity\Main\Schedule;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelFunctionAction;
 use App\Model\Schedule\ScheduleManager;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class ScheduleEnableActionExecutor extends SingleChannelActionExecutor {
     /** @var ScheduleManager */
     protected $scheduleManager;
 
-    /** @required */
+    #[Required]
     public function setScheduleManager(ScheduleManager $scheduleManager): void {
         $this->scheduleManager = $scheduleManager;
     }
