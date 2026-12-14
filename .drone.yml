@@ -18,6 +18,13 @@ kind: pipeline
 type: docker
 name: default
 
+environment:
+  DATABASE_HOST: database
+  DATABASE_PORT: '3306'
+  DATABASE_NAME: supla_test
+  DATABASE_USER: root
+  DATABASE_PASSWORD: drone
+
 steps:
   - name: install-frontend
     image: node:26.13.0-slim
@@ -78,7 +85,6 @@ steps:
     image: supla/supla-cloud:ci-php8.4
     depends_on: [install-backend, build-frontend]
     commands:
-      - sh bin/write-ci-env.sh
       - sh bin/wait-for-service.sh database mariadb
       - rm -fr var/cache/test
       - ./vendor/bin/phpunit --stop-on-error --stop-on-failure --testsuite api
@@ -87,7 +93,6 @@ steps:
     image: supla/supla-cloud:ci-php8.4
     depends_on: [api-tests]
     commands:
-      - sh bin/write-ci-env.sh
       - sh bin/wait-for-service.sh database mariadb
       - rm -fr var/cache/test
       - ./vendor/bin/phpunit --stop-on-error --stop-on-failure --testsuite measurement_logs
@@ -95,9 +100,10 @@ steps:
   - name: measurement-logs-tsdb
     image: supla/supla-cloud:ci-php8.4
     depends_on: [measurement-logs-mariadb]
+    environment:
+      DATABASE_TSDB_URL: postgresql://postgres:postgres@tsdb:5432/supla?serverVersion=17&charset=utf8
+      DATABASE_FOR_LOGS: tsdb
     commands:
-      - sh bin/write-ci-env.sh
-      - 'printf "DATABASE_TSDB_URL=postgresql://postgres:postgres@tsdb:5432/supla?serverVersion=17&charset=utf8\nDATABASE_FOR_LOGS=tsdb\n" >> .env.test.local'
       - sh bin/wait-for-service.sh database mariadb
       - sh bin/wait-for-service.sh tsdb postgres
       - ./vendor/bin/phpunit --stop-on-error --stop-on-failure --testsuite measurement_logs
@@ -106,7 +112,6 @@ steps:
     image: supla/supla-cloud:ci-php8.4
     depends_on: [measurement-logs-tsdb]
     commands:
-      - sh bin/write-ci-env.sh
       - sh bin/wait-for-service.sh database mariadb
       - rm -fr var/cache/test
       - ./vendor/bin/phpunit --stop-on-error --stop-on-failure --testsuite integration
@@ -123,9 +128,7 @@ steps:
       - wget https://get.symfony.com/cli/installer -O - | bash
       - mv /root/.config/symfony-cli/bin/symfony /usr/local/bin/symfony
       - apt-get update && apt-get install -y dialog php8.4 php8.4-curl php8.4-dom php8.4-intl php8.4-mbstring php8.4-mysql php8.4-zip php8.4-pgsql
-      - sh bin/write-ci-env.sh .env.e2e.local
       - sh bin/wait-for-service.sh database mariadb
-      - export CYPRESS_DATABASE="mysql://root:drone@database/supla_test_e2e"
       - cd frontend
       - npm ci
       - node_modules/cypress/bin/cypress install
