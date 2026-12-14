@@ -15,28 +15,24 @@
  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
 
-namespace App\ParamConverter;
+namespace App\Serialization\RequestFiller;
 
 use App\Entity\Main\GoogleHome;
 use App\Model\CurrentUserAware;
 use App\Repository\GoogleHomeRepository;
 use Assert\Assertion;
 
-class GoogleHomeParamConverter extends AbstractBodyParamConverter {
+class GoogleHomeRequestFiller extends AbstractRequestFiller {
     use CurrentUserAware;
 
     /** @var GoogleHomeRepository */
     private $googleHomeRepository;
 
-    public function getConvertedClass(): string {
-        return GoogleHome::class;
-    }
-
     public function __construct(GoogleHomeRepository $googleHomeRepository) {
         $this->googleHomeRepository = $googleHomeRepository;
     }
 
-    public function convert(array $requestData) {
+    public function fillFromData(array $requestData, $entity = null) {
         $gh = new GoogleHome($this->getCurrentUserOrThrow());
         $accessToken = $requestData['gh_access_token'] ?? '';
         Assertion::betweenLength($accessToken, 0, 255);

@@ -1,5 +1,5 @@
 <?php
-namespace App\ParamConverter;
+namespace App\Serialization\RequestFiller;
 
 use App\Entity\EntityUtils;
 use App\Entity\Main\DirectLink;
@@ -9,7 +9,7 @@ use App\Model\CurrentUserAware;
 use App\Repository\ActionableSubjectRepository;
 use Assert\Assertion;
 
-class DirectLinkParamConverter extends AbstractBodyParamConverter {
+class DirectLinkRequestFiller extends AbstractRequestFiller {
     use CurrentUserAware;
 
     /** @var ActionableSubjectRepository */
@@ -19,11 +19,7 @@ class DirectLinkParamConverter extends AbstractBodyParamConverter {
         $this->subjectRepository = $subjectRepository;
     }
 
-    public function getConvertedClass(): string {
-        return DirectLink::class;
-    }
-
-    public function convert(array $data) {
+    public function fillFromData(array $data, $entity = null) {
         $user = $this->getCurrentUserOrThrow();
         Assertion::keyExists($data, 'subjectId', 'You must set subjectId for the direct link.');
         Assertion::keyExists($data, 'subjectType', 'You must set subjectType for the direct link.');

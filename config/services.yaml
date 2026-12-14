@@ -22,8 +22,6 @@ services:
       Doctrine\ORM\EntityManagerInterface $measurementLogsEntityManager: '@supla.logs_entity_manager'
 
   _instanceof:
-    App\ParamConverter\AbstractBodyParamConverter:
-      tags: [request.param_converter]
     App\Model\ChannelActionExecutor\SingleChannelActionExecutor:
       tags: [supla.channel_action_executor]
     App\Model\UserConfigTranslator\UserConfigTranslator:

@@ -17,8 +17,6 @@
 
 namespace App\Controller\Api;
 
-use App\Entity\Main\AmazonAlexa;
-use App\Entity\Main\GoogleHome;
 use App\Entity\Main\IODeviceChannel;
 use App\Entity\MeasurementLogs\EnergyPriceLogItem;
 use App\Model\ApiVersions;
@@ -27,6 +25,8 @@ use App\Model\Transactional;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use App\Repository\AmazonAlexaRepository;
 use App\Repository\GoogleHomeRepository;
+use App\Serialization\RequestFiller\AmazonAlexaRequestFiller;
+use App\Serialization\RequestFiller\GoogleHomeRequestFiller;
 use App\Supla\SuplaAutodiscover;
 use App\Supla\SuplaOcrClient;
 use App\Supla\SuplaServerAware;
@@ -45,7 +45,12 @@ class IntegrationsController extends RestController {
      * @Security("is_granted('ROLE_CHANNELS_EA')")
      */
     #[Route('/integrations/amazon-alexa', methods: ['PUT'])]
-    public function putAmazonAlexaAction(Request $request, AmazonAlexa $source, AmazonAlexaRepository $amazonAlexaRepository) {
+    public function putAmazonAlexaAction(
+        Request $request,
+        AmazonAlexaRequestFiller $filler,
+        AmazonAlexaRepository $amazonAlexaRepository
+    ) {
+        $source = $filler->fillFromRequest($request);
         if (!ApiVersions::V2_3()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
         };
@@ -74,7 +79,12 @@ class IntegrationsController extends RestController {
      * @Security("is_granted('ROLE_CHANNELS_EA')")
      */
     #[Route('/integrations/google-home', methods: ['PUT'])]
-    public function putGoogleHomeAction(Request $request, GoogleHome $source, GoogleHomeRepository $googleHomeRepository) {
+    public function putGoogleHomeAction(
+        Request $request,
+        GoogleHomeRequestFiller $filler,
+        GoogleHomeRepository $googleHomeRepository
+    ) {
+        $source = $filler->fillFromRequest($request);
         if (!ApiVersions::V2_3()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
         };

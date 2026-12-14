@@ -25,6 +25,7 @@ use App\Model\ApiVersions;
 use App\Model\LocationManager;
 use App\Model\Transactional;
 use App\Repository\LocationRepository;
+use App\Serialization\RequestFiller\LocationRequestFiller;
 use App\Supla\SuplaServerAware;
 use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
@@ -231,7 +232,12 @@ class LocationController extends RestController {
     )]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Location'))]
-    public function putLocationAction(Request $request, Location $location, Location $updatedLocation) {
+    public function putLocationAction(
+        Request $request,
+        Location $location,
+        LocationRequestFiller $filler
+    ) {
+        $updatedLocation = $filler->fillFromRequest($request);
         $location->setCaption(trim($updatedLocation->getCaption()));
         $location->setEnabled($updatedLocation->getEnabled());
         if ($updatedLocation->getPassword()) {
