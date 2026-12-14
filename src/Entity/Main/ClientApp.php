@@ -20,8 +20,8 @@ namespace App\Entity\Main;
 use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\Mapping\UniqueConstraint;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\ClientAppRepository")
@@ -34,8 +34,8 @@ class ClientApp {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -46,9 +46,9 @@ class ClientApp {
     /**
      * @ORM\ManyToOne(targetEntity="AccessID", inversedBy="clientApps")
      * @ORM\JoinColumn(name="access_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     * @Groups({"clientApp.accessId"})
-     * @MaxDepth(1)
      */
+    #[Groups(['clientApp.accessId'])]
+    #[MaxDepth(1)]
     private $accessId;
 
     /**
@@ -59,50 +59,50 @@ class ClientApp {
 
     /**
      * @ORM\Column(name="name", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $name;
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled = false;
 
     /**
      * @ORM\Column(name="reg_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $regIpv4;
 
     /**
      * @ORM\Column(name="reg_date", type="utcdatetime")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $regDate;
 
     /**
      * @ORM\Column(name="last_access_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $lastAccessIpv4;
 
     /**
      * @ORM\Column(name="last_access_date", type="utcdatetime")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $lastAccessDate;
 
     /**
      * @ORM\Column(name="software_version", type="string", length=20, nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $softwareVersion;
 
     /**
      * @ORM\Column(name="protocol_version", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $protocolVersion;
 
     /**
@@ -112,8 +112,8 @@ class ClientApp {
 
     /**
      * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**

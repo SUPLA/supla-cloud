@@ -27,8 +27,8 @@ use App\Entity\Main\Listeners\ValueBasedTriggerEntityListener;
 use App\Enums\ChannelFunctionAction;
 use App\Utils\JsonArrayObject;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity
@@ -43,8 +43,8 @@ class ValueBasedTrigger implements HasSubject, HasActivityConditions {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -56,8 +56,8 @@ class ValueBasedTrigger implements HasSubject, HasActivityConditions {
     /**
      * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="ownReactions")
      * @ORM\JoinColumn(name="owning_channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     * @Groups({"reaction.owningChannel"})
      */
+    #[Groups(['reaction.owningChannel'])]
     private $owningChannel;
 
     /**
@@ -92,50 +92,50 @@ class ValueBasedTrigger implements HasSubject, HasActivityConditions {
 
     /**
      * @ORM\Column(name="`trigger`", type="string", length=2048, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $trigger;
 
     /**
      * @ORM\Column(name="action", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $action;
 
     /**
      * @ORM\Column(name="action_param", type="string", nullable=true, length=255, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $actionParam;
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false, options={"default": 1})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     protected $enabled = true;
 
     /**
      * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeFrom;
 
     /**
      * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeTo;
 
     /**
      * @ORM\Column(name="active_hours", type="string", length=768, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeHours;
 
     /**
      * @ORM\Column(name="activity_conditions", type="string", length=1024, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activityConditions;
 
     public function __construct(IODeviceChannel $channel) {
@@ -155,10 +155,8 @@ class ValueBasedTrigger implements HasSubject, HasActivityConditions {
         return $this->owningChannel;
     }
 
-    /**
-     * @Groups({"reaction.subject"})
-     * @MaxDepth(1)
-     */
+    #[Groups(['reaction.subject'])]
+    #[MaxDepth(1)]
     public function getSubject(): ?ActionableSubject {
         return $this->getTheSubject();
     }

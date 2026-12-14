@@ -20,7 +20,7 @@ namespace App\Entity\Main;
 use App\Entity\ActiveHours;
 use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\GateClosingRuleRepository")
@@ -44,26 +44,26 @@ class GateClosingRule {
 
     /**
      * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeFrom;
 
     /**
      * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeTo;
 
     /**
      * @ORM\Column(name="active_hours", type="string", length=768, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeHours;
 
     /**
      * @ORM\Column(name="max_time_open", type="integer")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $maxTimeOpen = 0;
 
     /**
@@ -83,8 +83,8 @@ class GateClosingRule {
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false, options={"default"=0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled = false;
 
     private $activeNow;
@@ -126,7 +126,7 @@ class GateClosingRule {
         $this->activeHours = ActiveHours::fromArray($activeHours)->toString();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function isActiveNow(): ?bool {
         return $this->activeNow;
     }

@@ -34,7 +34,7 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherAwareInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\UserRepository")
@@ -51,20 +51,20 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
      * @ORM\Column(name="short_unique_id", type="string", length=32, unique=true, options={"fixed" = true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $shortUniqueId;
 
     /**
      * @ORM\Column(name="long_unique_id", type="string", length=200, unique=true, options={"fixed" = true})
-     * @Groups({"longUniqueId"})
      */
+    #[Groups(['longUniqueId'])]
     private $longUniqueId;
 
     /** @ORM\Column(name="salt", type="string", length=32) */
@@ -72,8 +72,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
 
     /**
      * @ORM\Column(name="email", type="string", length=255, unique=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $email;
 
     /**
@@ -93,8 +93,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
 
     /**
      * @ORM\Column(name="enabled", type="boolean")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled;
 
     /**
@@ -121,8 +121,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
 
     /**
      * @ORM\Column(name="timezone", type="string", length=50, nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $timezone;
 
     /**
@@ -277,14 +277,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
 
     /**
      * @ORM\Column(name="iodevice_reg_enabled", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $ioDevicesRegistrationEnabled;
 
     /**
      * @ORM\Column(name="client_reg_enabled", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $clientsRegistrationEnabled;
 
     /**
@@ -299,15 +299,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
 
     /**
      * @ORM\Column(name="locale", type="string", length=5, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $locale = null;
 
     /**
      * @ORM\Column(name="oauth_compat_username", type="string", length=64, nullable=true,
      *     options={"comment":"For backward compatibility purpose"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $oauthCompatUserName;
 
     /**
@@ -340,8 +340,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
 
     /**
      * @ORM\Column(name="preferences", type="string", length=4096, nullable=false, options={"default"="{}"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $preferences;
 
     /**
@@ -782,7 +782,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
         $this->apiRateLimit = $apiRateLimit;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getLimits(): array {
         $limits = [];
         foreach (self::PREDEFINED_LIMITS['default'] as $field => $limit) {
@@ -800,7 +800,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Passwor
         return $limits;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getAgreements(): array {
         return [
             'rules' => $this->rulesAgreement,

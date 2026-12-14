@@ -19,7 +19,7 @@ namespace App\Entity\Main;
 
 use App\Enums\AuditedEvent;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\AuditEntryRepository")
@@ -40,8 +40,8 @@ class AuditEntry {
 
     /**
      * @ORM\Column(name="event", type="smallint", options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $event;
 
     /**
@@ -52,26 +52,26 @@ class AuditEntry {
 
     /**
      * @ORM\Column(name="created_at", type="utcdatetime")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $createdAt;
 
     /**
      * @ORM\Column(name="ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $ipv4;
 
     /**
      * @ORM\Column(name="text_param", type="string", length=255, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $textParam;
 
     /**
      * @ORM\Column(name="int_param", type="integer", length=255, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $intParam;
 
     public function __construct(\DateTime $createdAt, AuditedEvent $event, $user, $ipv4, $textParam, $intParam) {

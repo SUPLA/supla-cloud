@@ -18,7 +18,7 @@
 namespace App\Entity\Main;
 
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity
@@ -28,8 +28,8 @@ class SubDevice {
     /**
      * @ORM\Id
      * @ORM\Column(name="id", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -41,8 +41,8 @@ class SubDevice {
 
     /**
      * @ORM\Column(name="reg_date", type="utcdatetime")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $regDate;
 
     /**
@@ -52,26 +52,26 @@ class SubDevice {
 
     /**
      * @ORM\Column(name="name", type="string", length=200, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $name;
 
     /**
      * @ORM\Column(name="software_version", type="string", length=20, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $softwareVersion;
 
     /**
      * @ORM\Column(name="product_code", type="string", length=50, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $productCode;
 
     /**
      * @ORM\Column(name="serial_number", type="string", length=50, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $serialNumber;
 
     public function getId(): ?int {

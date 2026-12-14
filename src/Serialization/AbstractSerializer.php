@@ -33,6 +33,10 @@ abstract class AbstractSerializer extends ObjectNormalizer {
         $this->defaultCircularReferenceHandler = new ObjectIdCircularReferenceHandler();
     }
 
+    public function getSupportedTypes(?string $format): array {
+        return ['object' => false];
+    }
+
     /** @required */
     public function setPropertyAccessor(PropertyAccessorInterface $propertyAccessor) {
         $this->propertyAccessor = $propertyAccessor;

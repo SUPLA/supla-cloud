@@ -24,7 +24,7 @@ use App\Enums\ChannelFunction;
 use Assert\Assertion;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\StateWebhookRepository")
@@ -54,8 +54,8 @@ class StateWebhook {
 
     /**
      * @ORM\Column(name="url", type="string", length=255, nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $url;
 
     /**
@@ -70,8 +70,8 @@ class StateWebhook {
 
     /**
      * @ORM\Column(name="expires_at", type="utcdatetime", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $expiresAt;
 
     /**
@@ -81,8 +81,8 @@ class StateWebhook {
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false, options={"default"=1})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled = false;
 
     public function __construct(?ApiClient $client, User $user) {
@@ -116,9 +116,7 @@ class StateWebhook {
         return $this->functionsIds;
     }
 
-    /**
-     * @Groups({"basic"})
-     */
+    #[Groups(['basic'])]
     public function getFunctions(): array {
         return array_map(function (int $functionId) {
             return (new ChannelFunction($functionId))->getKey();

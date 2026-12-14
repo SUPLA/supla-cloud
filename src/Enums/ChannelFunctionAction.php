@@ -20,7 +20,7 @@ namespace App\Enums;
 use Assert\Assertion;
 use Cocur\Slugify\Slugify;
 use MyCLabs\Enum\Enum;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 use OpenApi\Spec as OAS;
 
 /**
@@ -118,17 +118,17 @@ final class ChannelFunctionAction extends Enum {
         'HVAC_SWITCH_TO_MANUAL_MODE' => 'SWITCH_TO_MANUAL_MODE',
     ];
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getId(): int {
         return $this->value;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getName(): string {
         return $this->getKey();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getNameSlug(): string {
         return (new Slugify())->slugify($this->getKey());
     }
@@ -180,7 +180,7 @@ final class ChannelFunctionAction extends Enum {
         return $this;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getCaption(): string {
         return $this->customCaption ?: self::captions()[$this->getValue()];
     }

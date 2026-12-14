@@ -24,7 +24,7 @@ use Assert\Assertion;
 use Doctrine\ORM\Mapping as ORM;
 use FOS\OAuthServerBundle\Entity\Client;
 use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\ApiClientRepository")
@@ -42,8 +42,8 @@ class ApiClient extends Client {
      * @ORM\Id
      * @ORM\Column(type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     protected $id;
 
     /**
@@ -59,20 +59,20 @@ class ApiClient extends Client {
 
     /**
      * @ORM\Column(name="name", type="string", length=255, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $name;
 
     /**
      * @ORM\Column(name="description", type="text", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $description;
 
     /**
      * @ORM\Column(name="long_description", type="text", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $longDescription;
 
     /**
@@ -85,9 +85,7 @@ class ApiClient extends Client {
         $this->type = ApiClientType::ADMIN;
     }
 
-    /**
-     * @Groups({"basic"})
-     */
+    #[Groups(['basic'])]
     public function getGrantType(): string {
         return implode(', ', $this->getAllowedGrantTypes());
     }
@@ -101,17 +99,17 @@ class ApiClient extends Client {
         $this->type = $type->getValue();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getPublicId(): string {
         return parent::getPublicId();
     }
 
-    /** @Groups({"secret"}) */
+    #[Groups(['secret'])]
     public function getSecret(): string {
         return parent::getSecret();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getRedirectUris(): array {
         return parent::getRedirectUris();
     }

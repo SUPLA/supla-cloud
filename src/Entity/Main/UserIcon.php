@@ -21,7 +21,7 @@ use App\Entity\BelongsToUser;
 use App\Enums\ChannelFunction;
 use Assert\Assertion;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\UserIconRepository")
@@ -34,8 +34,8 @@ class UserIcon {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -61,8 +61,8 @@ class UserIcon {
 
     /**
      * @ORM\Column(name="func", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $function;
 
     /**

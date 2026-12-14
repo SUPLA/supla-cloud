@@ -26,7 +26,7 @@ use FOS\OAuthServerBundle\Entity\AccessToken as BaseAccessToken;
 use FOS\OAuthServerBundle\Model\ClientInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\AccessTokenRepository")
@@ -40,8 +40,8 @@ class AccessToken extends BaseAccessToken {
      * @ORM\Id
      * @ORM\Column(type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     protected $id;
 
     /**
@@ -64,8 +64,8 @@ class AccessToken extends BaseAccessToken {
 
     /**
      * @ORM\Column(name="name", type="string", length=100, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $name;
 
     /**
@@ -92,8 +92,8 @@ class AccessToken extends BaseAccessToken {
 
     /**
      * @ORM\Column(name="issued_for", type="string", length=255, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $issuedFor;
 
     public function __construct(?Request $request = null) {
@@ -132,12 +132,12 @@ class AccessToken extends BaseAccessToken {
         return $this->expiresAt ?? 0;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getScope(): string {
         return parent::getScope();
     }
 
-    /** @Groups({"token"}) */
+    #[Groups(['token'])]
     public function getToken(): string {
         return parent::getToken();
     }

@@ -18,7 +18,7 @@
 namespace App\Enums;
 
 use MyCLabs\Enum\Enum;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @method static AuditedEvent AUTHENTICATION_SUCCESS()
@@ -44,12 +44,12 @@ final class AuditedEvent extends Enum {
     const MQTT_ENABLED_DISABLED = 9;
     const PASSWORD_CHANGED = 10;
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getId(): int {
         return $this->value;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getName(): string {
         return $this->getKey();
     }

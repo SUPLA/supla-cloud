@@ -13,7 +13,7 @@ framework:
   fragments: ~
 
   serializer:
-    enable_annotations: true
+    enable_attributes: true
     enabled: true
     circular_reference_handler: App\Serialization\ObjectIdCircularReferenceHandler
 

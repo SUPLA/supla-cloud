@@ -30,8 +30,8 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\Mapping\UniqueConstraint;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\IODeviceRepository")
@@ -47,8 +47,8 @@ class IODevice implements HasLocation, HasRelationsCount {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -58,33 +58,33 @@ class IODevice implements HasLocation, HasRelationsCount {
 
     /**
      * @ORM\Column(name="name", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $name;
 
     /**
      * @ORM\ManyToOne(targetEntity="Location", inversedBy="ioDevices")
      * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=false)
-     * @Groups({"iodevice.location"})
-     * @MaxDepth(1)
      */
+    #[Groups(['iodevice.location'])]
+    #[MaxDepth(1)]
     private $location;
 
     /**
      * @ORM\ManyToOne(targetEntity="Location", inversedBy="ioDevices_ol")
      * @ORM\JoinColumn(name="original_location_id", referencedColumnName="id", nullable=true)
-     * @Groups({"iodevice.originalLocation"})
-     * @MaxDepth(1)
      */
+    #[Groups(['iodevice.originalLocation'])]
+    #[MaxDepth(1)]
     private $originalLocation;
 
     /**
      * @var IODeviceChannel[]
      * @ORM\OneToMany(targetEntity="IODeviceChannel", mappedBy="iodevice")
      * @ORM\OrderBy({"channelNumber"="ASC"})
-     * @Groups({"iodevice.channels"})
-     * @MaxDepth(1)
      */
+    #[Groups(['iodevice.channels'])]
+    #[MaxDepth(1)]
     private $channels;
 
     /**
@@ -107,44 +107,44 @@ class IODevice implements HasLocation, HasRelationsCount {
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled = true;
 
     /**
      * @ORM\Column(name="comment", type="string", length=200, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $comment;
 
     /**
      * @ORM\Column(name="reg_date", type="utcdatetime")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $regDate;
 
     /**
      * @ORM\Column(name="reg_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $regIpv4;
 
     /**
      * @ORM\Column(name="last_connected", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $lastConnected;
 
     /**
      * @ORM\Column(name="last_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $lastIpv4;
 
     /**
      * @ORM\Column(name="software_version", type="string", length=20, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $softwareVersion;
 
     /**
@@ -170,14 +170,14 @@ class IODevice implements HasLocation, HasRelationsCount {
 
     /**
      * @ORM\Column(name="manufacturer_id", type="smallint", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $manufacturer;
 
     /**
      * @ORM\Column(name="product_id", type="smallint", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $productId;
 
     /** @ORM\Column(name="user_config", type="string", length=4096, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
@@ -193,20 +193,20 @@ class IODevice implements HasLocation, HasRelationsCount {
 
     /**
      * @ORM\Column(name="pairing_result", type="string", length=512, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"pairingResult"})
      */
+    #[Groups(['pairingResult'])]
     private $pairingResult;
 
     /**
      * @ORM\Column(name="is_virtual", type="boolean", nullable=false, options={"default"=false})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private bool $isVirtual = false;
 
     /**
      * @ORM\Column(name="checksum", type="string", length=32, nullable=false, options={"charset"="ascii", "collation"="ascii_bin", "default"="", "fixed" = true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private string $checksum = '';
 
     public function __construct() {
@@ -291,7 +291,7 @@ class IODevice implements HasLocation, HasRelationsCount {
         return $guid;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getGUIDString(): string {
         $guid = $this->getGUID();
         return strtoupper(substr($guid, 0, 8) . '-'
@@ -321,7 +321,7 @@ class IODevice implements HasLocation, HasRelationsCount {
         return IoDeviceFlags::DEVICE_LOCKED()->isOn($this->flags);
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getFlags(): array {
         return [
             'identifyDeviceAvailable' => IoDeviceFlags::IDENTIFY_DEVICE_AVAILABLE()->isOn($this->flags),
@@ -344,7 +344,7 @@ class IODevice implements HasLocation, HasRelationsCount {
         $this->flags &= ~IoDeviceFlags::DEVICE_LOCKED;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function isSleepModeEnabled(): bool {
         return IoDeviceFlags::SLEEP_MODE_ENABLED()->isSupported($this->flags);
     }

@@ -26,8 +26,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\PushNotificationRepository")
@@ -40,8 +40,8 @@ class PushNotification implements ActionableSubject {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -78,9 +78,9 @@ class PushNotification implements ActionableSubject {
      *     joinColumns={ @ORM\JoinColumn(name="push_notification_id", referencedColumnName="id", onDelete="CASCADE") },
      *     inverseJoinColumns={ @ORM\JoinColumn(name="access_id", referencedColumnName="id", onDelete="CASCADE") }
      * )
-     * @Groups({"notification.accessIds"})
-     * @MaxDepth(1)
      */
+    #[Groups(['notification.accessIds'])]
+    #[MaxDepth(1)]
     private $accessIds;
 
     /** @ORM\Column(name="managed_by_device", type="boolean", options={"default": 0}) */
@@ -88,14 +88,14 @@ class PushNotification implements ActionableSubject {
 
     /**
      * @ORM\Column(name="title", type="string", length=5000, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $title;
 
     /**
      * @ORM\Column(name="body", type="string", length=5000, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $body;
 
     /** @ORM\Column(name="sound", type="integer", nullable=true) */
@@ -118,7 +118,7 @@ class PushNotification implements ActionableSubject {
         return ChannelFunction::NOTIFICATION();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getPossibleActions(): array {
         return $this->getFunction()->getDefaultPossibleActions();
     }
@@ -129,7 +129,7 @@ class PushNotification implements ActionableSubject {
         return "$command:$params";
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getOwnSubjectType(): string {
         return ActionableSubjectType::NOTIFICATION;
     }

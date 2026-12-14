@@ -18,7 +18,7 @@
 namespace App\Enums;
 
 use MyCLabs\Enum\Enum;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @method static ScheduleActionExecutionResult UNKNOWN()
@@ -50,12 +50,12 @@ final class ScheduleActionExecutionResult extends Enum {
         parent::__construct($value ?: 0);
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getId() {
         return $this->getValue();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getCaption(): string {
         return self::captions()[$this->getValue()];
     }

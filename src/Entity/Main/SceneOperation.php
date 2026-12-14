@@ -24,9 +24,9 @@ use App\Entity\Main\Listeners\SceneOperationEntityListener;
 use App\Enums\ChannelFunctionAction;
 use Assert\Assertion;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
-use Symfony\Component\Serializer\Annotation\SerializedName;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 
 /**
  * @ORM\Entity
@@ -40,16 +40,16 @@ class SceneOperation implements HasSubject {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
      * @ORM\ManyToOne(targetEntity="Scene", inversedBy="operations")
      * @ORM\JoinColumn(name="owning_scene_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     * @Groups({"scene"})
-     * @MaxDepth(1)
      */
+    #[Groups(['scene'])]
+    #[MaxDepth(1)]
     private $owningScene;
 
     /**
@@ -89,8 +89,8 @@ class SceneOperation implements HasSubject {
 
     /**
      * @ORM\Column(name="action_param", type="string", nullable=true, length=255)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $actionParam;
 
     /**
@@ -100,15 +100,15 @@ class SceneOperation implements HasSubject {
 
     /**
      * @ORM\Column(name="user_delay_ms", type="integer", nullable=false, options={"default" : 0})
-     * @Groups({"basic"})
-     * @SerializedName("delayMs")
      */
+    #[Groups(['basic'])]
+    #[SerializedName('delayMs')]
     private $userDelayMs = 0;
 
     /**
      * @ORM\Column(name="wait_for_completion", type="boolean", nullable=false, options={"default" : 0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $waitForCompletion = false;
 
     public function __construct(
@@ -145,10 +145,8 @@ class SceneOperation implements HasSubject {
         return new ChannelFunctionAction($this->action);
     }
 
-    /**
-     * @Groups({"sceneOperation.subject"})
-     * @MaxDepth(1)
-     */
+    #[Groups(['sceneOperation.subject'])]
+    #[MaxDepth(1)]
     public function getSubject(): ?ActionableSubject {
         return $this->getTheSubject();
     }

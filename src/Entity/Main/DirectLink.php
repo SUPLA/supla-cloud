@@ -31,8 +31,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\DirectLinkRepository")
@@ -50,8 +50,8 @@ class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -67,8 +67,8 @@ class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
 
     /**
      * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
@@ -112,32 +112,32 @@ class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
 
     /**
      * @ORM\Column(name="executions_limit", type="integer", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $executionsLimit;
 
     /**
      * @ORM\Column(name="last_used", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $lastUsed;
 
     /**
      * @ORM\Column(name="last_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $lastIpv4;
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled = true;
 
     /**
      * @ORM\Column(name="disable_http_get", type="boolean", nullable=false, options={"default"=0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $disableHttpGet = false;
 
     public function __construct(ActionableSubject $subject) {
@@ -158,10 +158,8 @@ class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
         $this->caption = $caption;
     }
 
-    /**
-     * @Groups({"directLink.subject"})
-     * @MaxDepth(1)
-     */
+    #[Groups(['directLink.subject'])]
+    #[MaxDepth(1)]
     public function getSubject(): ?ActionableSubject {
         return $this->getTheSubject();
     }
@@ -264,7 +262,7 @@ class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
         $this->disableHttpGet = $disableHttpGet;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function isActive(): bool {
         try {
             $this->ensureIsActive();

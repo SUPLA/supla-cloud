@@ -28,8 +28,8 @@ use Assert\Assertion;
 use DateTime;
 use DateTimeZone;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\ScheduleRepository")
@@ -47,8 +47,8 @@ class Schedule implements HasSubject, ActionableSubject {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -60,9 +60,9 @@ class Schedule implements HasSubject, ActionableSubject {
     /**
      * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="schedules")
      * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     * @Groups({"channel", "iodevice", "location"})
-     * @MaxDepth(1)
      */
+    #[Groups(['channel', 'iodevice', 'location'])]
+    #[MaxDepth(1)]
     private $channel;
 
     /**
@@ -79,32 +79,32 @@ class Schedule implements HasSubject, ActionableSubject {
 
     /**
      * @ORM\Column(name="config", type="string", nullable=true, length=2048)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $config;
 
     /**
      * @ORM\Column(name="mode", type="string", length=15, nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $mode;
 
     /**
      * @ORM\Column(name="date_start", type="utcdatetime", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $dateStart;
 
     /**
      * @ORM\Column(name="date_end", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $dateEnd;
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     protected $enabled = false;
 
     /**
@@ -114,14 +114,14 @@ class Schedule implements HasSubject, ActionableSubject {
 
     /**
      * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
      * @ORM\Column(name="retry", type="boolean", nullable=false, options={"default" : 1})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     protected $retry = true;
 
     public function __construct(?User $user = null, array $data = []) {
@@ -158,10 +158,8 @@ class Schedule implements HasSubject, ActionableSubject {
         $this->initializeSubject($subject);
     }
 
-    /**
-     * @Groups({"schedule.subject"})
-     * @MaxDepth(1)
-     */
+    #[Groups(['schedule.subject'])]
+    #[MaxDepth(1)]
     public function getSubject(): ?ActionableSubject {
         return $this->getTheSubject();
     }
@@ -255,12 +253,12 @@ class Schedule implements HasSubject, ActionableSubject {
         $this->retry = $retry;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getFunction(): ChannelFunction {
         return ChannelFunction::SCHEDULE();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getPossibleActions(): array {
         return $this->getFunction()->getDefaultPossibleActions();
     }
@@ -269,7 +267,7 @@ class Schedule implements HasSubject, ActionableSubject {
         throw new \InvalidArgumentException('Schedules does not have any function in supla-server commands.');
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getOwnSubjectType(): string {
         return ActionableSubjectType::SCHEDULE;
     }
