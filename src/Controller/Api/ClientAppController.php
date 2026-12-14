@@ -23,7 +23,8 @@ use App\Model\ApiVersions;
 use App\Model\Transactional;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
@@ -59,9 +60,7 @@ class ClientAppController extends RestController {
         ];
     }
 
-    /**
-     * @Security("is_granted('ROLE_CLIENTAPPS_R')")
-     */
+    #[IsGranted('ROLE_CLIENTAPPS_R')]
     #[Route('/client-apps', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/client-apps', operationId: 'getClientApps', summary: 'Get Client Apps', tags: ['Client Apps'])]
     #[OAS\Parameter(
@@ -82,9 +81,7 @@ class ClientAppController extends RestController {
         return $view;
     }
 
-    /**
-     * @Security("clientApp.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')"), subject: 'clientApp')]
     #[Route('/client-apps/{clientApp}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
@@ -127,9 +124,7 @@ class ClientAppController extends RestController {
         });
     }
 
-    /**
-     * @Security("clientApp.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')"), subject: 'clientApp')]
     #[Route('/client-apps/{clientApp}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/client-apps/{id}', operationId: 'deleteClientApp', summary: 'Delete the client app', tags: ['Client Apps'])]

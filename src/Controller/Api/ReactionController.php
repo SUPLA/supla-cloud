@@ -24,7 +24,8 @@ use App\Model\Transactional;
 use App\Serialization\RequestFiller\ValueBasedTriggerRequestFiller;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -57,9 +58,7 @@ class ReactionController extends RestController {
         return $groups;
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')"), subject: 'channel')]
     #[Route('/channels/{channel}/reactions', methods: ['POST'])]
     #[OAS\Operation\Post(
         path: '/channels/{channel}/reactions',
@@ -103,9 +102,7 @@ class ReactionController extends RestController {
         return $this->serializedView($vbt, $request, [], Response::HTTP_CREATED);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')"), subject: 'channel')]
     #[Route('/channels/{channel}/reactions/{vbt}', methods: ['PUT'])]
     #[OAS\Operation\Put(
         path: '/channels/{channel}/reactions/{reaction}',
@@ -153,9 +150,7 @@ class ReactionController extends RestController {
         return $this->serializedView($vbt, $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'channel')]
     #[Route('/channels/{channel}/reactions', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/reactions', operationId: 'getChannelReactions', summary: 'Get channel reactions', tags: ['Channels'])]
     #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -173,9 +168,7 @@ class ReactionController extends RestController {
         return $this->serializedView($channel->getOwnReactions(), $request);
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted('ROLE_CHANNELS_R')]
     #[Route('/reactions', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/reactions', operationId: 'getReactions', summary: 'Get reactions', tags: ['Channels'])]
     #[OAS\Parameter(
@@ -193,9 +186,7 @@ class ReactionController extends RestController {
         return $this->serializedView($reactions, $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'channel')]
     #[Route('/channels/{channel}/reactions/{vbt}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/reactions/{reaction}', operationId: 'getChannelReaction', summary: 'Get channel reaction', tags: ['Channels'])]
     #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -215,9 +206,7 @@ class ReactionController extends RestController {
         return $this->serializedView($vbt, $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')"), subject: 'channel')]
     #[Route('/channels/{channel}/reactions/{vbt}', methods: ['DELETE'])]
     #[OAS\Operation\Delete(path: '/channels/{channel}/reactions/{reaction}', operationId: 'deleteChannelReaction', summary: 'Delete channel reaction', tags: ['Channels'])]
     #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]

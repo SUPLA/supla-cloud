@@ -30,7 +30,8 @@ use App\Supla\SuplaServerAware;
 use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
@@ -101,9 +102,7 @@ class LocationController extends RestController {
         return ['locations' => $result];
     }
 
-    /**
-     * @Security("is_granted('ROLE_LOCATIONS_R')")
-     */
+    #[IsGranted('ROLE_LOCATIONS_R')]
     #[Route('/locations', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/locations', operationId: 'getLocations', summary: 'Get locations', tags: ['Locations'])]
     #[OAS\Parameter(
@@ -124,9 +123,7 @@ class LocationController extends RestController {
         }
     }
 
-    /**
-     * @Security("is_granted('ROLE_LOCATIONS_RW')")
-     */
+    #[IsGranted('ROLE_LOCATIONS_RW')]
     #[Route('/locations', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(path: '/locations', operationId: 'createLocation', summary: 'Create a new location', tags: ['Locations'])]
@@ -147,9 +144,10 @@ class LocationController extends RestController {
         }
     }
 
-    /**
-     * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_R') and is_granted('accessIdContains', location)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_LOCATIONS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'location'
+    )]
     #[Route('/locations/{location}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/locations/{id}', operationId: 'getLocation', summary: 'Get location by ID', tags: ['Locations'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -166,9 +164,10 @@ class LocationController extends RestController {
         return $this->serializedView($location, $request, ['location.relationsCount']);
     }
 
-    /**
-     * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', location)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'location'
+    )]
     #[Route('/locations/{location}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/locations/{id}', operationId: 'deleteLocation', summary: 'Delete the location', tags: ['Locations'])]
@@ -208,9 +207,10 @@ class LocationController extends RestController {
         ApiException::throwIf(count($entities), $message, ['relatedIds' => implode(', ', EntityUtils::mapToIds($entities))]);
     }
 
-    /**
-     * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', location)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'location'
+    )]
     #[Route('/locations/{location}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(

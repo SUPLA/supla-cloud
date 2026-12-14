@@ -22,7 +22,7 @@ use App\Model\Transactional;
 use App\Repository\ApiClientAuthorizationRepository;
 use App\Utils\StringUtils;
 use Assert\Assertion;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\MessageDigestPasswordHasher;
@@ -42,9 +42,7 @@ class MqttSettingsController extends RestController {
         $this->apiClientAuthorizationRepository = $apiClientAuthorizationRepository;
     }
 
-    /**
-     * @Security("is_granted('ROLE_MQTT_BROKER')")
-     */
+    #[IsGranted('ROLE_MQTT_BROKER')]
     #[Route('/integrations/mqtt-credentials', methods: ['POST'])]
     #[OAS\Operation\Post(path: '/integrations/mqtt-credentials', operationId: 'createMqttBrokerCredentials', summary: 'Creates MQTT Broker credentials for the OAuth Client.', tags: ['Integrations'])]
     #[OAS\Response(

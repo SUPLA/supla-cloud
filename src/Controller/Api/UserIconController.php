@@ -30,7 +30,8 @@ use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Gumlet\ImageResize;
 use Gumlet\ImageResizeException;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\Cache;
@@ -74,9 +75,7 @@ class UserIconController extends RestController {
         return ['images'];
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_RW')")
-     */
+    #[IsGranted('ROLE_CHANNELS_RW')]
     #[Route('/user-icons', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(
@@ -120,9 +119,7 @@ class UserIconController extends RestController {
         });
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_RW')")
-     */
+    #[IsGranted('ROLE_CHANNELS_RW')]
     #[Route('/user-icons.base64', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(
@@ -233,9 +230,7 @@ class UserIconController extends RestController {
         return $this->view($icon, Response::HTTP_CREATED);
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted('ROLE_CHANNELS_R')]
     #[Route('/user-icons', name: 'user_icons_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/user-icons', operationId: 'getUserIcons', summary: 'List User Icons', tags: ['User Icons'])]
     #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
@@ -255,9 +250,7 @@ class UserIconController extends RestController {
         return $this->serializedView($channels, $request);
     }
 
-    /**
-     * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'userIcon')]
     #[Route('/user-icons/{userIcon}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/user-icons/{id}', operationId: 'getUserIcon', summary: 'Get User Icon', tags: ['User Icons'])]
     #[OAS\Parameter(name: 'id', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -267,9 +260,7 @@ class UserIconController extends RestController {
         return $this->serializedView($userIcon, $request);
     }
 
-    /**
-     * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES')"), subject: 'userIcon')]
     #[Cache(maxage: 86400, smaxage: 86400)]
     #[Route('/user-icons/{userIcon}/{imageIndex}', methods: ['GET'])]
     #[OAS\Operation\Get(
@@ -295,9 +286,7 @@ class UserIconController extends RestController {
         }
     }
 
-    /**
-     * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')"), subject: 'userIcon')]
     #[Route('/user-icons/{userIcon}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/user-icons/{id}', operationId: 'deleteUserIcon', summary: 'Delete the User Icon', tags: ['User Icons'])]

@@ -42,7 +42,8 @@ use Assert\Assert;
 use Assert\Assertion;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -106,9 +107,7 @@ class IODeviceController extends RestController {
         return $groups;
     }
 
-    /**
-     * @Security("is_granted('ROLE_IODEVICES_R')")
-     */
+    #[IsGranted('ROLE_IODEVICES_R')]
     #[Route('/iodevices', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/iodevices', operationId: 'getIoDevices', summary: 'Get Devices', tags: ['Devices'])]
     #[OAS\Parameter(
@@ -180,9 +179,10 @@ class IODeviceController extends RestController {
         return $view;
     }
 
-    /**
-     * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', ioDevice)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', subject)"),
+        subject: 'ioDevice'
+    )]
     #[Route('/iodevices/{ioDevice}', requirements: ['ioDevice' => '^\d+$'], methods: ['GET'])]
     #[OAS\Operation\Get(path: '/iodevices/{id}', operationId: 'getIoDevice', summary: 'Get Device', tags: ['Devices'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(oneOf: [new OAS\Schema(type: 'integer'), new OAS\Schema(type: 'string')]))]
@@ -246,8 +246,8 @@ class IODeviceController extends RestController {
 
     /**
      * Documented above (id oneOf).
-     * @Security("is_granted('ROLE_IODEVICES_R')")
      */
+    #[IsGranted('ROLE_IODEVICES_R')]
     #[Route('/iodevices/{guid}', methods: ['GET'])]
     public function getIodeviceByGuidAction(Request $request, string $guid, IODeviceRepository $repository) {
         $ioDevice = $repository->findForUserByGuid($this->getUser(), $guid);
@@ -255,9 +255,10 @@ class IODeviceController extends RestController {
         return $this->getIodeviceAction($request, $ioDevice);
     }
 
-    /**
-     * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'ioDevice'
+    )]
     #[Route('/iodevices/{ioDevice}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
@@ -351,9 +352,10 @@ class IODeviceController extends RestController {
         return $result;
     }
 
-    /**
-     * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'ioDevice'
+    )]
     #[Route('/iodevices/{ioDevice}', requirements: ['ioDevice' => '^\d+$'], methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Patch(path: '/iodevices/{id}', operationId: 'executeDeviceAction', tags: ['Devices'], requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => OAS\Type::String])))]
@@ -433,9 +435,7 @@ class IODeviceController extends RestController {
         return $this->withActionResult($this->getIodeviceAction($request, $device->clearRelationsCount()), $actionResult, $request);
     }
 
-    /**
-     * @Security("is_granted('ROLE_IODEVICES_R')")
-     */
+    #[IsGranted('ROLE_IODEVICES_R')]
     #[Route('/subdevices', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/subdevices', operationId: 'getSubDevices', tags: ['Devices'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(type: 'object')))]
@@ -450,9 +450,10 @@ class IODeviceController extends RestController {
         return $this->serializedView($subdevices, $request);
     }
 
-    /**
-     * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'ioDevice'
+    )]
     #[Route('/iodevices/{ioDevice}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/iodevices/{id}', operationId: 'deleteDevice', summary: 'Delete the device', tags: ['Devices'])]

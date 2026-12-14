@@ -45,7 +45,8 @@ use App\Utils\StringUtils;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -350,8 +351,11 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/temperature-log-count', methods: ['GET'])]
     public function getObsoleteMeasurementTempLogsCountAction(IODeviceChannel $channel, Request $request) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
@@ -367,8 +371,11 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/temperature-and-humidity-count', methods: ['GET'])]
     public function getObsoleteMeasurementHumLogsCountAction(IODeviceChannel $channel, Request $request) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
@@ -384,8 +391,11 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/temperature-log-items', methods: ['GET'])]
     public function getTempLogItemsAction(Request $request, IODeviceChannel $channel) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
@@ -405,8 +415,11 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/temperature-and-humidity-items', methods: ['GET'])]
     public function getTempHumLogItemsAction(Request $request, IODeviceChannel $channel) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
@@ -424,9 +437,10 @@ class ChannelMeasurementLogsController extends RestController {
         return $this->handleView($this->view(['log' => $result], Response::HTTP_OK));
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/measurement-logs', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/measurement-logs', operationId: 'getChannelMeasurementLogs', summary: 'Get channel measurement logs.', tags: ['Channels'])]
     #[OAS\Parameter(name: 'channel', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -685,9 +699,10 @@ class ChannelMeasurementLogsController extends RestController {
             ->execute();
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/measurement-logs', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/channels/{channel}/measurement-logs', operationId: 'deleteChannelMeasurementLogs', summary: 'Delete channel measurement logs.', tags: ['Channels'])]
@@ -747,9 +762,10 @@ class ChannelMeasurementLogsController extends RestController {
         }
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES') and is_granted('accessIdContains', channel)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES') and is_granted('accessIdContains', subject)"),
+        subject: 'channel'
+    )]
     #[Route('/channels/{channel}/measurement-logs-csv', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/measurement-logs-csv', operationId: 'downloadChannelMeasurementLogs', summary: 'Get measurement logs as a zipped CSV file.', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]

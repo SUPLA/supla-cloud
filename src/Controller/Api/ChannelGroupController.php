@@ -35,7 +35,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
@@ -101,9 +102,7 @@ class ChannelGroupController extends RestController {
             });
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELGROUPS_R')")
-     */
+    #[IsGranted('ROLE_CHANNELGROUPS_R')]
     #[Route(path: '/channel-groups', name: 'channelGroups_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups', operationId: 'getChannelGroups', summary: 'Get Channel Groups', tags: ['Channel Groups'])]
     #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
@@ -126,9 +125,7 @@ class ChannelGroupController extends RestController {
         return $this->serializedView($this->returnChannelGroups($filters)->getValues(), $request);
     }
 
-    /**
-     * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     */
+    #[IsGranted(new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')"), subject: 'channel')]
     #[Route('/channels/{channel}/channel-groups', name: 'channels_channelGroups_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{id}/channel-groups', operationId: 'getChannelChannelGroups', summary: 'Get Channel Groups that the given channel belongs to', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -149,9 +146,10 @@ class ChannelGroupController extends RestController {
         return $this->serializedView($channelGroups->getValues(), $request);
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R') and is_granted('accessIdContains', channelGroup)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R') and is_granted('accessIdContains', subject)"),
+        subject: 'channelGroup'
+    )]
     #[Route('/channel-groups/{channelGroup}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups/{id}', operationId: 'getChannelGroup', summary: 'Get Channel Group', tags: ['Channel Groups'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -168,9 +166,7 @@ class ChannelGroupController extends RestController {
         return $this->serializedView($channelGroup, $request, ['location.relationsCount', 'channelGroup.relationsCount']);
     }
 
-    /**
-     * @Security("is_granted('ROLE_CHANNELGROUPS_RW')")
-     */
+    #[IsGranted('ROLE_CHANNELGROUPS_RW')]
     #[Route('/channel-groups', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(
@@ -222,9 +218,10 @@ class ChannelGroupController extends RestController {
         return $this->serializedView($channelGroup, $request, ['channelGroup.relationsCount'], Response::HTTP_CREATED);
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', channelGroup)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'channelGroup'
+    )]
     #[Route('/channel-groups/{channelGroup}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
@@ -262,9 +259,10 @@ class ChannelGroupController extends RestController {
         return $this->getChannelGroupAction($request, $channelGroup->clearRelationsCount());
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', channelGroup)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', subject)"),
+        subject: 'channelGroup'
+    )]
     #[Route('/channel-groups/{channelGroup}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/channel-groups/{id}', operationId: 'deleteChannelGroup', summary: 'Delete the channel group', tags: ['Channel Groups'])]
@@ -295,9 +293,10 @@ class ChannelGroupController extends RestController {
         return $result;
     }
 
-    /**
-     * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_EA') and is_granted('accessIdContains', channelGroup)")
-     */
+    #[IsGranted(
+        new Expression("subject.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_EA') and is_granted('accessIdContains', subject)"),
+        subject: 'channelGroup'
+    )]
     #[Route('/channel-groups/{channelGroup}', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/channel-groups/{id}',

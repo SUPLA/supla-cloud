@@ -46,7 +46,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use InvalidArgumentException;
 use ReCaptcha\ReCaptcha;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -192,9 +192,7 @@ class UserController extends RestController {
         return $this->serializedView($user, $request);
     }
 
-    /**
-     * @Security("is_granted('ROLE_ACCOUNT_R')")
-     */
+    #[IsGranted('ROLE_ACCOUNT_R')]
     #[Route('/users/current', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/users/current', operationId: 'getCurrentUser', summary: 'Get info about user for the token.', tags: ['Users'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/User'))]
@@ -208,9 +206,7 @@ class UserController extends RestController {
         return $view;
     }
 
-    /**
-     * @Security("is_granted('ROLE_ACCOUNT_RW')")
-     */
+    #[IsGranted('ROLE_ACCOUNT_RW')]
     #[Route('/users/current', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function patchUsersCurrentAction(Request $request) {
@@ -324,9 +320,7 @@ class UserController extends RestController {
         return $this->view($user, Response::HTTP_OK, $headers);
     }
 
-    /**
-     * @Security("is_granted('ROLE_ACCOUNT_R')")
-     */
+    #[IsGranted('ROLE_ACCOUNT_R')]
     #[Route('/users/current/audit', methods: ['GET'])]
     public function getUsersCurrentAuditAction(Request $request) {
         $events = $request->get('events', []);
