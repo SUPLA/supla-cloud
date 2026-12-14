@@ -20,31 +20,21 @@ namespace App\Entity\MeasurementLogs;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_ic_log")
- */
+#[ORM\Table(name: 'supla_ic_log')]
+#[ORM\Entity]
 class ImpulseCounterLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Column(name="counter", type="bigint", nullable=false)
-     */
+    #[ORM\Column(name: 'counter', type: 'bigint', nullable: false)]
     private $counter;
 
-    /**
-     * @ORM\Column(name="calculated_value", type="bigint", nullable=false)
-     */
+    #[ORM\Column(name: 'calculated_value', type: 'bigint', nullable: false)]
     private $calculated_value;
 
     public function getChannelId(): int {

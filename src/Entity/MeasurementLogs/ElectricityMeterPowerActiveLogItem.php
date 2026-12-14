@@ -19,42 +19,28 @@ namespace App\Entity\MeasurementLogs;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_em_power_active_log")
- */
+#[ORM\Table(name: 'supla_em_power_active_log')]
+#[ORM\Entity]
 class ElectricityMeterPowerActiveLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="phase_no", type="tinyint")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'phase_no', type: 'tinyint')]
     private $phaseNo;
 
-    /**
-     * @ORM\Column(name="min", type="decimal", precision=11, scale=5)
-     */
+    #[ORM\Column(name: 'min', type: 'decimal', precision: 11, scale: 5)]
     private $min;
 
-    /**
-     * @ORM\Column(name="max", type="decimal", precision=11, scale=5)
-     */
+    #[ORM\Column(name: 'max', type: 'decimal', precision: 11, scale: 5)]
     private $max;
 
-    /**
-     * @ORM\Column(name="avg", type="decimal", precision=11, scale=5)
-     */
+    #[ORM\Column(name: 'avg', type: 'decimal', precision: 11, scale: 5)]
     private $avg;
 
     public function getChannelId() {

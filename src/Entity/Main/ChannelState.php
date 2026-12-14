@@ -20,34 +20,24 @@ namespace App\Entity\Main;
 use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_dev_channel_state")
- */
+#[ORM\Table(name: 'supla_dev_channel_state')]
+#[ORM\Entity]
 class ChannelState {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\OneToOne(targetEntity="IODeviceChannel", mappedBy="lastKnownChannelState")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\Id]
+    #[ORM\OneToOne(targetEntity: IODeviceChannel::class, mappedBy: 'lastKnownChannelState')]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: User::class)]
     private $user;
 
-    /**
-     * @ORM\Column(name="update_time", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'update_time', type: 'utcdatetime', nullable: true)]
     private $updateTime;
 
-    /**
-     * @ORM\Column(name="state", type="text", length=1024, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
+    #[ORM\Column(name: 'state', type: 'text', length: 1024, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $state;
 
     public function __construct(IODeviceChannel $channel) {

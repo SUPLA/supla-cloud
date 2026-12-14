@@ -28,87 +28,61 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-/**
- * @ORM\Entity
- * @ORM\EntityListeners({SceneOperationEntityListener::class})
- * @ORM\Table(name="supla_scene_operation")
- */
+#[ORM\Table(name: 'supla_scene_operation')]
+#[ORM\Entity]
+#[ORM\EntityListeners([SceneOperationEntityListener::class])]
 class SceneOperation implements HasSubject {
     use HasSubjectTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Scene", inversedBy="operations")
-     * @ORM\JoinColumn(name="owning_scene_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
     #[Groups(['scene'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'owning_scene_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Scene::class, inversedBy: 'operations')]
     private $owningScene;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="sceneOperations")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class, inversedBy: 'sceneOperations')]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannelGroup", inversedBy="sceneOperations")
-     * @ORM\JoinColumn(name="channel_group_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_group_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannelGroup::class, inversedBy: 'sceneOperations')]
     private $channelGroup;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Scene", inversedBy="sceneOperations")
-     * @ORM\JoinColumn(name="scene_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'scene_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Scene::class, inversedBy: 'sceneOperations')]
     private $scene;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Schedule", inversedBy="sceneOperations")
-     * @ORM\JoinColumn(name="schedule_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'schedule_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Schedule::class, inversedBy: 'sceneOperations')]
     private $schedule;
 
-    /**
-     * @ORM\OneToOne(targetEntity="PushNotification", inversedBy="sceneOperation", cascade={"persist", "remove"})
-     * @ORM\JoinColumn(name="push_notification_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'push_notification_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\OneToOne(targetEntity: PushNotification::class, inversedBy: 'sceneOperation', cascade: ['persist', 'remove'])]
     private $pushNotification;
 
-    /**
-     * @ORM\Column(name="action", type="integer", nullable=false)
-     */
+    #[ORM\Column(name: 'action', type: 'integer', nullable: false)]
     private $action;
 
-    /**
-     * @ORM\Column(name="action_param", type="string", nullable=true, length=255)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'action_param', type: 'string', nullable: true, length: 255)]
     private $actionParam;
 
-    /**
-     * @ORM\Column(name="delay_ms", type="integer", nullable=false, options={"default" : 0})
-     */
+    #[ORM\Column(name: 'delay_ms', type: 'integer', nullable: false, options: ['default' => 0])]
     private $delayMs = 0;
 
-    /**
-     * @ORM\Column(name="user_delay_ms", type="integer", nullable=false, options={"default" : 0})
-     */
     #[Groups(['basic'])]
     #[SerializedName('delayMs')]
+    #[ORM\Column(name: 'user_delay_ms', type: 'integer', nullable: false, options: ['default' => 0])]
     private $userDelayMs = 0;
 
-    /**
-     * @ORM\Column(name="wait_for_completion", type="boolean", nullable=false, options={"default" : 0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'wait_for_completion', type: 'boolean', nullable: false, options: ['default' => 0])]
     private $waitForCompletion = false;
 
     public function __construct(

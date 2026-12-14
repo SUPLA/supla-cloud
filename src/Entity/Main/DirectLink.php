@@ -34,10 +34,8 @@ use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\DirectLinkRepository")
- * @ORM\Table(name="supla_direct_link")
- */
+#[ORM\Table(name: 'supla_direct_link')]
+#[ORM\Entity(repositoryClass: \App\Repository\DirectLinkRepository::class)]
 class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
     use BelongsToUser;
     use HasSubjectTrait;
@@ -46,98 +44,66 @@ class DirectLink implements HasSubject, PasswordAuthenticatedUserInterface {
     const SLUG_LENGTH_MAX = 16;
     const SLUG_KEYSPACE = '23456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ_';
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="slug", type="string", nullable=false, length=255)
-     */
+    #[ORM\Column(name: 'slug', type: 'string', nullable: false, length: 255)]
     protected $slug;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="directLinks")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'directLinks')]
     private $user;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="directLinks")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class, inversedBy: 'directLinks')]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannelGroup", inversedBy="directLinks")
-     * @ORM\JoinColumn(name="channel_group_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_group_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannelGroup::class, inversedBy: 'directLinks')]
     private $channelGroup;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Scene", inversedBy="directLinks")
-     * @ORM\JoinColumn(name="scene_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'scene_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Scene::class, inversedBy: 'directLinks')]
     private $scene;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Schedule", inversedBy="directLinks")
-     * @ORM\JoinColumn(name="schedule_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'schedule_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Schedule::class, inversedBy: 'directLinks')]
     private $schedule;
 
-    /**
-     * @ORM\Column(name="allowed_actions", type="string", nullable=false, length=255)
-     */
+    #[ORM\Column(name: 'allowed_actions', type: 'string', nullable: false, length: 255)]
     private $allowedActions;
 
-    /**
-     * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'active_from', type: 'utcdatetime', nullable: true)]
     private $activeFrom;
 
-    /**
-     * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'active_to', type: 'utcdatetime', nullable: true)]
     private $activeTo;
 
-    /**
-     * @ORM\Column(name="executions_limit", type="integer", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'executions_limit', type: 'integer', nullable: true)]
     private $executionsLimit;
 
-    /**
-     * @ORM\Column(name="last_used", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'last_used', type: 'utcdatetime', nullable: true)]
     private $lastUsed;
 
-    /**
-     * @ORM\Column(name="last_ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'last_ipv4', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $lastIpv4;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     private $enabled = true;
 
-    /**
-     * @ORM\Column(name="disable_http_get", type="boolean", nullable=false, options={"default"=0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'disable_http_get', type: 'boolean', nullable: false, options: ['default' => 0])]
     private $disableHttpGet = false;
 
     public function __construct(ActionableSubject $subject) {

@@ -21,57 +21,40 @@ use App\Enums\AuditedEvent;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\AuditEntryRepository")
- * @ORM\Table(name="supla_audit", indexes={
- *     @ORM\Index(name="supla_audit_event_idx", columns={"event"}),
- *     @ORM\Index(name="supla_audit_ipv4_idx", columns={"ipv4"}),
- *     @ORM\Index(name="supla_audit_created_at_idx", columns={"created_at"}),
- *     @ORM\Index(name="supla_audit_int_param", columns={"int_param"})
- * })
- */
+#[ORM\Table(name: 'supla_audit')]
+#[ORM\Index(name: 'supla_audit_event_idx', columns: ['event'])]
+#[ORM\Index(name: 'supla_audit_ipv4_idx', columns: ['ipv4'])]
+#[ORM\Index(name: 'supla_audit_created_at_idx', columns: ['created_at'])]
+#[ORM\Index(name: 'supla_audit_int_param', columns: ['int_param'])]
+#[ORM\Entity(repositoryClass: \App\Repository\AuditEntryRepository::class)]
 class AuditEntry {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="event", type="smallint", options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'event', type: 'smallint', options: ['unsigned' => true])]
     private $event;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="auditEntries")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'auditEntries')]
     private $user;
 
-    /**
-     * @ORM\Column(name="created_at", type="utcdatetime")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'created_at', type: 'utcdatetime')]
     private $createdAt;
 
-    /**
-     * @ORM\Column(name="ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'ipv4', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $ipv4;
 
-    /**
-     * @ORM\Column(name="text_param", type="string", length=255, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'text_param', type: 'string', length: 255, nullable: true)]
     private $textParam;
 
-    /**
-     * @ORM\Column(name="int_param", type="integer", length=255, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'int_param', type: 'integer', length: 255, nullable: true)]
     private $intParam;
 
     public function __construct(\DateTime $createdAt, AuditedEvent $event, $user, $ipv4, $textParam, $intParam) {

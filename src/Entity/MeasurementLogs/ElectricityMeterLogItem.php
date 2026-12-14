@@ -19,91 +19,57 @@ namespace App\Entity\MeasurementLogs;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_em_log")
- */
+#[ORM\Table(name: 'supla_em_log')]
+#[ORM\Entity]
 class ElectricityMeterLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Column(name="phase1_fae", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase1_fae', type: 'bigint', nullable: true)]
     private $phase1_fae;
 
-    /**
-     * @ORM\Column(name="phase1_rae", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase1_rae', type: 'bigint', nullable: true)]
     private $phase1_rae;
 
-    /**
-     * @ORM\Column(name="phase1_fre", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase1_fre', type: 'bigint', nullable: true)]
     private $phase1_fre;
 
-    /**
-     * @ORM\Column(name="phase1_rre", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase1_rre', type: 'bigint', nullable: true)]
     private $phase1_rre;
 
-    /**
-     * @ORM\Column(name="phase2_fae", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase2_fae', type: 'bigint', nullable: true)]
     private $phase2_fae;
 
-    /**
-     * @ORM\Column(name="phase2_rae", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase2_rae', type: 'bigint', nullable: true)]
     private $phase2_rae;
 
-    /**
-     * @ORM\Column(name="phase2_fre", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase2_fre', type: 'bigint', nullable: true)]
     private $phase2_fre;
 
-    /**
-     * @ORM\Column(name="phase2_rre", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase2_rre', type: 'bigint', nullable: true)]
     private $phase2_rre;
 
-    /**
-     * @ORM\Column(name="phase3_fae", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase3_fae', type: 'bigint', nullable: true)]
     private $phase3_fae;
 
-    /**
-     * @ORM\Column(name="phase3_rae", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase3_rae', type: 'bigint', nullable: true)]
     private $phase3_rae;
 
-    /**
-     * @ORM\Column(name="phase3_fre", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase3_fre', type: 'bigint', nullable: true)]
     private $phase3_fre;
 
-    /**
-     * @ORM\Column(name="phase3_rre", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'phase3_rre', type: 'bigint', nullable: true)]
     private $phase3_rre;
 
-    /**
-     * @ORM\Column(name="fae_balanced", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'fae_balanced', type: 'bigint', nullable: true)]
     private $fae_balanced;
 
-    /**
-     * @ORM\Column(name="rae_balanced", type="bigint", nullable=true)
-     */
+    #[ORM\Column(name: 'rae_balanced', type: 'bigint', nullable: true)]
     private $rae_balanced;
 
     public function getChannelId() {

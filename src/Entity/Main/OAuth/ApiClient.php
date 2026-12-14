@@ -26,58 +26,40 @@ use FOS\OAuthServerBundle\Entity\Client;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\ApiClientRepository")
- * @ORM\Table(name="supla_oauth_clients", indexes={
- *     @ORM\Index(name="supla_oauth_clients_random_id_idx", columns={"random_id"}),
- *     @ORM\Index(name="supla_oauth_clients_type_idx", columns={"type"})
- * }, uniqueConstraints={
- *     @ORM\UniqueConstraint(name="supla_oauth_clients_public_client_id_uniq", columns={"public_client_id"})
- * })
- */
+#[ORM\Table(name: 'supla_oauth_clients')]
+#[ORM\Index(name: 'supla_oauth_clients_random_id_idx', columns: ['random_id'])]
+#[ORM\Index(name: 'supla_oauth_clients_type_idx', columns: ['type'])]
+#[ORM\UniqueConstraint(name: 'supla_oauth_clients_public_client_id_uniq', columns: ['public_client_id'])]
+#[ORM\Entity(repositoryClass: \App\Repository\ApiClientRepository::class)]
 class ApiClient extends Client {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     protected $id;
 
-    /**
-     * @ORM\Column(name="type", type="integer")
-     */
+    #[ORM\Column(name: 'type', type: 'integer')]
     protected $type;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\User", inversedBy="apiClients")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\User::class, inversedBy: 'apiClients')]
     private $user;
 
-    /**
-     * @ORM\Column(name="name", type="string", length=255, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'name', type: 'string', length: 255, nullable: true)]
     private $name;
 
-    /**
-     * @ORM\Column(name="description", type="text", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'description', type: 'text', nullable: true)]
     private $description;
 
-    /**
-     * @ORM\Column(name="long_description", type="text", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'long_description', type: 'text', nullable: true)]
     private $longDescription;
 
-    /**
-     * @ORM\Column(name="public_client_id", type="string", nullable=true)
-     */
+    #[ORM\Column(name: 'public_client_id', type: 'string', nullable: true)]
     private $publicClientId = null;
 
     public function __construct() {

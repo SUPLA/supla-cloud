@@ -19,82 +19,52 @@ namespace App\Entity\MeasurementLogs;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_em_voltage_aberration_log")
- */
+#[ORM\Table(name: 'supla_em_voltage_aberration_log')]
+#[ORM\Entity]
 class ElectricityMeterVoltageAberrationLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="phase_no", type="tinyint")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'phase_no', type: 'tinyint')]
     private $phaseNo;
 
-    /**
-     * @ORM\Column(name="count_total", type="integer")
-     */
+    #[ORM\Column(name: 'count_total', type: 'integer')]
     private $countTotal;
 
-    /**
-     * @ORM\Column(name="count_above", type="integer")
-     */
+    #[ORM\Column(name: 'count_above', type: 'integer')]
     private $countAbove;
 
-    /**
-     * @ORM\Column(name="count_below", type="integer")
-     */
+    #[ORM\Column(name: 'count_below', type: 'integer')]
     private $countBelow;
 
-    /**
-     * @ORM\Column(name="sec_above", type="integer")
-     */
+    #[ORM\Column(name: 'sec_above', type: 'integer')]
     private $secAbove;
 
-    /**
-     * @ORM\Column(name="sec_below", type="integer")
-     */
+    #[ORM\Column(name: 'sec_below', type: 'integer')]
     private $secBelow;
 
-    /**
-     * @ORM\Column(name="max_sec_above", type="integer")
-     */
+    #[ORM\Column(name: 'max_sec_above', type: 'integer')]
     private $maxSecAbove;
 
-    /**
-     * @ORM\Column(name="max_sec_below", type="integer")
-     */
+    #[ORM\Column(name: 'max_sec_below', type: 'integer')]
     private $maxSecBelow;
 
-    /**
-     * @ORM\Column(name="min_voltage", type="decimal", precision=7, scale=2)
-     */
+    #[ORM\Column(name: 'min_voltage', type: 'decimal', precision: 7, scale: 2)]
     private $minVoltage;
 
-    /**
-     * @ORM\Column(name="max_voltage", type="decimal", precision=7, scale=2)
-     */
+    #[ORM\Column(name: 'max_voltage', type: 'decimal', precision: 7, scale: 2)]
     private $maxVoltage;
 
-    /**
-     * @ORM\Column(name="avg_voltage", type="decimal", precision=7, scale=2)
-     */
+    #[ORM\Column(name: 'avg_voltage', type: 'decimal', precision: 7, scale: 2)]
     private $avgVoltage;
 
-    /**
-     * @ORM\Column(name="measurement_time_sec", type="integer")
-     */
+    #[ORM\Column(name: 'measurement_time_sec', type: 'integer')]
     private $measurementTimeSec;
 
     public function getChannelId() {

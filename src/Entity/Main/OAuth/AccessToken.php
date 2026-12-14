@@ -28,72 +28,50 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\AccessTokenRepository")
- * @ORM\Table(name="supla_oauth_access_tokens")
- * @ORM\AttributeOverrides({@ORM\AttributeOverride(name="scope", column=@ORM\Column(length=2000))})
- */
+#[ORM\Table(name: 'supla_oauth_access_tokens')]
+#[ORM\Entity(repositoryClass: \App\Repository\AccessTokenRepository::class)]
+#[ORM\AttributeOverrides([new ORM\AttributeOverride(name: 'scope', column: new ORM\Column(length: 2000))])]
 class AccessToken extends BaseAccessToken {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     protected $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="ApiClient")
-     * @ORM\JoinColumn(nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: ApiClient::class)]
     protected ?ClientInterface $client;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\User")
-     * @ORM\JoinColumn(nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\User::class)]
     protected ?UserInterface $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="RefreshToken")
-     * @ORM\JoinColumn(name="issued_with_refresh_token_id", nullable=true, onDelete="SET NULL")
-     */
+    #[ORM\JoinColumn(name: 'issued_with_refresh_token_id', nullable: true, onDelete: 'SET NULL')]
+    #[ORM\ManyToOne(targetEntity: RefreshToken::class)]
     protected $issuedWithRefreshToken;
 
-    /**
-     * @ORM\Column(name="name", type="string", length=100, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'name', type: 'string', length: 100, nullable: true)]
     private $name;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\AccessID")
-     * @ORM\JoinColumn(name="access_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'access_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\AccessID::class)]
     private $accessId;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\OAuth\ApiClientAuthorization")
-     * @ORM\JoinColumn(name="api_client_authorization_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'api_client_authorization_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\OAuth\ApiClientAuthorization::class)]
     private $apiClientAuthorization;
 
-    /**
-     * @ORM\Column(name="issuer_ip", type="ipaddress", nullable=true, options={"unsigned"=true})
-     */
+    #[ORM\Column(name: 'issuer_ip', type: 'ipaddress', nullable: true, options: ['unsigned' => true])]
     private $issuerIp;
 
-    /**
-     * @ORM\Column(name="issuer_browser_string", type="string", length=255, nullable=true)
-     */
+    #[ORM\Column(name: 'issuer_browser_string', type: 'string', length: 255, nullable: true)]
     private $issuerBrowserString;
 
-    /**
-     * @ORM\Column(name="issued_for", type="string", length=255, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'issued_for', type: 'string', length: 255, nullable: true)]
     private $issuedFor;
 
     public function __construct(?Request $request = null) {

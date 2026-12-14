@@ -23,34 +23,28 @@ use FOS\OAuthServerBundle\Entity\AuthCode as BaseAuthCode;
 use FOS\OAuthServerBundle\Model\ClientInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_oauth_auth_codes")
- */
+#[ORM\Table(name: 'supla_oauth_auth_codes')]
+#[ORM\Entity]
 class AuthCode extends BaseAuthCode {
-    /**
-     * @ORM\Id
-     * @ORM\Column(type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     protected $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="ApiClient")
-     * @ORM\JoinColumn(nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: ApiClient::class)]
     protected ?ClientInterface $client;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\User")
-     * @ORM\JoinColumn(nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\User::class)]
     protected ?UserInterface $user;
 
-    /** Nullable for authorization codes issued before PKCE support or without PKCE. @ORM\Column(type="string", length=128, nullable=true) */
+    /** Nullable for authorization codes issued before PKCE support or without PKCE. */
+    #[ORM\Column(type: 'string', length: 128, nullable: true)]
     private ?string $codeChallenge = null;
 
-    /** Nullable for authorization codes issued before PKCE support or without PKCE. @ORM\Column(type="string", length=20, nullable=true) */
+    /** Nullable for authorization codes issued before PKCE support or without PKCE. */
+    #[ORM\Column(type: 'string', length: 20, nullable: true)]
     private ?string $codeChallengeMethod = null;
 
     public function getCodeChallenge(): ?string {

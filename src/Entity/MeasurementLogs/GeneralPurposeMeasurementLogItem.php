@@ -20,46 +20,30 @@ namespace App\Entity\MeasurementLogs;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_gp_measurement_log")
- */
+#[ORM\Table(name: 'supla_gp_measurement_log')]
+#[ORM\Entity]
 class GeneralPurposeMeasurementLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Column(name="open_value", type="float")
-     */
+    #[ORM\Column(name: 'open_value', type: 'float')]
     private $open_value;
 
-    /**
-     * @ORM\Column(name="close_value", type="float")
-     */
+    #[ORM\Column(name: 'close_value', type: 'float')]
     private $close_value;
 
-    /**
-     * @ORM\Column(name="avg_value", type="float")
-     */
+    #[ORM\Column(name: 'avg_value', type: 'float')]
     private $avg_value;
 
-    /**
-     * @ORM\Column(name="max_value", type="float")
-     */
+    #[ORM\Column(name: 'max_value', type: 'float')]
     private $max_value;
 
-    /**
-     * @ORM\Column(name="min_value", type="float")
-     */
+    #[ORM\Column(name: 'min_value', type: 'float')]
     private $min_value;
 
     public function getChannelId(): int {

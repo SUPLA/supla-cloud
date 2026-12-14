@@ -22,69 +22,47 @@ use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\GateClosingRuleRepository")
- * @ORM\Table(name="supla_auto_gate_closing")
- */
+#[ORM\Table(name: 'supla_auto_gate_closing')]
+#[ORM\Entity(repositoryClass: \App\Repository\GateClosingRuleRepository::class)]
 class GateClosingRule {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\OneToOne(targetEntity="IODeviceChannel")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\Id]
+    #[ORM\OneToOne(targetEntity: IODeviceChannel::class)]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="accessids")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'accessids')]
     private $user;
 
-    /**
-     * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_from', type: 'utcdatetime', nullable: true)]
     private $activeFrom;
 
-    /**
-     * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_to', type: 'utcdatetime', nullable: true)]
     private $activeTo;
 
-    /**
-     * @ORM\Column(name="active_hours", type="string", length=768, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_hours', type: 'string', length: 768, nullable: true)]
     private $activeHours;
 
-    /**
-     * @ORM\Column(name="max_time_open", type="integer")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'max_time_open', type: 'integer')]
     private $maxTimeOpen = 0;
 
-    /**
-     * @ORM\Column(name="seconds_open", type="integer", nullable=true)
-     */
+    #[ORM\Column(name: 'seconds_open', type: 'integer', nullable: true)]
     private $secondsOpen;
 
-    /**
-     * @ORM\Column(name="closing_attempt", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'closing_attempt', type: 'utcdatetime', nullable: true)]
     private $closingAttempt;
 
-    /**
-     * @ORM\Column(name="last_seen_open", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'last_seen_open', type: 'utcdatetime', nullable: true)]
     private $lastSeenOpen;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false, options={"default"=0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false, options: ['default' => 0])]
     private $enabled = false;
 
     private $activeNow;

@@ -62,21 +62,21 @@ doctrine:
         mappings:
           FOSOAuthServerBundle: ~
           Main:
-            type: annotation
+            type: attribute
             dir: '%kernel.project_dir%/src/Entity/Main'
             prefix: 'App\Entity\Main'
       logs_mariadb:
         connection: logs_mariadb
         mappings:
           MeasurementLogs:
-            type: annotation
+            type: attribute
             dir: '%kernel.project_dir%/src/Entity/MeasurementLogs'
             prefix: 'App\Entity\MeasurementLogs'
       logs_tsdb:
         connection: logs_tsdb
         mappings:
           MeasurementLogs:
-            type: annotation
+            type: attribute
             dir: '%kernel.project_dir%/src/Entity/MeasurementLogs'
             prefix: 'App\Entity\MeasurementLogs'
 

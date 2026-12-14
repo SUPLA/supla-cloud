@@ -23,79 +23,54 @@ use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_scheduled_executions", indexes={
- *     @ORM\Index(name="result_idx", columns={"result"}),
- *     @ORM\Index(name="result_timestamp_idx", columns={"result_timestamp"}),
- *     @ORM\Index(name="planned_timestamp_idx", columns={"planned_timestamp"}),
- *     @ORM\Index(name="retry_timestamp_idx", columns={"retry_timestamp"}),
- *     @ORM\Index(name="fetched_timestamp_idx", columns={"fetched_timestamp"}),
- *     @ORM\Index(name="consumed_idx", columns={"consumed"})
- * })
- */
+#[ORM\Table(name: 'supla_scheduled_executions')]
+#[ORM\Index(name: 'result_idx', columns: ['result'])]
+#[ORM\Index(name: 'result_timestamp_idx', columns: ['result_timestamp'])]
+#[ORM\Index(name: 'planned_timestamp_idx', columns: ['planned_timestamp'])]
+#[ORM\Index(name: 'retry_timestamp_idx', columns: ['retry_timestamp'])]
+#[ORM\Index(name: 'fetched_timestamp_idx', columns: ['fetched_timestamp'])]
+#[ORM\Index(name: 'consumed_idx', columns: ['consumed'])]
+#[ORM\Entity]
 class ScheduledExecution {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Schedule")
-     * @ORM\JoinColumn(name="schedule_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'schedule_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Schedule::class)]
     private $schedule;
 
-    /**
-     * @ORM\Column(name="action", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'action', type: 'integer', nullable: false)]
     private $action;
 
-    /**
-     * @ORM\Column(name="action_param", type="string", nullable=true, length=255)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'action_param', type: 'string', nullable: true, length: 255)]
     private $actionParam;
 
-    /**
-     * @ORM\Column(name="planned_timestamp", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'planned_timestamp', type: 'utcdatetime', nullable: true)]
     private $plannedTimestamp;
 
-    /**
-     * @ORM\Column(name="fetched_timestamp", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'fetched_timestamp', type: 'utcdatetime', nullable: true)]
     private $fetchedTimestamp;
 
-    /**
-     * @ORM\Column(name="retry_timestamp", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'retry_timestamp', type: 'utcdatetime', nullable: true)]
     private $retryTimestamp;
 
-    /**
-     * @ORM\Column(name="retry_count", type="integer", nullable=true)
-     */
+    #[ORM\Column(name: 'retry_count', type: 'integer', nullable: true)]
     private $retryCount;
 
-    /**
-     * @ORM\Column(name="result_timestamp", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'result_timestamp', type: 'utcdatetime', nullable: true)]
     private $resultTimestamp;
 
-    /**
-     * @ORM\Column(name="consumed", type="boolean", nullable=false)
-     */
+    #[ORM\Column(name: 'consumed', type: 'boolean', nullable: false)]
     private $consumed = false;
 
-    /**
-     * @ORM\Column(name="result", type="integer", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'result', type: 'integer', nullable: true)]
     private $result;
 
     public function __construct(

@@ -25,50 +25,36 @@ use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\Mapping\UniqueConstraint;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\ApiClientAuthorizationRepository")
- * @ORM\Table(name="supla_oauth_client_authorizations",
- *     uniqueConstraints={@UniqueConstraint(name="UNIQUE_USER_CLIENT", columns={"user_id", "client_id"})})
- */
+#[ORM\Table(name: 'supla_oauth_client_authorizations')]
+#[\Doctrine\ORM\Mapping\UniqueConstraint(name: 'UNIQUE_USER_CLIENT', columns: ['user_id', 'client_id'])]
+#[ORM\Entity(repositoryClass: \App\Repository\ApiClientAuthorizationRepository::class)]
 class ApiClientAuthorization {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     protected $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="App\Entity\Main\User", inversedBy="apiClientAuthorizations")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: \App\Entity\Main\User::class, inversedBy: 'apiClientAuthorizations')]
     private $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="ApiClient")
-     * @ORM\JoinColumn(name="client_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     */
     #[Groups(['client'])]
+    #[ORM\JoinColumn(name: 'client_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: ApiClient::class)]
     private $apiClient;
 
-    /**
-     * @ORM\Column(name="scope", type="string", length=2000, nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'scope', type: 'string', length: 2000, nullable: false)]
     private $scope;
 
-    /**
-     * @ORM\Column(name="mqtt_broker_auth_password", type="string", length=128, nullable=true)
-     */
+    #[ORM\Column(name: 'mqtt_broker_auth_password', type: 'string', length: 128, nullable: true)]
     private $mqttBrokerAuthPassword;
 
-    /**
-     * @ORM\Column(name="authorization_date", type="utcdatetime")
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'authorization_date', type: 'utcdatetime')]
     private $authorizationDate;
 
     public function getId(): int {

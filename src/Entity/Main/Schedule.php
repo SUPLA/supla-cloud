@@ -31,97 +31,68 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\ScheduleRepository")
- * @ORM\Table(name="supla_schedule", indexes={
- *     @ORM\Index(name="next_calculation_date_idx", columns={"next_calculation_date"}),
- *     @ORM\Index(name="enabled_idx", columns={"enabled"}),
- *     @ORM\Index(name="date_start_idx", columns={"date_start"})
- * })
- */
+#[ORM\Table(name: 'supla_schedule')]
+#[ORM\Index(name: 'next_calculation_date_idx', columns: ['next_calculation_date'])]
+#[ORM\Index(name: 'enabled_idx', columns: ['enabled'])]
+#[ORM\Index(name: 'date_start_idx', columns: ['date_start'])]
+#[ORM\Entity(repositoryClass: \App\Repository\ScheduleRepository::class)]
 class Schedule implements HasSubject, ActionableSubject {
     use BelongsToUser;
     use HasSubjectTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="schedules")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'schedules')]
     private $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannel", inversedBy="schedules")
-     * @ORM\JoinColumn(name="channel_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
     #[Groups(['channel', 'iodevice', 'location'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'channel_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannel::class, inversedBy: 'schedules')]
     private $channel;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="IODeviceChannelGroup", inversedBy="schedules")
-     * @ORM\JoinColumn(name="channel_group_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'channel_group_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: IODeviceChannelGroup::class, inversedBy: 'schedules')]
     private $channelGroup;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Scene", inversedBy="schedules")
-     * @ORM\JoinColumn(name="scene_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'scene_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Scene::class, inversedBy: 'schedules')]
     private $scene;
 
-    /**
-     * @ORM\Column(name="config", type="string", nullable=true, length=2048)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'config', type: 'string', nullable: true, length: 2048)]
     private $config;
 
-    /**
-     * @ORM\Column(name="mode", type="string", length=15, nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'mode', type: 'string', length: 15, nullable: false)]
     private $mode;
 
-    /**
-     * @ORM\Column(name="date_start", type="utcdatetime", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'date_start', type: 'utcdatetime', nullable: false)]
     private $dateStart;
 
-    /**
-     * @ORM\Column(name="date_end", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'date_end', type: 'utcdatetime', nullable: true)]
     private $dateEnd;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     protected $enabled = false;
 
-    /**
-     * @ORM\Column(name="next_calculation_date", type="utcdatetime", nullable=true)
-     */
+    #[ORM\Column(name: 'next_calculation_date', type: 'utcdatetime', nullable: true)]
     private $nextCalculationDate;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="retry", type="boolean", nullable=false, options={"default" : 1})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'retry', type: 'boolean', nullable: false, options: ['default' => 1])]
     protected $retry = true;
 
     public function __construct(?User $user = null, array $data = []) {

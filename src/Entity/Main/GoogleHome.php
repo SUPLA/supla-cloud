@@ -20,34 +20,24 @@ namespace App\Entity\Main;
 use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\GoogleHomeRepository")
- * @ORM\Table(name="supla_google_home")
- */
+#[ORM\Table(name: 'supla_google_home')]
+#[ORM\Entity(repositoryClass: \App\Repository\GoogleHomeRepository::class)]
 class GoogleHome {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\OneToOne(targetEntity="User")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, unique=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, unique: true, onDelete: 'CASCADE')]
+    #[ORM\OneToOne(targetEntity: User::class)]
     private $user;
 
-    /**
-     * @ORM\Column(name="reg_date", type="utcdatetime")
-     */
+    #[ORM\Column(name: 'reg_date', type: 'utcdatetime')]
     private $regDate;
 
-    /**
-     * @ORM\Column(name="access_token", type="string", length=255, nullable=true)
-     */
+    #[ORM\Column(name: 'access_token', type: 'string', length: 255, nullable: true)]
     private $accessToken;
 
     public function __construct(User $user) {

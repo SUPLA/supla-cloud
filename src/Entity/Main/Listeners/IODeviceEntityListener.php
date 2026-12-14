@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 class IODeviceEntityListener {
     use SuplaServerAware;
 
-    /** @ORM\PostUpdate */
+    #[ORM\PostUpdate]
     public function postUpdate(IODevice $device, LifecycleEventArgs $args) {
         $changeArray = $args->getEntityManager()->getUnitOfWork()->getEntityChangeSet($args->getObject());
         if (isset($changeArray['userConfig'])) {

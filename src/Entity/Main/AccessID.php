@@ -27,83 +27,59 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\AccessIdRepository")
- * @ORM\Table(name="supla_accessid")
- */
+#[ORM\Table(name: 'supla_accessid')]
+#[ORM\Entity(repositoryClass: \App\Repository\AccessIdRepository::class)]
 class AccessID implements HasRelationsCount {
     use BelongsToUser;
     use HasRelationsCountTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="password", type="string", length=32, nullable=false)
-     */
     #[Groups(['password'])]
+    #[ORM\Column(name: 'password', type: 'string', length: 32, nullable: false)]
     private $password;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 100, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean",  nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     private $enabled;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="accessids")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'accessids')]
     private $user;
 
-    /**
-     * @ORM\ManyToMany(targetEntity="Location", mappedBy="accessIds", cascade={"persist"})
-     */
     #[Groups(['accessId.locations'])]
     #[MaxDepth(1)]
+    #[ORM\ManyToMany(targetEntity: Location::class, mappedBy: 'accessIds', cascade: ['persist'])]
     private $locations;
 
-    /**
-     * @ORM\ManyToMany(targetEntity="PushNotification", mappedBy="accessIds", cascade={"persist"})
-     */
     #[Groups(['accessId.notifications'])]
     #[MaxDepth(1)]
+    #[ORM\ManyToMany(targetEntity: PushNotification::class, mappedBy: 'accessIds', cascade: ['persist'])]
     private $pushNotifications;
 
-    /**
-     * @ORM\OneToMany(targetEntity="ClientApp", mappedBy="accessId")
-     **/
     #[Groups(['accessId.clientApps'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: ClientApp::class, mappedBy: 'accessId')]
     private $clientApps;
 
-    /**
-     * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_from', type: 'utcdatetime', nullable: true)]
     private $activeFrom;
 
-    /**
-     * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_to', type: 'utcdatetime', nullable: true)]
     private $activeTo;
 
-    /**
-     * @ORM\Column(name="active_hours", type="string", length=768, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'active_hours', type: 'string', length: 768, nullable: true)]
     private $activeHours;
 
     private $activeNow;

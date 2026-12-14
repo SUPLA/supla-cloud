@@ -21,50 +21,34 @@ use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\AmazonAlexaRepository")
- * @ORM\Table(name="supla_amazon_alexa")
- */
+#[ORM\Table(name: 'supla_amazon_alexa')]
+#[ORM\Entity(repositoryClass: \App\Repository\AmazonAlexaRepository::class)]
 class AmazonAlexa {
     use BelongsToUser;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\OneToOne(targetEntity="User")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false, unique=true, onDelete="CASCADE")
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, unique: true, onDelete: 'CASCADE')]
+    #[ORM\OneToOne(targetEntity: User::class)]
     private $user;
 
-    /**
-     * @ORM\Column(name="reg_date", type="utcdatetime")
-     */
+    #[ORM\Column(name: 'reg_date', type: 'utcdatetime')]
     private $regDate;
 
-    /**
-     * @ORM\Column(name="access_token", type="string", length=1024, nullable=false)
-     */
+    #[ORM\Column(name: 'access_token', type: 'string', length: 1024, nullable: false)]
     private $accessToken;
 
-    /**
-     * @ORM\Column(name="expires_at", type="utcdatetime", nullable=false)
-     */
+    #[ORM\Column(name: 'expires_at', type: 'utcdatetime', nullable: false)]
     private $expiresAt;
 
-    /**
-     * @ORM\Column(name="refresh_token", type="string", length=1024, nullable=false)
-     */
+    #[ORM\Column(name: 'refresh_token', type: 'string', length: 1024, nullable: false)]
     private $refreshToken;
 
-    /**
-     * @ORM\Column(name="region", type="string", length=5, nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'region', type: 'string', length: 5, nullable: true)]
     private $region;
 
     public function __construct(User $user) {

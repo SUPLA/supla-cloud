@@ -27,88 +27,63 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\LocationRepository")
- * @ORM\Table(name="supla_location")
- */
+#[ORM\Table(name: 'supla_location')]
+#[ORM\Entity(repositoryClass: \App\Repository\LocationRepository::class)]
 class Location implements HasRelationsCount {
     use BelongsToUser;
     use HasRelationsCountTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="password", type="string", length=32, nullable=false)
-     */
     #[Groups(['password'])]
+    #[ORM\Column(name: 'password', type: 'string', length: 32, nullable: false)]
     private $password;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 100, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'enabled', type: 'boolean', nullable: false)]
     private $enabled;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="locations")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'locations')]
     private $user;
 
-    /**
-     * @ORM\ManyToMany(targetEntity="AccessID", inversedBy="locations", cascade={"persist"})
-     * @ORM\JoinTable(name="supla_rel_aidloc",
-     * joinColumns={@ORM\JoinColumn(name="location_id", referencedColumnName="id")},
-     * inverseJoinColumns={@ORM\JoinColumn(name="access_id", referencedColumnName="id")}
-     * )
-     */
     #[Groups(['location.accessids'])]
     #[MaxDepth(1)]
+    #[ORM\JoinTable(name: 'supla_rel_aidloc')]
+    #[ORM\JoinColumn(name: 'location_id', referencedColumnName: 'id')]
+    #[ORM\InverseJoinColumn(name: 'access_id', referencedColumnName: 'id')]
+    #[ORM\ManyToMany(targetEntity: AccessID::class, inversedBy: 'locations', cascade: ['persist'])]
     private $accessIds;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODevice", mappedBy="location")
-     */
     #[Groups(['location.iodevices'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: IODevice::class, mappedBy: 'location')]
     private $ioDevices;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODeviceChannelGroup", mappedBy="location")
-     */
     #[Groups(['location.channelGroups'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: IODeviceChannelGroup::class, mappedBy: 'location')]
     private $channelGroups;
 
-    /**
-     * @ORM\OneToMany(targetEntity="Scene", mappedBy="location")
-     */
     #[Groups(['scenes'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: Scene::class, mappedBy: 'location')]
     private $scenes;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODeviceChannel", mappedBy="location")
-     */
     #[Groups(['location.channels'])]
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: IODeviceChannel::class, mappedBy: 'location')]
     private $channels;
 
-    /**
-     * @ORM\OneToMany(targetEntity="IODevice", mappedBy="originalLocation")
-     */
+    #[ORM\OneToMany(targetEntity: IODevice::class, mappedBy: 'originalLocation')]
     private $ioDevices_ol;
 
     /**

@@ -33,101 +33,82 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\ChannelGroupRepository")
- * @ORM\Table(name="supla_dev_channel_group")
- */
+#[ORM\Table(name: 'supla_dev_channel_group')]
+#[ORM\Entity(repositoryClass: \App\Repository\ChannelGroupRepository::class)]
 class IODeviceChannelGroup implements ActionableSubject, HasLocation, HasRelationsCount, HasIcon {
     use BelongsToUser;
     use HasRelationsCountTrait;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
     #[Groups(['basic'])]
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="User", inversedBy="channelGroups")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id", nullable=false)
-     */
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'channelGroups')]
     private $user;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="Location", inversedBy="channelGroups")
-     * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=false)
-     */
     #[Groups(['channelGroup.location'])]
     #[MaxDepth(1)]
+    #[ORM\JoinColumn(name: 'location_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: Location::class, inversedBy: 'channelGroups')]
     private $location;
 
     /**
-     * @ORM\ManyToMany(targetEntity="IODeviceChannel", inversedBy="channelGroups", cascade={"persist"})
-     * @ORM\JoinTable(name="supla_rel_cg", joinColumns={@ORM\JoinColumn(name="group_id", referencedColumnName="id")},
-     * inverseJoinColumns={@ORM\JoinColumn(name="channel_id", referencedColumnName="id")} )
      * @var Collection|IODeviceChannel[]
      */
     #[Groups(['channelGroup.channels'])]
     #[MaxDepth(1)]
+    #[ORM\JoinTable(name: 'supla_rel_cg')]
+    #[ORM\JoinColumn(name: 'group_id', referencedColumnName: 'id')]
+    #[ORM\InverseJoinColumn(name: 'channel_id', referencedColumnName: 'id')]
+    #[ORM\ManyToMany(targetEntity: IODeviceChannel::class, inversedBy: 'channelGroups', cascade: ['persist'])]
     private $channels;
 
-    /**
-     * @ORM\Column(name="hidden", type="boolean", nullable=false, options={"default"=0})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'hidden', type: 'boolean', nullable: false, options: ['default' => 0])]
     private $hidden = false;
 
-    /**
-     * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'caption', type: 'string', length: 255, nullable: true, options: ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'])]
     private $caption;
 
-    /**
-     * @ORM\Column(name="func", type="integer", nullable=false)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'func', type: 'integer', nullable: false)]
     private $function;
 
-    /**
-     * @ORM\ManyToOne(targetEntity="UserIcon", inversedBy="channelGroups")
-     * @ORM\JoinColumn(name="user_icon_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     */
     #[MaxDepth(1)]
     #[Groups(['channelGroup.userIcon'])]
+    #[ORM\JoinColumn(name: 'user_icon_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    #[ORM\ManyToOne(targetEntity: UserIcon::class, inversedBy: 'channelGroups')]
     private $userIcon;
 
-    /**
-     * @ORM\Column(name="alt_icon", type="integer", nullable=true)
-     */
     #[Groups(['basic'])]
+    #[ORM\Column(name: 'alt_icon', type: 'integer', nullable: true)]
     private $altIcon = 0;
 
-    /**
-     * @ORM\OneToMany(targetEntity="DirectLink", mappedBy="channelGroup")
-     */
+    #[ORM\OneToMany(targetEntity: DirectLink::class, mappedBy: 'channelGroup')]
     private $directLinks;
 
     /**
      * @var Schedule[]
-     * @ORM\OneToMany(targetEntity="Schedule", mappedBy="channelGroup", cascade={"remove"})
      */
+    #[ORM\OneToMany(targetEntity: Schedule::class, mappedBy: 'channelGroup', cascade: ['remove'])]
     private $schedules;
 
     /**
      * @var SceneOperation[]
-     * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="channelGroup", cascade={"remove"})
      */
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: SceneOperation::class, mappedBy: 'channelGroup', cascade: ['remove'])]
     private $sceneOperations;
 
     /**
      * @var ValueBasedTrigger[]
-     * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="channelGroup", cascade={"remove"})
      */
     #[MaxDepth(1)]
+    #[ORM\OneToMany(targetEntity: ValueBasedTrigger::class, mappedBy: 'channelGroup', cascade: ['remove'])]
     private $reactions;
 
     /** @param IODeviceChannel[] $channels */

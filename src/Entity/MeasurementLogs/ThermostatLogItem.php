@@ -19,36 +19,24 @@ namespace App\Entity\MeasurementLogs;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity
- * @ORM\Table(name="supla_thermostat_log")
- */
+#[ORM\Table(name: 'supla_thermostat_log')]
+#[ORM\Entity]
 class ThermostatLogItem {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="channel_id", type="integer")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'channel_id', type: 'integer')]
     private $channel_id;
 
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="date", type="stringdatetime")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'date', type: 'stringdatetime')]
     private $date;
 
-    /**
-     * @ORM\Column(name="`on`", type="boolean", nullable=false)
-     */
+    #[ORM\Column(name: '`on`', type: 'boolean', nullable: false)]
     private $on = false;
 
-    /**
-     * @ORM\Column(name="measured_temperature", type="decimal", precision=5, scale=2)
-     */
+    #[ORM\Column(name: 'measured_temperature', type: 'decimal', precision: 5, scale: 2)]
     private $measuredTemperature;
 
-    /**
-     * @ORM\Column(name="preset_temperature", type="decimal", precision=5, scale=2)
-     */
+    #[ORM\Column(name: 'preset_temperature', type: 'decimal', precision: 5, scale: 2)]
     private $presetTemperature;
 
     public function getChannelId() {

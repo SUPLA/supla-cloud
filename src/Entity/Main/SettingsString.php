@@ -19,26 +19,18 @@ namespace App\Entity\Main;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\SettingsStringRepository")
- * @ORM\Table(name="supla_settings_string")
- */
+#[ORM\Table(name: 'supla_settings_string')]
+#[ORM\Entity(repositoryClass: \App\Repository\SettingsStringRepository::class)]
 class SettingsString {
-    /**
-     * @ORM\Id
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Id]
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @ORM\Column(name="name", type="string", length=50, unique=true)
-     */
+    #[ORM\Column(name: 'name', type: 'string', length: 50, unique: true)]
     private $name;
 
-    /**
-     * @ORM\Column(name="value", type="string", length=1024)
-     */
+    #[ORM\Column(name: 'value', type: 'string', length: 1024)]
     private $value;
 
     public function __construct(string $name, string $value) {
