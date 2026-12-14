@@ -1,26 +1,22 @@
 <?php
-namespace App\ParamConverter;
+namespace App\Serialization\RequestFiller;
 
 use App\Entity\Main\Location;
 use App\Model\CurrentUserAware;
 use App\Repository\AccessIdRepository;
 use Assert\Assertion;
 
-class LocationParamConverter extends AbstractBodyParamConverter {
+class LocationRequestFiller extends AbstractRequestFiller {
     use CurrentUserAware;
 
     /** @var AccessIdRepository */
     private $accessIdRepository;
 
-    public function getConvertedClass(): string {
-        return Location::class;
-    }
-
     public function __construct(AccessIdRepository $accessIdRepository) {
         $this->accessIdRepository = $accessIdRepository;
     }
 
-    public function convert(array $requestData) {
+    public function fillFromData(array $requestData, $entity = null) {
         $location = new Location();
         $user = $this->getCurrentUserOrThrow();
         $location->setEnabled(boolval($requestData['enabled'] ?? false));

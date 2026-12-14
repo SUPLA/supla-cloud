@@ -28,6 +28,7 @@ use App\EventListener\UnavailableInMaintenance;
 use App\Model\TimeProvider;
 use App\Model\Transactional;
 use App\Repository\AccessTokenRepository;
+use App\Serialization\RequestFiller\ApiClientRequestFiller;
 use App\Supla\SuplaAutodiscover;
 use App\Supla\SuplaServerAware;
 use Assert\Assertion;
@@ -207,7 +208,8 @@ class OAuthController extends RestController {
      */
     #[Route('/oauth-clients', methods: ['POST'])]
     #[UnavailableInMaintenance]
-    public function postOAuthClientsAction(ApiClient $newClient, Request $request) {
+    public function postOAuthClientsAction(ApiClientRequestFiller $filler, Request $request) {
+        $newClient = $filler->fillFromRequest($request);
         $user = $this->getUser();
         Assertion::false($user->isLimitOAuthClientExceeded(), 'OAuth clients limit has been exceeded');
         $newClient->setAllowedGrantTypes([OAuth2::GRANT_TYPE_AUTH_CODE, OAuth2::GRANT_TYPE_REFRESH_TOKEN]);
@@ -221,7 +223,12 @@ class OAuthController extends RestController {
      */
     #[Route('/oauth-clients/{client}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
-    public function putOAuthClientAction(ApiClient $client, ApiClient $updatedClient, Request $request) {
+    public function putOAuthClientAction(
+        ApiClient $client,
+        ApiClientRequestFiller $filler,
+        Request $request
+    ) {
+        $updatedClient = $filler->fillFromRequest($request);
         $client->setName($updatedClient->getName());
         $client->setDescription($updatedClient->getDescription());
         $client->setRedirectUris($updatedClient->getRedirectUris());

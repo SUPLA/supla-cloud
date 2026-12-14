@@ -15,28 +15,24 @@
  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
 
-namespace App\ParamConverter;
+namespace App\Serialization\RequestFiller;
 
 use App\Entity\Main\AmazonAlexa;
 use App\Model\CurrentUserAware;
 use App\Repository\AmazonAlexaRepository;
 use Assert\Assertion;
 
-class AmazonAlexaParamConverter extends AbstractBodyParamConverter {
+class AmazonAlexaRequestFiller extends AbstractRequestFiller {
     use CurrentUserAware;
 
     /** @var AmazonAlexaRepository */
     private $amazonAlexaRepository;
 
-    public function getConvertedClass(): string {
-        return AmazonAlexa::class;
-    }
-
     public function __construct(AmazonAlexaRepository $amazonAlexaRepository) {
         $this->amazonAlexaRepository = $amazonAlexaRepository;
     }
 
-    public function convert(array $requestData) {
+    public function fillFromData(array $requestData, $entity = null) {
         $aegc = new AmazonAlexa($this->getCurrentUserOrThrow());
 
         $accessToken = $requestData['aeg_access_token'] ?? '';

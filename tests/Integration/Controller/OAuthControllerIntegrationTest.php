@@ -227,6 +227,25 @@ class OAuthControllerIntegrationTest extends IntegrationTestCase {
         $this->assertArrayHasKey('secret', $content);
     }
 
+    #[Depends('testCreatingOAuthApp')]
+    public function testUpdatingOAuthAppUsesRouteEntityAndRequestBody(array $content): void {
+        $client = $this->createAuthenticatedClient();
+        $data = [
+            'name' => 'Updated OAuth App',
+            'description' => 'Updated description',
+            'redirectUris' => ['https://example.com/callback'],
+        ];
+        $client->apiRequest('PUT', '/api/oauth-clients/' . $content['id'], $data);
+        $this->assertStatusCode(200, $client->getResponse());
+        $updated = $client->getResponseBody();
+        $this->assertSame($content['id'], $updated['id']);
+        $this->assertSame($data['name'], $updated['name']);
+        $this->assertSame($data['redirectUris'], $updated['redirectUris']);
+
+        $client->apiRequest('PUT', '/api/oauth-clients/999999999', $data);
+        $this->assertStatusCode(404, $client->getResponse());
+    }
+
     public function testLogout() {
         $client = self::createClient([], ['HTTPS' => true]);
         $client->request('POST', '/api/webapp-tokens', [

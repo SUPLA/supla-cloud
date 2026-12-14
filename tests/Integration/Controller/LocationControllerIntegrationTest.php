@@ -146,6 +146,23 @@ class LocationControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStringContainsString('Location #', $content['caption']);
     }
 
+    public function testUpdatingLocationUsesRouteEntityAndRequestBody(): void {
+        $location = $this->createLocation($this->user);
+        $id = $location->getId();
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('PUT', '/api/locations/' . $id, [
+            'caption' => 'Updated location',
+            'enabled' => true,
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame($id, $client->getResponseBody()['id']);
+        $this->assertSame('Updated location', $client->getResponseBody()['caption']);
+        $this->assertTrue($client->getResponseBody()['enabled']);
+
+        $client->apiRequestV24('PUT', '/api/locations/999999999', ['caption' => 'Not created']);
+        $this->assertStatusCode(404, $client->getResponse());
+    }
+
     public function testLocationAccessChecksOwnershipScopeAndAccessId(): void {
         $allowed = $this->location;
         $excluded = $this->createLocation($this->user);
@@ -178,6 +195,8 @@ class LocationControllerIntegrationTest extends IntegrationTestCase {
         $client->apiRequestV24('GET', '/api/locations/' . $foreign->getId());
         $this->assertStatusCode(403, $client->getResponse());
         $client->apiRequestV24('PUT', '/api/locations/' . $allowed->getId(), ['caption' => 'Denied']);
+        $this->assertStatusCode(403, $client->getResponse());
+        $client->apiRequestV24('PUT', '/api/locations/' . $allowed->getId(), ['caption' => str_repeat('x', 101)]);
         $this->assertStatusCode(403, $client->getResponse());
         $client->apiRequestV24('GET', '/api/locations/999999999');
         $this->assertStatusCode(404, $client->getResponse());

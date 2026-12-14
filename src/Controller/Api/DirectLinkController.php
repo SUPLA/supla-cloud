@@ -29,6 +29,7 @@ use App\EventListener\UnavailableInMaintenance;
 use App\Model\ApiVersions;
 use App\Model\Transactional;
 use App\Repository\AuditEntryRepository;
+use App\Serialization\RequestFiller\DirectLinkRequestFiller;
 use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -204,10 +205,11 @@ class DirectLinkController extends RestController {
     #[UnavailableInMaintenance]
     public function postDirectLinkAction(
         Request $request,
-        DirectLink $directLink,
+        DirectLinkRequestFiller $filler,
         TranslatorInterface $translator,
         PasswordHasherFactoryInterface $passwordHasherFactory
     ) {
+        $directLink = $filler->fillFromRequest($request);
         $user = $this->getUser();
         if (!$directLink->getCaption()) {
             $caption = $translator->trans('Direct link', [], null, $user->getLocale());
@@ -230,7 +232,12 @@ class DirectLinkController extends RestController {
      */
     #[Route('/direct-links/{directLink}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
-    public function putDirectLinkAction(DirectLink $directLink, DirectLink $updated, Request $request) {
+    public function putDirectLinkAction(
+        DirectLink $directLink,
+        DirectLinkRequestFiller $filler,
+        Request $request
+    ) {
+        $updated = $filler->fillFromRequest($request);
         $directLink = $this->transactional(function (EntityManagerInterface $em) use ($directLink, $updated) {
             $directLink->setCaption($updated->getCaption());
             $directLink->setAllowedActions($updated->getAllowedActions());

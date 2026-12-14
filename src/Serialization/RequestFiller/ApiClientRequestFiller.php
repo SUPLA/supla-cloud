@@ -1,16 +1,12 @@
 <?php
-namespace App\ParamConverter;
+namespace App\Serialization\RequestFiller;
 
 use App\Entity\Main\OAuth\ApiClient;
 use App\Exception\ApiExceptionWithDetails;
 use Assert\Assertion;
 
-class ApiClientParamConverter extends AbstractBodyParamConverter {
-    public function getConvertedClass(): string {
-        return ApiClient::class;
-    }
-
-    public function convert(array $requestData) {
+class ApiClientRequestFiller extends AbstractRequestFiller {
+    public function fillFromData(array $requestData, $entity = null) {
         $app = new ApiClient();
         $app->setName($requestData['name'] ?? '');
         Assertion::notBlank($app->getName(), 'Application name cannot be blank.'); // i18n
