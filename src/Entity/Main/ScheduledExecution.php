@@ -21,7 +21,7 @@ use App\Enums\ChannelFunctionAction;
 use App\Enums\ScheduleActionExecutionResult;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity
@@ -50,20 +50,20 @@ class ScheduledExecution {
 
     /**
      * @ORM\Column(name="action", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $action;
 
     /**
      * @ORM\Column(name="action_param", type="string", nullable=true, length=255)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $actionParam;
 
     /**
      * @ORM\Column(name="planned_timestamp", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $plannedTimestamp;
 
     /**
@@ -83,8 +83,8 @@ class ScheduledExecution {
 
     /**
      * @ORM\Column(name="result_timestamp", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $resultTimestamp;
 
     /**
@@ -94,8 +94,8 @@ class ScheduledExecution {
 
     /**
      * @ORM\Column(name="result", type="integer", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $result;
 
     public function __construct(
@@ -120,9 +120,7 @@ class ScheduledExecution {
         return $this->resultTimestamp;
     }
 
-    /**
-     * @Groups({"basic"})
-     */
+    #[Groups(['basic'])]
     public function isFailed(): bool {
         return !$this->getResult()->isSuccessful();
     }

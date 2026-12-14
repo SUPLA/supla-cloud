@@ -19,7 +19,7 @@ namespace App\Entity\Main;
 
 use App\Entity\BelongsToUser;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\AmazonAlexaRepository")
@@ -63,8 +63,8 @@ class AmazonAlexa {
 
     /**
      * @ORM\Column(name="region", type="string", length=5, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $region;
 
     public function __construct(User $user) {

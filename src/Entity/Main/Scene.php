@@ -37,8 +37,8 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\SceneRepository")
@@ -54,8 +54,8 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -67,27 +67,27 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
     /**
      * @ORM\ManyToOne(targetEntity="Location", inversedBy="scenes")
      * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=false)
-     * @Groups({"scene.location"})
-     * @MaxDepth(1)
      */
+    #[Groups(['scene.location'])]
+    #[MaxDepth(1)]
     private $location;
 
     /**
      * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled = true;
 
     /**
      * @ORM\Column(name="hidden", type="boolean", nullable=false, options={"default"=0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $hidden = false;
 
     /** @ORM\Column(name="user_config", type="string", length=2048, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"}) */
@@ -95,14 +95,14 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
 
     /**
      * @ORM\Column(name="estimated_execution_time", type="integer", nullable=false, options={"default": 0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $estimatedExecutionTime = 0;
 
     /**
      * @ORM\Column(name="alt_icon", type="tinyint", nullable=false, options={"unsigned"=true, "default": 0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $altIcon = 0;
 
     /**
@@ -113,17 +113,17 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
 
     /**
      * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="owningScene", cascade={"persist"})
-     * @Groups({"scene.operations"})
-     * @MaxDepth(1)
      * @var Collection|SceneOperation[]
      */
+    #[Groups(['scene.operations'])]
+    #[MaxDepth(1)]
     private $operations;
 
     /**
      * @var SceneOperation[]
      * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="scene", cascade={"remove"})
-     * @MaxDepth(1)
      */
+    #[MaxDepth(1)]
     private $sceneOperations;
 
     /**
@@ -140,32 +140,32 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
     /**
      * @var ValueBasedTrigger[]
      * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="scene", cascade={"remove"})
-     * @MaxDepth(1)
      */
+    #[MaxDepth(1)]
     private $reactions;
 
     /**
      * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeFrom;
 
     /**
      * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeTo;
 
     /**
      * @ORM\Column(name="active_hours", type="string", length=768, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeHours;
 
     /**
      * @ORM\Column(name="activity_conditions", type="string", length=1024, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activityConditions;
 
     private $commandExecutionsCount = 0;
@@ -186,15 +186,15 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
         return !$this->id;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getOwnSubjectType(): string {
         return ActionableSubjectType::SCENE;
     }
 
     /**
-     * @Groups({"basic"})
      * @return ChannelFunctionAction[]
      */
+    #[Groups(['basic'])]
     public function getPossibleActions(): array {
         return $this->getFunction()->getDefaultPossibleActions();
     }
@@ -291,7 +291,7 @@ class Scene implements HasLocation, ActionableSubject, HasRelationsCount, HasUse
         return $this->sceneOperations;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getFunction(): ChannelFunction {
         return ChannelFunction::SCENE();
     }

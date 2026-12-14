@@ -24,8 +24,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\LocationRepository")
@@ -39,26 +39,26 @@ class Location implements HasRelationsCount {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
      * @ORM\Column(name="password", type="string", length=32, nullable=false)
-     * @Groups({"password"})
      */
+    #[Groups(['password'])]
     private $password;
 
     /**
      * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
      * @ORM\Column(name="enabled", type="boolean", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled;
 
     /**
@@ -73,37 +73,37 @@ class Location implements HasRelationsCount {
      * joinColumns={@ORM\JoinColumn(name="location_id", referencedColumnName="id")},
      * inverseJoinColumns={@ORM\JoinColumn(name="access_id", referencedColumnName="id")}
      * )
-     * @Groups({"location.accessids"})
-     * @MaxDepth(1)
      */
+    #[Groups(['location.accessids'])]
+    #[MaxDepth(1)]
     private $accessIds;
 
     /**
      * @ORM\OneToMany(targetEntity="IODevice", mappedBy="location")
-     * @Groups({"location.iodevices"})
-     * @MaxDepth(1)
      */
+    #[Groups(['location.iodevices'])]
+    #[MaxDepth(1)]
     private $ioDevices;
 
     /**
      * @ORM\OneToMany(targetEntity="IODeviceChannelGroup", mappedBy="location")
-     * @Groups({"location.channelGroups"})
-     * @MaxDepth(1)
      */
+    #[Groups(['location.channelGroups'])]
+    #[MaxDepth(1)]
     private $channelGroups;
 
     /**
      * @ORM\OneToMany(targetEntity="Scene", mappedBy="location")
-     * @Groups({"scenes"})
-     * @MaxDepth(1)
      */
+    #[Groups(['scenes'])]
+    #[MaxDepth(1)]
     private $scenes;
 
     /**
      * @ORM\OneToMany(targetEntity="IODeviceChannel", mappedBy="location")
-     * @Groups({"location.channels"})
-     * @MaxDepth(1)
      */
+    #[Groups(['location.channels'])]
+    #[MaxDepth(1)]
     private $channels;
 
     /**

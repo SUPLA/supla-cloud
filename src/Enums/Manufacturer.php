@@ -19,7 +19,7 @@ namespace App\Enums;
 
 use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @method static Manufacturer UNKNOWN()
@@ -78,17 +78,17 @@ final class Manufacturer extends Enum {
         parent::__construct($value);
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getId(): int {
         return $this->value;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getName(): string {
         return $this->getKey();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getCaption(): string {
         return self::captions()[$this->value] ?? 'Unknown';
     }

@@ -30,8 +30,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\ChannelGroupRepository")
@@ -45,8 +45,8 @@ class IODeviceChannelGroup implements ActionableSubject, HasLocation, HasRelatio
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
@@ -58,51 +58,51 @@ class IODeviceChannelGroup implements ActionableSubject, HasLocation, HasRelatio
     /**
      * @ORM\ManyToOne(targetEntity="Location", inversedBy="channelGroups")
      * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=false)
-     * @Groups({"channelGroup.location"})
-     * @MaxDepth(1)
      */
+    #[Groups(['channelGroup.location'])]
+    #[MaxDepth(1)]
     private $location;
 
     /**
      * @ORM\ManyToMany(targetEntity="IODeviceChannel", inversedBy="channelGroups", cascade={"persist"})
      * @ORM\JoinTable(name="supla_rel_cg", joinColumns={@ORM\JoinColumn(name="group_id", referencedColumnName="id")},
      * inverseJoinColumns={@ORM\JoinColumn(name="channel_id", referencedColumnName="id")} )
-     * @Groups({"channelGroup.channels"})
-     * @MaxDepth(1)
      * @var Collection|IODeviceChannel[]
      */
+    #[Groups(['channelGroup.channels'])]
+    #[MaxDepth(1)]
     private $channels;
 
     /**
      * @ORM\Column(name="hidden", type="boolean", nullable=false, options={"default"=0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $hidden = false;
 
     /**
      * @ORM\Column(name="caption", type="string", length=255, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
      * @ORM\Column(name="func", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $function;
 
     /**
      * @ORM\ManyToOne(targetEntity="UserIcon", inversedBy="channelGroups")
      * @ORM\JoinColumn(name="user_icon_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     * @MaxDepth(1)
-     * @Groups({"channelGroup.userIcon"})
      */
+    #[MaxDepth(1)]
+    #[Groups(['channelGroup.userIcon'])]
     private $userIcon;
 
     /**
      * @ORM\Column(name="alt_icon", type="integer", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $altIcon = 0;
 
     /**
@@ -119,15 +119,15 @@ class IODeviceChannelGroup implements ActionableSubject, HasLocation, HasRelatio
     /**
      * @var SceneOperation[]
      * @ORM\OneToMany(targetEntity="SceneOperation", mappedBy="channelGroup", cascade={"remove"})
-     * @MaxDepth(1)
      */
+    #[MaxDepth(1)]
     private $sceneOperations;
 
     /**
      * @var ValueBasedTrigger[]
      * @ORM\OneToMany(targetEntity="ValueBasedTrigger", mappedBy="channelGroup", cascade={"remove"})
-     * @MaxDepth(1)
      */
+    #[MaxDepth(1)]
     private $reactions;
 
     /** @param IODeviceChannel[] $channels */
@@ -150,15 +150,15 @@ class IODeviceChannelGroup implements ActionableSubject, HasLocation, HasRelatio
         return $this->id;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getOwnSubjectType(): string {
         return ActionableSubjectType::CHANNEL_GROUP;
     }
 
     /**
-     * @Groups({"basic"})
      * @return ChannelFunctionAction[]
      */
+    #[Groups(['basic'])]
     public function getPossibleActions(): array {
         return $this->getFunction()->getDefaultPossibleActions();
     }

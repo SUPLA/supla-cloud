@@ -18,7 +18,7 @@
 namespace App\Enums;
 
 use MyCLabs\Enum\Enum;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @method static ScheduleMode ONCE()
@@ -32,9 +32,7 @@ final class ScheduleMode extends Enum {
     const DAILY = 'daily';
     const CRONTAB = 'crontab';
 
-    /**
-     * @Groups({"basic"})
-     */
+    #[Groups(['basic'])]
     public function getValue() {
         return parent::getValue();
     }

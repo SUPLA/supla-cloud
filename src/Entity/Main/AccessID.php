@@ -24,8 +24,8 @@ use App\Entity\HasRelationsCountTrait;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\AccessIdRepository")
@@ -39,26 +39,26 @@ class AccessID implements HasRelationsCount {
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
      * @ORM\Column(name="password", type="string", length=32, nullable=false)
-     * @Groups({"password"})
      */
+    #[Groups(['password'])]
     private $password;
 
     /**
      * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
      * @ORM\Column(name="enabled", type="boolean",  nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $enabled;
 
     /**
@@ -69,41 +69,41 @@ class AccessID implements HasRelationsCount {
 
     /**
      * @ORM\ManyToMany(targetEntity="Location", mappedBy="accessIds", cascade={"persist"})
-     * @Groups({"accessId.locations"})
-     * @MaxDepth(1)
      */
+    #[Groups(['accessId.locations'])]
+    #[MaxDepth(1)]
     private $locations;
 
     /**
      * @ORM\ManyToMany(targetEntity="PushNotification", mappedBy="accessIds", cascade={"persist"})
-     * @Groups({"accessId.notifications"})
-     * @MaxDepth(1)
      */
+    #[Groups(['accessId.notifications'])]
+    #[MaxDepth(1)]
     private $pushNotifications;
 
     /**
      * @ORM\OneToMany(targetEntity="ClientApp", mappedBy="accessId")
-     * @Groups({"accessId.clientApps"})
-     * @MaxDepth(1)
      **/
+    #[Groups(['accessId.clientApps'])]
+    #[MaxDepth(1)]
     private $clientApps;
 
     /**
      * @ORM\Column(name="active_from", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeFrom;
 
     /**
      * @ORM\Column(name="active_to", type="utcdatetime", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeTo;
 
     /**
      * @ORM\Column(name="active_hours", type="string", length=768, nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $activeHours;
 
     private $activeNow;
@@ -193,9 +193,7 @@ class AccessID implements HasRelationsCount {
         $this->activeHours = ActiveHours::fromArray($activeHours)->toString();
     }
 
-    /**
-     * @Groups({"accessId.activeNow"})
-     */
+    #[Groups(['accessId.activeNow'])]
     public function isActiveNow(): ?bool {
         return $this->activeNow;
     }

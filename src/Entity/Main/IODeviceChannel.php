@@ -37,8 +37,8 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Serializer\Annotation\Groups;
-use Symfony\Component\Serializer\Annotation\MaxDepth;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\IODeviceChannelRepository")
@@ -62,22 +62,22 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
      * @ORM\Id
      * @ORM\Column(name="id", type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $id;
 
     /**
      * @ORM\Column(name="channel_number", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $channelNumber;
 
     /**
      * @ORM\ManyToOne(targetEntity="IODevice", inversedBy="channels")
      * @ORM\JoinColumn(name="iodevice_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     * @Groups({"channel.iodevice"})
-     * @MaxDepth(1)
      */
+    #[Groups(['channel.iodevice'])]
+    #[MaxDepth(1)]
     private $iodevice;
 
     /**
@@ -119,27 +119,27 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
     /**
      * @ORM\ManyToOne(targetEntity="Location", inversedBy="channels")
      * @ORM\JoinColumn(name="location_id", referencedColumnName="id", nullable=true)
-     * @Groups({"channel.location"})
-     * @MaxDepth(1)
      */
+    #[Groups(['channel.location'])]
+    #[MaxDepth(1)]
     private $location;
 
     /**
      * @ORM\Column(name="caption", type="string", length=100, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $caption;
 
     /**
      * @ORM\Column(name="type", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $type;
 
     /**
      * @ORM\Column(name="func", type="integer", nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $function;
 
     /**
@@ -184,22 +184,22 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
 
     /**
      * @ORM\Column(name="alt_icon", type="integer", nullable=true)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $altIcon = 0;
 
     /**
      * @ORM\ManyToOne(targetEntity="UserIcon", inversedBy="channels")
      * @ORM\JoinColumn(name="user_icon_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
-     * @MaxDepth(1)
-     * @Groups({"channel.userIcon"})
      */
+    #[MaxDepth(1)]
+    #[Groups(['channel.userIcon'])]
     private $userIcon;
 
     /**
      * @ORM\Column(name="hidden", type="boolean", nullable=false, options={"default"=0})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $hidden = false;
 
     /**
@@ -230,26 +230,26 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
 
     /**
      * @ORM\Column(name="sub_device_id", type="smallint", nullable=false, options={"default"=0, "unsigned"=true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $subDeviceId = 0;
 
     /**
      * @ORM\Column(name="conflict_details", type="string", length=256, nullable=true, options={"charset"="utf8mb4", "collation"="utf8mb4_unicode_ci"})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $conflictDetails;
 
     /**
      * @ORM\Column(name="checksum", type="string", length=32, nullable=false, options={"charset"="ascii", "collation"="ascii_bin", "default"="", "fixed" = true})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private string $checksum = '';
 
     /**
      * @ORM\Column(name="is_virtual", type="boolean", nullable=false, options={"default"=false})
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private bool $isVirtual = false;
 
     public function __construct() {
@@ -266,7 +266,7 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
         return $this->id;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getOwnSubjectType(): string {
         return ActionableSubjectType::CHANNEL;
     }
@@ -307,7 +307,7 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
         $this->location = $location;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function hasInheritedLocation(): bool {
         return !$this->location;
     }
@@ -359,17 +359,17 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
     }
 
     /**
-     * @Groups({"supportedFunctions"})
      * @return ChannelFunction
      */
+    #[Groups(['supportedFunctions'])]
     public function getSupportedFunctions(): array {
         return ChannelFunction::forChannel($this);
     }
 
     /**
-     * @Groups({"basic"})
      * @return ChannelFunctionAction[]
      */
+    #[Groups(['basic'])]
     public function getPossibleActions(): array {
         $actions = $this->getFunction()->getDefaultPossibleActions();
         $stepByStepChannels = [
@@ -548,7 +548,7 @@ class IODeviceChannel implements ActionableSubject, HasLocation, HasRelationsCou
         return ($this->lastKnownChannelState ?: new ChannelState($this))->getState();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function isDeletable(): bool {
         $deviceFlags = $this->getIoDevice()->getFlagsInt();
         return $this->getConflictDetails() ||

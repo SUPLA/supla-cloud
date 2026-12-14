@@ -20,7 +20,7 @@ namespace App\Enums;
 use App\Entity\Main\IODeviceChannel;
 use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 use UnexpectedValueException;
 use OpenApi\Spec as OAS;
 
@@ -207,17 +207,17 @@ final class ChannelFunction extends Enum {
         'HVAC_THERMOSTAT_AUTO' => 'HVAC_THERMOSTAT_HEAT_COOL',
     ];
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getId(): int {
         return $this->value == self::UNSUPPORTED ? ($this->unsupportedFunctionId ?: -1) : $this->value;
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getName(): string {
         return $this->getKey();
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getCaption(): string {
         return self::captions()[$this->value] ?? 'Unknown'; // i18n
     }
@@ -230,9 +230,9 @@ final class ChannelFunction extends Enum {
     }
 
     /**
-     * @Groups({"basic"})
      * @return string[]
      */
+    #[Groups(['basic'])]
     public function getPossibleVisualStates(): array {
         return self::possibleVisualStates()[$this->getValue()] ?? [];
     }
@@ -255,7 +255,7 @@ final class ChannelFunction extends Enum {
         }
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function getMaxAlternativeIconIndex(): int {
         return self::maxAlternativeIconIndexes()[$this->getValue()] ?? 0;
     }
@@ -651,7 +651,7 @@ final class ChannelFunction extends Enum {
         ];
     }
 
-    /** @Groups({"basic"}) */
+    #[Groups(['basic'])]
     public function isOutput(): bool {
         return in_array($this->value, self::outputFunctions());
     }

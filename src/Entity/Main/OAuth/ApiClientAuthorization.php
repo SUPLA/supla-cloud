@@ -23,7 +23,7 @@ use App\Entity\Main\User;
 use DateTime;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\Mapping\UniqueConstraint;
-use Symfony\Component\Serializer\Annotation\Groups;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * @ORM\Entity(repositoryClass="App\Repository\ApiClientAuthorizationRepository")
@@ -37,8 +37,8 @@ class ApiClientAuthorization {
      * @ORM\Id
      * @ORM\Column(type="integer")
      * @ORM\GeneratedValue(strategy="AUTO")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     protected $id;
 
     /**
@@ -50,14 +50,14 @@ class ApiClientAuthorization {
     /**
      * @ORM\ManyToOne(targetEntity="ApiClient")
      * @ORM\JoinColumn(name="client_id", referencedColumnName="id", nullable=false, onDelete="CASCADE")
-     * @Groups({"client"})
      */
+    #[Groups(['client'])]
     private $apiClient;
 
     /**
      * @ORM\Column(name="scope", type="string", length=2000, nullable=false)
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $scope;
 
     /**
@@ -67,8 +67,8 @@ class ApiClientAuthorization {
 
     /**
      * @ORM\Column(name="authorization_date", type="utcdatetime")
-     * @Groups({"basic"})
      */
+    #[Groups(['basic'])]
     private $authorizationDate;
 
     public function getId(): int {
