@@ -60,7 +60,7 @@ steps:
     pull: always
     depends_on: [clone]
     commands:
-      - composer install --optimize-autoloader
+      - composer install --optimize-autoloader --no-scripts
 
   - name: lint-backend
     image: supla/supla-cloud:ci-php8.4
