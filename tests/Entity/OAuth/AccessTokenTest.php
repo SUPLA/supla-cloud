@@ -27,6 +27,11 @@ class AccessTokenTest extends TestCase {
         $this->assertSame(0, $token->getExpiresAt());
     }
 
+    public function testConstructorInitializesClientToNull() {
+        $token = new AccessToken();
+        $this->assertNull($token->getClient());
+    }
+
     public function testNonExpiringTokenIsNotConsideredExpired() {
         $token = new AccessToken();
         EntityUtils::setField($token, 'expiresAt', 0);

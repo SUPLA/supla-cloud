@@ -22,6 +22,7 @@ use App\Model\ApiVersions;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /** @small */
 class TokensControllerIntegrationTest extends IntegrationTestCase {
@@ -124,7 +125,7 @@ class TokensControllerIntegrationTest extends IntegrationTestCase {
         $this->assertArrayHasKey('expiresAt', $content);
     }
 
-    protected static function createClient(array $options = [], array $server = []) {
+    protected static function createClient(array $options = [], array $server = []): KernelBrowser {
         self::ensureKernelShutdown();
         return parent::createClient($options, $server);
     }

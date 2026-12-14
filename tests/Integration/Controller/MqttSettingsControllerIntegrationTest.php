@@ -25,6 +25,7 @@ use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\OAuthHelper;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /** @small */
 class MqttSettingsControllerIntegrationTest extends IntegrationTestCase {
@@ -103,7 +104,7 @@ class MqttSettingsControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(409, $response);
     }
 
-    protected static function createClient(array $options = [], array $server = []) {
+    protected static function createClient(array $options = [], array $server = []): KernelBrowser {
         self::ensureKernelShutdown();
         return parent::createClient($options, $server);
     }

@@ -23,6 +23,7 @@ use App\Entity\Main\AccessID;
 use App\Enums\ApiClientType;
 use Doctrine\ORM\Mapping as ORM;
 use FOS\OAuthServerBundle\Entity\AccessToken as BaseAccessToken;
+use FOS\OAuthServerBundle\Model\ClientInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Annotation\Groups;
@@ -47,7 +48,7 @@ class AccessToken extends BaseAccessToken {
      * @ORM\ManyToOne(targetEntity="ApiClient")
      * @ORM\JoinColumn(nullable=true, onDelete="CASCADE")
      */
-    protected $client;
+    protected ?ClientInterface $client;
 
     /**
      * @ORM\ManyToOne(targetEntity="App\Entity\Main\User")
@@ -97,6 +98,7 @@ class AccessToken extends BaseAccessToken {
 
     public function __construct(?Request $request = null) {
         $this->expiresAt = 0;
+        $this->client = null;
         if ($request) {
             $this->issuerIp = $request->getClientIp();
             $this->issuerBrowserString = $request->headers->get('User-Agent');

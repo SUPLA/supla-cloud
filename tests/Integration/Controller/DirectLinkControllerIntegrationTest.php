@@ -37,6 +37,7 @@ use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
 use App\Tests\Integration\Traits\SuplaAssertions;
 use PHPUnit\Framework\Attributes\Depends;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @small */
@@ -731,7 +732,7 @@ class DirectLinkControllerIntegrationTest extends IntegrationTestCase {
         $this->assertArrayNotHasKey('extendedState', $content);
     }
 
-    protected static function createClient(array $options = [], array $server = []) {
+    protected static function createClient(array $options = [], array $server = []): KernelBrowser {
         self::ensureKernelShutdown();
         return parent::createClient($options, $server);
     }
