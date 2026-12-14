@@ -151,6 +151,12 @@ class AccessIDControllerIntegrationTest extends IntegrationTestCase {
         $content = json_decode($response->getContent(), true);
         $this->assertNotNull($content['activeHours']);
         $this->assertEquals([1 => [2, 4], 4 => [2]], $content['activeHours']);
+
+        $client->apiRequestV24('PUT', '/api/accessids/1', ['activeHours' => null]);
+        $response = $client->getResponse();
+        $this->assertStatusCode(200, $response);
+        $content = json_decode($response->getContent(), true);
+        $this->assertNull($content['activeHours']);
     }
 
     public function testUpdatingLocations() {

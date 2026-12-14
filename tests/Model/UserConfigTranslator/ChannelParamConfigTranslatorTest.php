@@ -153,6 +153,12 @@ class ChannelParamConfigTranslatorTest extends TestCase {
             [ChannelFunction::HUMIDITYANDTEMPERATURE(), [null, null, null], ['temperatureAdjustment' => 1.23, 'humidityAdjustment' => 1.24]],
             [ChannelFunction::LIGHTSWITCH(), [], []],
             [ChannelFunction::MAILSENSOR(), [null, null, null], ['invertedLogic' => true]],
+            [ChannelFunction::BINARY_SENSOR(), [null, null, null], ['invertedLogic' => true]],
+            [ChannelFunction::FLOOD_SENSOR(), [null, null, null], ['invertedLogic' => false]],
+            [ChannelFunction::MOTION_SENSOR(), [null, null, null], ['invertedLogic' => true]],
+            [ChannelFunction::SMOKE_SENSOR(), [null, null, null], ['invertedLogic' => true]],
+            [ChannelFunction::CARBON_MONOXIDE_SENSOR(), [null, null, null], ['invertedLogic' => false]],
+            [ChannelFunction::GAS_SENSOR(), [null, null, null], ['invertedLogic' => true]],
             [ChannelFunction::NOLIQUIDSENSOR(), [null, null, null], ['invertedLogic' => false]],
             [ChannelFunction::OPENINGSENSOR_DOOR(), [null, null, null], ['invertedLogic' => false]],
             [ChannelFunction::OPENINGSENSOR_GARAGEDOOR(), [null, null, null], ['invertedLogic' => true]],
@@ -175,6 +181,89 @@ class ChannelParamConfigTranslatorTest extends TestCase {
         $this->configTranslator->setConfig($channel, ['temperatureAdjustment' => 1]);
         $this->assertEquals(100, $channel->getUserConfigValue('temperatureAdjustment'));
         $this->assertEquals(124, $channel->getUserConfigValue('humidityAdjustment'));
+    }
+
+    /** @dataProvider alarmSensorFunctions */
+    public function testAlarmSensorOptionalConfig(ChannelFunction $function) {
+        $channel = new IODeviceChannel();
+        $channel->setFunction($function);
+        $channel->setUserConfigValue('filteringTimeMs', 100);
+        $channel->setUserConfigValue('timeout', 10);
+        $channel->setUserConfigValue('sensitivity', 50);
+        $config = ['invertedLogic' => true, 'filteringTimeMs' => 250, 'timeoutS' => 2.5, 'sensitivity' => 75];
+        $this->configTranslator->setConfig($channel, $config);
+        $this->assertEquals($config, $this->configTranslator->getConfig($channel));
+    }
+
+    public static function alarmSensorFunctions(): array {
+        return [
+            [ChannelFunction::SMOKE_SENSOR()],
+            [ChannelFunction::CARBON_MONOXIDE_SENSOR()],
+            [ChannelFunction::GAS_SENSOR()],
+        ];
+    }
+
+    /** @dataProvider localAlarmValues */
+    public function testLocalAlarmIndicationRead($value) {
+        $channel = new IODeviceChannel();
+        $channel->setFunction(ChannelFunction::SMOKE_SENSOR());
+        $channel->setUserConfigValue('localAlarmIndication', $value);
+        $this->assertSame($value, $this->configTranslator->getConfig($channel)['localAlarmIndication']);
+    }
+
+    public static function localAlarmValues(): array {
+        return [[true], [false]];
+    }
+
+    public function testLocalAlarmIndicationMissingAndPreservesOtherSettings() {
+        $channel = new IODeviceChannel();
+        $channel->setFunction(ChannelFunction::SMOKE_SENSOR());
+        $channel->setUserConfig(['invertedLogic' => true, 'filteringTimeMs' => 100, 'timeout' => 10, 'sensitivity' => 50]);
+        $this->assertArrayNotHasKey('localAlarmIndication', $this->configTranslator->getConfig($channel));
+        $channel->setUserConfigValue('localAlarmIndication', false);
+        $this->configTranslator->setConfig($channel, ['localAlarmIndication' => true]);
+        $this->assertSame([
+            'invertedLogic' => true, 'filteringTimeMs' => 100, 'timeout' => 10, 'sensitivity' => 50, 'localAlarmIndication' => true,
+        ], $channel->getUserConfig());
+        $this->configTranslator->setConfig($channel, ['invertedLogic' => false]);
+        $this->assertTrue($channel->getUserConfigValue('localAlarmIndication'));
+        $this->configTranslator->setConfig($channel, ['localAlarmIndication' => false]);
+        $this->assertFalse($channel->getUserConfigValue('localAlarmIndication'));
+        (new BinarySensorUserConfigTranslator())->clearConfig($channel);
+        $this->assertFalse($channel->getUserConfigValue('localAlarmIndication'));
+    }
+
+    public function testLocalAlarmIndicationNullIsNotExposed() {
+        $channel = new IODeviceChannel();
+        $channel->setFunction(ChannelFunction::SMOKE_SENSOR());
+        $channel->setUserConfigValue('localAlarmIndication', null);
+        $this->assertArrayNotHasKey('localAlarmIndication', $this->configTranslator->getConfig($channel));
+    }
+
+    /** @dataProvider invalidLocalAlarmValues */
+    public function testLocalAlarmIndicationRejectsInvalidValues($value) {
+        $channel = new IODeviceChannel();
+        $channel->setFunction(ChannelFunction::SMOKE_SENSOR());
+        $channel->setUserConfigValue('localAlarmIndication', true);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->configTranslator->setConfig($channel, ['localAlarmIndication' => $value]);
+    }
+
+    public static function invalidLocalAlarmValues(): array {
+        return [[null], [0], [1], ['true'], [[]]];
+    }
+
+    /** @dataProvider unsupportedLocalAlarmConfigurations */
+    public function testLocalAlarmIndicationCannotBeEnabledWithoutDeviceSupport(array $userConfig) {
+        $channel = new IODeviceChannel();
+        $channel->setFunction(ChannelFunction::SMOKE_SENSOR());
+        $channel->setUserConfig($userConfig);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->configTranslator->setConfig($channel, ['localAlarmIndication' => true]);
+    }
+
+    public static function unsupportedLocalAlarmConfigurations(): array {
+        return [ [[]], [['localAlarmIndication' => null]] ];
     }
 
     public function testReturningDefaultsIfNoneSet() {

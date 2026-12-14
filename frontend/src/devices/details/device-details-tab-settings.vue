@@ -37,6 +37,8 @@
 </template>
 
 <script setup>
+  defineOptions({compatConfig: {MODE: 3}});
+
   import DeviceDetailsTabBasicSettings from '@/devices/details/device-details-tab-basic-settings.vue';
   import AccordionRoot from '@/common/gui/accordion/accordion-root.vue';
   import AccordionItem from '@/common/gui/accordion/accordion-item.vue';
@@ -53,8 +55,11 @@
   import FormButton from '@/common/gui/FormButton.vue';
   import DeviceDetailsTabSettingsUpdates from '@/devices/details/device-details-tab-settings-updates.vue';
   import DeviceDetailsTabSettingsDatetime from '@/devices/details/device-details-tab-settings-datetime.vue';
+  import DeviceDetailsTabSettingsThermalProtection from '@/devices/details/device-details-tab-settings-thermal-protection.vue';
+  import DeviceDetailsTabSettingsInputActivation from '@/devices/details/device-details-tab-settings-input-activation.vue';
 
   const props = defineProps({device: Object});
+  const emit = defineEmits(['pending-change']);
 
   const availableComponents = [
     {
@@ -86,6 +91,16 @@
       component: DeviceDetailsTabSettingsDatetime,
       show: props.device.config?.automaticTimeSync !== undefined,
     },
+    {
+      title: 'Thermal protection', // i18n
+      component: DeviceDetailsTabSettingsThermalProtection,
+      show: props.device.config?.thermalProtection !== undefined,
+    },
+    {
+      title: 'Input activation', // i18n
+      component: DeviceDetailsTabSettingsInputActivation,
+      show: Array.isArray(props.device.config?.inputActivationAvailable) && props.device.config.inputActivationAvailable.length > 0,
+    },
   ];
 
   const tiles = computed(() => availableComponents.filter((t) => t.show));
@@ -97,6 +112,7 @@
 
   function onNewChanges(changes) {
     editableConfig.value = {...editableConfig.value, ...changes};
+    emit('pending-change', hasPendingChanges.value);
   }
 
   const cloneConfig = () => {
@@ -107,6 +123,7 @@
       ...props.device.config,
     });
     originalConfig.value = deepCopy(editableConfig.value);
+    emit('pending-change', false);
   };
 
   const hasPendingChanges = computed(() => JSON.stringify(editableConfig.value) !== JSON.stringify(originalConfig.value));
@@ -125,6 +142,13 @@
       };
       delete request.config.comment;
       delete request.config.enabled;
+      delete request.config.inputActivationAvailable;
+      if (
+        request.config.inputActivation === originalConfig.value.inputActivation &&
+        !originalConfig.value.inputActivationAvailable?.includes(request.config.inputActivation)
+      ) {
+        delete request.config.inputActivation;
+      }
       delete request.configBefore.comment;
       delete request.configBefore.enabled;
       await devicesApi.update(props.device.id, request, safe);

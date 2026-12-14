@@ -18,7 +18,6 @@ doctrine:
         dbname: '%env(DATABASE_NAME)%'
         user: '%env(DATABASE_USER)%'
         password: '%env(DATABASE_PASSWORD)%'
-        server_version: '%env(DATABASE_VERSION)%'
         charset: utf8mb4
         schema_filter: ~^(?!(esp_|supla_email_notifications|supla_(.+)_log))~
         default_table_options:
@@ -31,7 +30,6 @@ doctrine:
         dbname: '%env(DATABASE_NAME)%'
         user: '%env(DATABASE_USER)%'
         password: '%env(DATABASE_PASSWORD)%'
-        server_version: '%env(DATABASE_VERSION)%'
         charset: utf8mb4
         schema_filter: ~^(migration_versions|doctrine_migration_versions|supla_(.+)_log)$~
         default_table_options:

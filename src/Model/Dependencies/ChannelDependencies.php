@@ -8,6 +8,8 @@ use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use App\Model\Schedule\ScheduleManager;
 use App\Model\UserConfigTranslator\ActionTriggerParamsTranslator;
+use App\Model\UserConfigTranslator\HiddenReadOnlyConfigFieldsUserConfigTranslator;
+use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use App\Repository\IODeviceChannelRepository;
 use App\Utils\ArrayUtils;
@@ -28,7 +30,7 @@ class ChannelDependencies extends ActionableSubjectDependencies {
     private $logger;
 
     private array $dependencyCache = [];
-    private array $deviceDependencyIndexCache = [];
+    private array $accountDependencyIndexCache = [];
     private array $actionTriggersCache = [];
 
     public function __construct(
@@ -38,7 +40,8 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         ScheduleManager $scheduleManager,
         ChannelGroupDependencies $channelGroupDependencies,
         IODeviceChannelRepository $channelRepository,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        private HiddenReadOnlyConfigFieldsUserConfigTranslator $protectedFields
     ) {
         parent::__construct($entityManager, $channelParamConfigTranslator, $actionTriggerParamsTranslator);
         $this->scheduleManager = $scheduleManager;
@@ -62,6 +65,9 @@ class ChannelDependencies extends ActionableSubjectDependencies {
 
     public function getItemsThatDependOnLocation(IODeviceChannel $channel): array {
         $dependentChannels = $this->findDependentChannelsRecursive($channel, [
+            'mainThermometerChannelId',
+            'binarySensorChannelId',
+            'masterThermostatChannelId',
             'auxThermometerChannelId',
             'pumpSwitchChannelId',
             'heatOrColdSourceSwitchChannelId',
@@ -74,10 +80,17 @@ class ChannelDependencies extends ActionableSubjectDependencies {
     }
 
     public function getItemsThatDependOnVisibility(IODeviceChannel $channel): array {
-        $deps = $this->getItemsThatDependOnLocation($channel);
-        if ($channel->getType()->getId() === ChannelType::HVAC) {
-            $deps['channels'] = [];
+        if ($channel->getType()->getId() === ChannelType::HVAC || $channel->getFunction()->getId() === ChannelFunction::ACTION_TRIGGER) {
+            return ['channels' => []];
         }
+        $deps = ['channels' => $this->findDependentChannelsRecursive($channel, [
+            'auxThermometerChannelId', 'pumpSwitchChannelId', 'heatOrColdSourceSwitchChannelId',
+            'floodSensorChannelIds', 'levelSensorChannelIds',
+        ])];
+        $deps['channels'] = array_values(array_filter(
+            $deps['channels'],
+            fn(IODeviceChannel $ch) => $ch->getFunction()->getId() !== ChannelFunction::ACTION_TRIGGER
+        ));
         return $deps;
     }
 
@@ -107,7 +120,7 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         return array_values($removeMap);
     }
 
-    public function clearDependencies(IODeviceChannel $channel, bool $isBeingDeleted = false): void {
+    public function clearDependencies(IODeviceChannel $channel, bool $isBeingDeleted = false, ?ChannelFunction $newFunction = null): void {
         if ($isBeingDeleted) {
             $this->channelParamConfigTranslator->clearConfigForDeletion($channel);
         } else {
@@ -141,13 +154,53 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         foreach ($this->findDependentChannels($channel) as $depChannel) {
             $config = $this->channelParamConfigTranslator->getConfig($depChannel);
             foreach ($config as $key => $value) {
+                if (!$isBeingDeleted && $value === $channel->getId() && in_array($key, HvacReferenceCompatibility::ROLES, true)) {
+                    $this->protectedFields->setConfig($depChannel, [$key => null]);
+                }
+                if (
+                    $newFunction && in_array($key, HvacReferenceCompatibility::ROLES, true)
+                    && HvacReferenceCompatibility::compatible($channel, $key, $newFunction)
+                ) {
+                    continue;
+                }
+                if ($newFunction && $key === 'levelSensorChannelIds' && $channel->getType()->getId() === ChannelType::SENSORNO) {
+                    $binaryFunctions = array_map(fn(ChannelFunction $function) => $function->getId(), ChannelType::functions()[ChannelType::SENSORNO]);
+                    if (in_array($newFunction->getId(), $binaryFunctions, true)) {
+                        continue;
+                    }
+                }
                 if (str_ends_with($key, 'ChannelId') && $value === $channel->getId()) {
-                    $this->channelParamConfigTranslator->setConfig($depChannel, [$key => null]);
+                    if (in_array($key, HvacReferenceCompatibility::ROLES, true)) {
+                        $depChannel->setUserConfigValue($key, null);
+                        if ($key === 'auxThermometerChannelId') {
+                            $depChannel->setUserConfigValue('auxThermometerType', 'NOT_SET');
+                        }
+                    } else {
+                        $this->channelParamConfigTranslator->setConfig($depChannel, [$key => null]);
+                    }
                     $this->entityManager->persist($depChannel);
                 }
                 if (str_ends_with($key, 'ChannelIds') && is_array($value) && in_array($channel->getId(), $value, true)) {
-                    $newIds = ArrayUtils::filter($value, fn(int $channelId) => $channelId !== $channel->getId());
-                    $this->channelParamConfigTranslator->setConfig($depChannel, [$key => $newIds]);
+                    if ($key === 'floodSensorChannelIds') {
+                        $this->protectedFields->setConfig($depChannel, [$key => []]);
+                        $depChannel->setUserConfigValue(
+                            $key,
+                            array_map(fn($channelId) => $channelId === $channel->getId() ? null : $channelId, $value)
+                        );
+                    } elseif ($key === 'levelSensorChannelIds') {
+                        $this->protectedFields->setConfig($depChannel, [$key => [], 'levelSensors' => [], 'sensors' => []]);
+                        $sensors = $depChannel->getUserConfigValue('sensors', []);
+                        foreach ($sensors as &$sensor) {
+                            if (is_array($sensor) && ($sensor['channelId'] ?? null) === $channel->getId()) {
+                                $sensor['channelId'] = null;
+                            }
+                        }
+                        unset($sensor);
+                        $depChannel->setUserConfigValue('sensors', $sensors);
+                    } else {
+                        $newIds = ArrayUtils::filter($value, fn($channelId) => $channelId !== $channel->getId());
+                        $this->channelParamConfigTranslator->setConfig($depChannel, [$key => $newIds]);
+                    }
                     $this->entityManager->persist($depChannel);
                 }
             }
@@ -203,7 +256,7 @@ class ChannelDependencies extends ActionableSubjectDependencies {
             $dependentChannels[$atChannel->getId()] = $atChannel;
         }
 
-        foreach ($this->getDeviceDependencyIndex($channel->getIoDevice(), $skipConfigIds)[$channel->getId()] ?? [] as $possibleChannel) {
+        foreach ($this->getAccountDependencyIndex($channel->getIoDevice(), $skipConfigIds)[$channel->getId()] ?? [] as $possibleChannel) {
             $dependentChannels[$possibleChannel->getId()] = $possibleChannel;
         }
 
@@ -211,14 +264,14 @@ class ChannelDependencies extends ActionableSubjectDependencies {
         return $dependentChannels;
     }
 
-    private function getDeviceDependencyIndex(IODevice $device, array $skipConfigIds = []): array {
-        $cacheKey = $device->getId() . '_' . implode('_', $skipConfigIds);
-        if (array_key_exists($cacheKey, $this->deviceDependencyIndexCache)) {
-            return $this->deviceDependencyIndexCache[$cacheKey];
+    private function getAccountDependencyIndex(IODevice $device, array $skipConfigIds = []): array {
+        $cacheKey = $device->getUser()->getId() . '_' . implode('_', $skipConfigIds);
+        if (array_key_exists($cacheKey, $this->accountDependencyIndexCache)) {
+            return $this->accountDependencyIndexCache[$cacheKey];
         }
 
         $index = [];
-        foreach ($this->channelRepository->findBy(['iodevice' => $device]) as $possibleChannel) {
+        foreach ($this->channelRepository->findBy(['user' => $device->getUser()]) as $possibleChannel) {
             $config = $this->channelParamConfigTranslator->getConfig($possibleChannel);
             foreach ($config as $key => $value) {
                 if (in_array($key, $skipConfigIds, true)) {
@@ -237,7 +290,7 @@ class ChannelDependencies extends ActionableSubjectDependencies {
             }
         }
 
-        $this->deviceDependencyIndexCache[$cacheKey] = $index;
+        $this->accountDependencyIndexCache[$cacheKey] = $index;
         return $index;
     }
 

@@ -8,37 +8,38 @@ use App\Entity\Main\Scene;
 use App\Entity\Main\Schedule;
 use App\Supla\SuplaServerIsDownException;
 use InvalidArgumentException;
-use OpenApi\Annotations as OA;
 use Psr\Log\LoggerInterface;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelState", description="The channel's state. The value and the format depends on the channel's function. Read more on [Github Wiki](https://github.com/SUPLA/supla-cloud/wiki/Channel-Functions-states).",
- *     externalDocs={"description": "Github Wiki", "url":"https://github.com/SUPLA/supla-cloud/wiki/Channel-Functions-states"},
- *   oneOf={
- *     @OA\Schema(ref="#/components/schemas/ChannelStateConnected"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateBrightness"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateColor"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateColorAndBrightness"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateDepth"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateDistance"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateDouble"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateElectricityMeter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateSensor"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateSensorPartial"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateHumidity"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateHumidityAndTemperature"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateHvac"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateTemperature"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateImpulseCounter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateOnOff"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateRelay"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateRollerShutter"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateValve"),
- *     @OA\Schema(ref="#/components/schemas/SceneState"),
- *     @OA\Schema(ref="#/components/schemas/ChannelStateFacadeBlind"),
- *   }
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelState',
+    description: "The channel's state. The value and the format depends on the channel's function. "
+        . 'Read more on [Github Wiki](https://github.com/SUPLA/supla-cloud/wiki/Channel-Functions-states).',
+    externalDocs: new OAS\ExternalDocumentation(description: 'Github Wiki', url: 'https://github.com/SUPLA/supla-cloud/wiki/Channel-Functions-states'),
+    oneOf: [
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateConnected'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateBrightness'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateColor'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateColorAndBrightness'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateDepth'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateDistance'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateDouble'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateElectricityMeter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateSensor'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateSensorPartial'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateHumidity'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateHumidityAndTemperature'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateHvac'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateTemperature'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateImpulseCounter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateOnOff'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateRelay'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateRollerShutter'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateValve'),
+        new OAS\Schema(ref: '#/components/schemas/SceneState'),
+        new OAS\Schema(ref: '#/components/schemas/ChannelStateFacadeBlind')
+    ]
+)]
 class ChannelStateGetter {
     /** @var SingleChannelStateGetter[] */
     private $stateGetters = [];

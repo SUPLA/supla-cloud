@@ -35,6 +35,9 @@ auxThermometerType_GENERIC_COOLER: Generic cooler
 auxThermometerType_GENERIC_HEATER: Generic heater
 auxThermometerType_NOT_SET: Not set
 auxThermometerType_WATER: Water
+calcfg_feedback_QUEUED: Request accepted and queued. It may be delivered when the device is available, and may replace earlier queued work.
+calcfg_feedback_WAITING_FOR_RESULT: An earlier operation is awaiting a result. This request was not submitted.
+calcfg_feedback_WAITING_FOR_RESULT_PASSWORD: An earlier operation is awaiting a result. The new password was not submitted.
 channel: Channel
 channelConfigHelp_gateCloseAfterHelp: The agent that starts the gate closing procedure can be delayed up to one minute from the set time.
 channelConfigHelp_numberOfAttemptsGate: After you request to open or close the gate, we will wait 60 seconds after each relay switch and see if the gate reached the desired state. In case of failure, we will retry the action and check again. Here you can limit the number of these attempts. Recommended value is 5. Change of this parameter does not influence schedules.
@@ -195,6 +198,18 @@ sunrise-after: the sunrise
 sunrise-before: the sunrise
 sunset-after: the sunset
 sunset-before: the sunset
+supLanAclOrigin_CONFIGURATION: Configuration
+supLanAclOrigin_MANUAL: Manual
+supLanAclPermissions_description_ACTION: Allows triggering actions on the channel.
+supLanAclPermissions_description_CONTROL: Allows controlling the channel and includes read access.
+supLanAclPermissions_description_READ: Allows reading the channel state.
+supLanAclPermissions_label_ACTION: Action
+supLanAclPermissions_label_CONTROL: Control
+supLanAclPermissions_label_READ: Read
+supLanAclStatus_ACCEPTED: Accepted
+supLanAclStatus_AUTOMATIC: Automatic
+supLanAclStatus_PENDING: Pending
+supLanAclStatus_REJECTED: Rejected
 tank_alarm_alarmAboveLevel: High level alarm
 tank_alarm_alarmBelowLevel: Low level alarm
 tank_alarm_fullRange_alarmAboveLevel: Alarm at level (and above)

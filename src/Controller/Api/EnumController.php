@@ -22,50 +22,42 @@ use App\Enums\ChannelFunctionAction;
 use App\Enums\ChannelType;
 use App\Enums\VirtualChannelType;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Symfony\Component\HttpFoundation\Request;
+use OpenApi\Spec as OAS;
 
 class EnumController extends RestController {
     /**
-     * @OA\Get(
-     *     path="/enum/functions", operationId="getFunctionsEnum", tags={"Enums"},
-     *     @OA\Response(response="200", description="Success",  @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/ChannelFunction"))),
-     * )
      * @Rest\Get("/enum/functions")
      */
+    #[OAS\Operation\Get(path: '/enum/functions', operationId: 'getFunctionsEnum', tags: ['Enums'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunction')))]
     public function getFunctionsAction(Request $request) {
         return $this->serializedView(array_values(ChannelFunction::values()), $request);
     }
 
     /**
-     * @OA\Get(
-     *     path="/enum/actions", operationId="getActionsEnum", tags={"Enums"},
-     *     @OA\Response(response="200", description="Success",  @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/ChannelFunctionAction"))),
-     * )
      * @Rest\Get("/enum/actions")
      */
+    #[OAS\Operation\Get(path: '/enum/actions', operationId: 'getActionsEnum', tags: ['Enums'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionAction')))]
     public function getActionsAction(Request $request) {
         return $this->serializedView(array_values(ChannelFunctionAction::values()), $request);
     }
 
     /**
-     * @OA\Get(
-     *     path="/enum/channel-types", operationId="getChannelTypesEnum", tags={"Enums"},
-     *     @OA\Response(response="200", description="Success",  @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/ChannelType"))),
-     * )
      * @Rest\Get("/enum/channel-types")
      */
+    #[OAS\Operation\Get(path: '/enum/channel-types', operationId: 'getChannelTypesEnum', tags: ['Enums'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelType')))]
     public function getChannelTypesAction(Request $request) {
         return $this->serializedView(array_values(ChannelType::values()), $request);
     }
 
     /**
-     * @OA\Get(
-     *     path="/enum/virtual-channel-types", operationId="getVirtualChannelTypesEnum", tags={"Enums"},
-     *     @OA\Response(response="200", description="Success",  @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/VirtualChannelType"))),
-     * )
      * @Rest\Get("/enum/virtual-channel-types")
      */
+    #[OAS\Operation\Get(path: '/enum/virtual-channel-types', operationId: 'getVirtualChannelTypesEnum', tags: ['Enums'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/VirtualChannelType')))]
     public function getVirtualChannelTypesAction(Request $request) {
         return $this->serializedView(array_values(VirtualChannelType::toArray()), $request);
     }

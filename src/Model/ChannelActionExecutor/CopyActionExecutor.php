@@ -8,13 +8,9 @@ use App\Enums\ChannelFunctionAction;
 use App\Repository\ActionableSubjectRepository;
 use Assert\Assertion;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelActionParamsCopy",
- *     description="Action params for `COPY` action.",
- *     @OA\Property(property="sourceChannelId", type="integer"),
- * )
- */
+#[OAS\Schema(component: 'ChannelActionParamsCopy', description: 'Action params for `COPY` action.', properties: ['sourceChannelId' => OAS\Type::Integer])]
 class CopyActionExecutor extends SingleChannelActionExecutor {
     /** @var ActionableSubjectRepository */
     private $subjectRepository;

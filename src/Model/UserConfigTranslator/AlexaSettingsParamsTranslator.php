@@ -5,15 +5,9 @@ namespace App\Model\UserConfigTranslator;
 use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigAlexaSettings", description="Config for Alexa integration.",
- *   @OA\Property(property="alexa",
- *     @OA\Property(property="alexaDisabled", type="boolean"),
- *   ),
- * )
- */
+#[OAS\Schema(component: 'ChannelConfigAlexaSettings', description: 'Config for Alexa integration.', properties: ['alexa' => new OAS\Schema(properties: ['alexaDisabled' => OAS\Type::Boolean])])]
 class AlexaSettingsParamsTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

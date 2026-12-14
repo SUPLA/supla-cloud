@@ -20,21 +20,11 @@ namespace App\Enums;
 use App\Entity\Main\IODeviceChannel;
 use App\Exception\ApiException;
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Serializer\Annotation\Groups;
 use UnexpectedValueException;
+use OpenApi\Spec as OAS;
 
 /**
- * @OA\Schema(schema="ChannelFunctionEnumNames", type="string", example="OPENINGSENSOR_GATE")
- * @OA\Schema(
- *   schema="ChannelFunction", type="object",
- *   @OA\Property(property="id", type="integer", example=60),
- *   @OA\Property(property="name", ref="#/components/schemas/ChannelFunctionEnumNames"),
- *   @OA\Property(property="caption", type="string", example="Gate opening sensor"),
- *   @OA\Property(property="maxAlternativeIconIndex", type="integer"),
- *   @OA\Property(property="possibleVisualStates", type="array", description="Possible visual states of channel with this function. Ordered.", @OA\Items(type="string", example="opened")),
- *   @OA\Property(property="output", type="boolean", description="Whether the function is output type (i.e. can execute action) or input (i.e. provides data)", example=false),
- * )
  *
  * @method static ChannelFunction UNSUPPORTED()
  * @method static ChannelFunction NONE()
@@ -111,7 +101,23 @@ use UnexpectedValueException;
  * @method static ChannelFunction FLOOD_SENSOR()
  * @method static ChannelFunction MOTION_SENSOR()
  * @method static ChannelFunction BINARY_SENSOR()
+ * @method static ChannelFunction SMOKE_SENSOR()
+ * @method static ChannelFunction CARBON_MONOXIDE_SENSOR()
+ * @method static ChannelFunction GAS_SENSOR()
  */
+#[OAS\Schema(component: 'ChannelFunctionEnumNames', type: 'string', example: 'OPENINGSENSOR_GATE')]
+#[OAS\Schema(
+    component: 'ChannelFunction',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', example: 60),
+        'name' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionEnumNames'),
+        'caption' => new OAS\Schema(type: 'string', example: 'Gate opening sensor'),
+        'maxAlternativeIconIndex' => OAS\Type::Integer,
+        'possibleVisualStates' => new OAS\Schema(type: 'array', description: 'Possible visual states of channel with this function. Ordered.', items: new OAS\Schema\Items(type: 'string', example: 'opened')),
+        'output' => new OAS\Schema(type: 'boolean', description: 'Whether the function is output type (i.e. can execute action) or input (i.e. provides data)', example: false)
+    ]
+)]
 final class ChannelFunction extends Enum {
     const UNSUPPORTED = -1;
     const NONE = 0;
@@ -188,6 +194,9 @@ final class ChannelFunction extends Enum {
     const FLOOD_SENSOR = 1000;
     const MOTION_SENSOR = 1010;
     const BINARY_SENSOR = 1020;
+    const SMOKE_SENSOR = 1030;
+    const CARBON_MONOXIDE_SENSOR = 1040;
+    const GAS_SENSOR = 1050;
 
     private $unsupportedFunctionId;
 
@@ -370,50 +379,50 @@ final class ChannelFunction extends Enum {
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
                 ChannelFunctionAction::TOGGLE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURE(),
             ],
             self::HVAC_THERMOSTAT => [
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURE(),
             ],
             self::HVAC_THERMOSTAT_HEAT_COOL => [
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURES(),
             ],
             self::HVAC_DRYER => [
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURE(),
             ],
             self::HVAC_FAN => [
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURE(),
             ],
             self::HVAC_THERMOSTAT_DIFFERENTIAL => [
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURE(),
             ],
             self::HVAC_DOMESTIC_HOT_WATER => [
                 ChannelFunctionAction::TURN_ON(),
                 ChannelFunctionAction::TURN_OFF(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE(),
-                ChannelFunctionAction::HVAC_SWITCH_TO_MANUAL_MODE(),
+                ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE(),
+                ChannelFunctionAction::SWITCH_TO_MANUAL_MODE(),
                 ChannelFunctionAction::HVAC_SET_TEMPERATURE(),
             ],
             self::VALVEOPENCLOSE => [
@@ -525,6 +534,9 @@ final class ChannelFunction extends Enum {
             self::FLOOD_SENSOR => 'Flood sensor', // i18n
             self::MOTION_SENSOR => 'Motion sensor', // i18n
             self::BINARY_SENSOR => 'Binary sensor', // i18n
+            self::SMOKE_SENSOR => 'Smoke sensor', // i18n
+            self::CARBON_MONOXIDE_SENSOR => 'Carbon monoxide sensor', // i18n
+            self::GAS_SENSOR => 'Gas sensor', // i18n
         ];
     }
 
@@ -633,6 +645,9 @@ final class ChannelFunction extends Enum {
             self::FLOOD_SENSOR => ['low', 'hi'],
             self::MOTION_SENSOR => ['low', 'hi'],
             self::BINARY_SENSOR => ['low', 'hi'],
+            self::SMOKE_SENSOR => ['low', 'hi'],
+            self::CARBON_MONOXIDE_SENSOR => ['low', 'hi'],
+            self::GAS_SENSOR => ['low', 'hi'],
         ];
     }
 

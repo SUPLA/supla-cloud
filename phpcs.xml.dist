@@ -19,6 +19,7 @@
 
     <rule ref="PSR12">
         <exclude name="Generic.Files.LineEndings.InvalidEOLChar"/>
+        <exclude name="Generic.Files.LineLength"/>
         <exclude name="PSR12.Files.FileHeader.SpacingAfterBlock"/>
         <exclude name="PSR12.Properties.ConstantVisibility.NotFound"/>
         <exclude name="PSR2.Classes.ClassDeclaration.OpenBraceNewLine"/>
@@ -27,8 +28,9 @@
 
     <rule ref="Generic.Classes.OpeningBraceSameLine"/>
     <rule ref="Generic.Functions.OpeningFunctionBraceKernighanRitchie"/>
+    <rule ref="tools/phpcs/Supla/Sniffs/OpenApi/CompactAttributesSniff.php"/>
 
-    <rule ref="Generic.Files.LineLength">
+    <rule ref="tools/phpcs/Supla/Sniffs/OpenApi/LineLengthSniff.php">
         <properties>
             <property name="lineLimit" value="160"/>
             <property name="absoluteLineLimit" value="200"/>

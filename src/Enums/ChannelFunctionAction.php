@@ -20,18 +20,10 @@ namespace App\Enums;
 use Assert\Assertion;
 use Cocur\Slugify\Slugify;
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Serializer\Annotation\Groups;
+use OpenApi\Spec as OAS;
 
 /**
- * @OA\Schema(schema="ChannelFunctionActionEnumNames", type="string", example="OPEN")
- * @OA\Schema(schema="ChannelFunctionActionIds", type="integer", example=10)
- * @OA\Schema(
- *   schema="ChannelFunctionAction", type="object",
- *   @OA\Property(property="id", ref="#/components/schemas/ChannelFunctionActionIds"),
- *   @OA\Property(property="name", ref="#/components/schemas/ChannelFunctionActionEnumNames"),
- *   @OA\Property(property="caption", type="string", example="Open"),
- * )
  *
  * @method static ChannelFunctionAction VOID()
  * @method static ChannelFunctionAction READ()
@@ -51,8 +43,8 @@ use Symfony\Component\Serializer\Annotation\Groups;
  * @method static ChannelFunctionAction TURN_OFF_WITH_DURATION()
  * @method static ChannelFunctionAction SET_RGBW_PARAMETERS()
  * @method static ChannelFunctionAction HVAC_SET_PARAMETERS()
- * @method static ChannelFunctionAction HVAC_SWITCH_TO_PROGRAM_MODE()
- * @method static ChannelFunctionAction HVAC_SWITCH_TO_MANUAL_MODE()
+ * @method static ChannelFunctionAction SWITCH_TO_PROGRAM_MODE()
+ * @method static ChannelFunctionAction SWITCH_TO_MANUAL_MODE()
  * @method static ChannelFunctionAction HVAC_SET_TEMPERATURES()
  * @method static ChannelFunctionAction HVAC_SET_TEMPERATURE()
  * @method static ChannelFunctionAction OPEN_CLOSE()
@@ -68,6 +60,13 @@ use Symfony\Component\Serializer\Annotation\Groups;
  * @method static ChannelFunctionAction DISABLE()
  * @method static ChannelFunctionAction SEND()
  */
+#[OAS\Schema(component: 'ChannelFunctionActionEnumNames', type: 'string', example: 'OPEN')]
+#[OAS\Schema(component: 'ChannelFunctionActionIds', type: 'integer', example: 10)]
+#[OAS\Schema(
+    component: 'ChannelFunctionAction',
+    type: 'object',
+    properties: ['id' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionIds'), 'name' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionEnumNames'), 'caption' => new OAS\Schema(type: 'string', example: 'Open')]
+)]
 final class ChannelFunctionAction extends Enum {
     const READ = 1000;
     const SET = 2000;
@@ -98,8 +97,8 @@ final class ChannelFunctionAction extends Enum {
     const STEP_BY_STEP = 160;
 
     const HVAC_SET_PARAMETERS = 230;
-    const HVAC_SWITCH_TO_PROGRAM_MODE = 231;
-    const HVAC_SWITCH_TO_MANUAL_MODE = 232;
+    const SWITCH_TO_PROGRAM_MODE = 231;
+    const SWITCH_TO_MANUAL_MODE = 232;
     const HVAC_SET_TEMPERATURES = 233;
     const HVAC_SET_TEMPERATURE = 234;
 
@@ -113,6 +112,11 @@ final class ChannelFunctionAction extends Enum {
     const AT_DISABLE_LOCAL_FUNCTION = 10200;
 
     private string $customCaption = '';
+
+    private static $deprecatedNames = [
+        'HVAC_SWITCH_TO_PROGRAM_MODE' => 'SWITCH_TO_PROGRAM_MODE',
+        'HVAC_SWITCH_TO_MANUAL_MODE' => 'SWITCH_TO_MANUAL_MODE',
+    ];
 
     /** @Groups({"basic"}) */
     public function getId(): int {
@@ -215,8 +219,8 @@ final class ChannelFunctionAction extends Enum {
             self::AT_DISABLE_LOCAL_FUNCTION => 'Disable local function', // i18n
             self::AT_FORWARD_OUTSIDE => 'Publish to integrations', // i18n
             self::HVAC_SET_PARAMETERS => 'Set HVAC parameters', // i18n
-            self::HVAC_SWITCH_TO_PROGRAM_MODE => 'Switch to program mode', // i18n
-            self::HVAC_SWITCH_TO_MANUAL_MODE => 'Switch to manual mode', // i18n
+            self::SWITCH_TO_PROGRAM_MODE => 'Switch to program mode', // i18n
+            self::SWITCH_TO_MANUAL_MODE => 'Switch to manual mode', // i18n
             self::HVAC_SET_TEMPERATURES => 'Adjust temperatures', // i18n
             self::HVAC_SET_TEMPERATURE => 'Adjust temperature', // i18n
         ];
@@ -228,6 +232,7 @@ final class ChannelFunctionAction extends Enum {
             return new self(intval($action));
         } else {
             $action = str_replace('-', '_', strtoupper($action));
+            $action = self::$deprecatedNames[$action] ?? $action;
             Assertion::true(self::isValidKey($action), 'Invalid action: ' . $action);
             return self::$action();
         }

@@ -7,19 +7,14 @@ use App\Enums\ChannelFunctionAction;
 use App\Utils\StringUtils;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelActionParamsPercentage",
- *     description="Action params for `REVEAL`, `REVEAL_PARTIALLY`, `SHUT` or `SHUT_PARTIALLY` actions.",
- *     @OA\Property(property="percentage", type="integer", minimum=0, maximum=100),
- * )
- * @OA\Schema(schema="ChannelActionParamsPercentageAndTilt",
- *     description="Action params for `REVEAL`, `REVEAL_PARTIALLY`, `SHUT` or `SHUT_PARTIALLY` actions.",
- *     @OA\Property(property="percentage", type="integer", minimum=0, maximum=100),
- *     @OA\Property(property="tilt", type="integer", minimum=0, maximum=100),
- * )
- */
+#[OAS\Schema(component: 'ChannelActionParamsPercentage', description: 'Action params for `REVEAL`, `REVEAL_PARTIALLY`, `SHUT` or `SHUT_PARTIALLY` actions.', properties: ['percentage' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100)])]
+#[OAS\Schema(
+    component: 'ChannelActionParamsPercentageAndTilt',
+    description: 'Action params for `REVEAL`, `REVEAL_PARTIALLY`, `SHUT` or `SHUT_PARTIALLY` actions.',
+    properties: ['percentage' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100), 'tilt' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100)]
+)]
 class ShutPartiallyActionExecutor extends SingleChannelActionExecutor {
     public function getSupportedAction(): ChannelFunctionAction {
         return ChannelFunctionAction::SHUT_PARTIALLY();

@@ -6,16 +6,19 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigInvertedLogic", description="Config for sensors.",
- *   @OA\Property(property="invertedLogic", type="boolean"),
- *   @OA\Property(property="filteringTimeMs", type="integer", minimum=30, maximum=3000),
- *   @OA\Property(property="timeoutS", type="number", minimum=0.1, maximum=3600),
- *   @OA\Property(property="sensitivity", type="integer", minimum=0, maximum=100),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigInvertedLogic',
+    description: 'Config for sensors.',
+    properties: [
+        'invertedLogic' => OAS\Type::Boolean,
+        'filteringTimeMs' => new OAS\Schema(type: 'integer', minimum: 30, maximum: 3000),
+        'timeoutS' => new OAS\Schema(type: 'number', minimum: 0.1, maximum: 3600),
+        'sensitivity' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100),
+        'localAlarmIndication' => new OAS\Schema(type: 'boolean', description: 'Local alarm indication, present only when the device reports a boolean value.')
+    ]
+)]
 class BinarySensorUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 
@@ -32,10 +35,19 @@ class BinarySensorUserConfigTranslator extends UserConfigTranslator {
         if ($subject->getUserConfigValue('sensitivity') !== null) {
             $config['sensitivity'] = $subject->getUserConfigValue('sensitivity');
         }
+        $localAlarmIndication = $subject->getUserConfigValue('localAlarmIndication');
+        if (is_bool($localAlarmIndication)) {
+            $config['localAlarmIndication'] = $localAlarmIndication;
+        }
         return $config;
     }
 
     public function setConfig(HasUserConfig $subject, array $config) {
+        if (array_key_exists('localAlarmIndication', $config)) {
+            Assertion::boolean($config['localAlarmIndication']);
+            Assertion::boolean($subject->getUserConfigValue('localAlarmIndication'), 'Local alarm indication is not supported.');
+            $subject->setUserConfigValue('localAlarmIndication', $config['localAlarmIndication']);
+        }
         if (array_key_exists('invertedLogic', $config)) {
             $subject->setUserConfigValue('invertedLogic', boolval($config['invertedLogic']));
         }
@@ -52,6 +64,14 @@ class BinarySensorUserConfigTranslator extends UserConfigTranslator {
             Assertion::between($config['sensitivity'], 0, 100, 'Sensitivity must be between 0 and 100.');
             $subject->setUserConfigValue('sensitivity', intval($config['sensitivity']));
         }
+    }
+
+    public function clearConfig(HasUserConfig $subject): void {
+        $config = array_map(function () {
+            return null;
+        }, $this->getConfig($subject));
+        unset($config['localAlarmIndication']);
+        $this->setConfig($subject, $config);
     }
 
     public function supports(HasUserConfig $subject): bool {
@@ -71,6 +91,9 @@ class BinarySensorUserConfigTranslator extends UserConfigTranslator {
             ChannelFunction::FLOOD_SENSOR,
             ChannelFunction::MOTION_SENSOR,
             ChannelFunction::BINARY_SENSOR,
+            ChannelFunction::SMOKE_SENSOR,
+            ChannelFunction::CARBON_MONOXIDE_SENSOR,
+            ChannelFunction::GAS_SENSOR,
         ]);
     }
 }

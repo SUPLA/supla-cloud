@@ -4,13 +4,9 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateConnected",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="connectedCode", type="string"),
- * )
- */
+#[OAS\Schema(component: 'ChannelStateConnected', properties: ['connected' => OAS\Type::Boolean, 'connectedCode' => OAS\Type::String])]
 class ConnectedChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

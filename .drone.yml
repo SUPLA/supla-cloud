@@ -20,7 +20,7 @@ name: default
 
 steps:
   - name: install-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [clone]
     commands:
       - npm -v
@@ -29,13 +29,13 @@ steps:
       - npm ci
 
   - name: build-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [install-frontend]
     commands:
       - cd frontend && npm run build
 
   - name: lint-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [install-frontend]
     commands:
       - cd frontend
@@ -43,13 +43,13 @@ steps:
       - npm run format:check
 
   - name: audit-frontend
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [install-frontend]
     commands:
       - cd frontend && npm audit --omit=dev
 
   - name: test-frontend-unit
-    image: node:22.20.0-slim
+    image: node:26.13.0-slim
     depends_on: [build-frontend]
     commands:
       - cd frontend
@@ -60,7 +60,7 @@ steps:
     pull: always
     depends_on: [clone]
     commands:
-      - composer install --optimize-autoloader
+      - composer install --optimize-autoloader --no-scripts
 
   - name: lint-backend
     image: supla/supla-cloud:ci-php8.4
@@ -112,7 +112,7 @@ steps:
       - ./vendor/bin/phpunit --stop-on-error --stop-on-failure --testsuite integration
 
   - name: test-e2e
-    image: cypress/base:22.20.0
+    image: cypress/base:26.13.0
     depends_on: [install-backend, build-frontend]
     environment:
       CYPRESS_DATABASE: mysql://root:drone@database/supla_test_e2e
@@ -121,7 +121,7 @@ steps:
       - echo "deb https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/sury-php.list
       - wget -qO /etc/apt/trusted.gpg.d/sury-php.gpg https://packages.sury.org/php/apt.gpg
       - wget https://get.symfony.com/cli/installer -O - | bash
-      - mv /root/.symfony5/bin/symfony /usr/local/bin/symfony
+      - mv /root/.config/symfony-cli/bin/symfony /usr/local/bin/symfony
       - apt-get update && apt-get install -y dialog php8.4 php8.4-curl php8.4-dom php8.4-intl php8.4-mbstring php8.4-mysql php8.4-zip php8.4-pgsql
       - sh bin/write-ci-env.sh .env.e2e.local
       - sh bin/wait-for-service.sh database mariadb
@@ -132,7 +132,7 @@ steps:
       - npm run test:e2e:ci
 
   - name: test-e2e-nightly
-    image: cypress/base:22.20.0
+    image: cypress/base:26.13.0
     depends_on: [test-e2e]
     when:
       cron: nightly
@@ -144,7 +144,7 @@ steps:
       - npm run test:e2e:nightly
 
   - name: dump-logs
-    image: cypress/base:22.20.0
+    image: cypress/base:26.13.0
     depends_on: [api-tests, test-e2e]
     failure: ignore
     when:
@@ -174,7 +174,7 @@ steps:
 
 services:
   - name: database
-    image: mariadb:12.2.2
+    image: mariadb:12.3.3
     environment:
       MYSQL_DATABASE: supla_test
       MYSQL_USER: drone

@@ -36,6 +36,7 @@ use App\Enums\ScheduleMode;
 use App\Model\ChannelStateGetter\ChannelStateGetter;
 use App\Model\Dependencies\ChannelDependencies;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
+use App\Model\UserConfigTranslator\HvacReferenceCompatibility;
 use App\Supla\SuplaServerMock;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
@@ -63,6 +64,36 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($location);
         $this->flush();
         $this->hvacChannel = $this->device->getChannels()[2];
+    }
+
+    public function testCanonicalMainThermometerIsReadAndSavedById() {
+        $thermometer = $this->device->getChannels()[1];
+        $config = $this->hvacChannel->getUserConfig();
+        unset($config['mainThermometerChannelNo']);
+        $config['mainThermometerChannelId'] = $thermometer->getId();
+        $this->hvacChannel->setUserConfig($config);
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $this->assertSame($thermometer->getId(), $translator->getConfig($this->hvacChannel)['mainThermometerChannelId']);
+        $translator->setConfig($this->hvacChannel, ['mainThermometerChannelId' => $thermometer->getId()]);
+        $this->assertSame($thermometer->getId(), $this->hvacChannel->getUserConfigValue('mainThermometerChannelId'));
+        $this->assertArrayNotHasKey('mainThermometerChannelNo', $this->hvacChannel->getUserConfig());
+    }
+
+    public function testHvacRoleCompatibilityMatrix() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
+        $channels = $device->getChannels();
+        $this->assertTrue(HvacReferenceCompatibility::compatible($channels[0], 'mainThermometerChannelId'));
+        $this->assertTrue(HvacReferenceCompatibility::compatible($channels[1], 'auxThermometerChannelId'));
+        $this->assertTrue(HvacReferenceCompatibility::compatible($channels[5], 'binarySensorChannelId'));
+        $this->assertTrue(HvacReferenceCompatibility::compatible($channels[3], 'masterThermostatChannelId'));
+        $this->assertTrue(HvacReferenceCompatibility::compatible($channels[8], 'pumpSwitchChannelId'));
+        $this->assertTrue(HvacReferenceCompatibility::compatible($channels[9], 'heatOrColdSourceSwitchChannelId'));
+        $this->assertFalse(HvacReferenceCompatibility::compatible($channels[8], 'heatOrColdSourceSwitchChannelId'));
+        $this->assertFalse(HvacReferenceCompatibility::compatible($channels[6], 'binarySensorChannelId'));
+        EntityUtils::setField($channels[0], 'type', ChannelType::THERMOMETERDS18B20);
+        $this->assertFalse(HvacReferenceCompatibility::compatible($channels[0], 'mainThermometerChannelId'));
+        EntityUtils::setField($channels[8], 'type', ChannelType::RELAY2XG5LA1A);
+        $this->assertFalse(HvacReferenceCompatibility::compatible($channels[8], 'pumpSwitchChannelId'));
     }
 
     /** @dataProvider hvacChannelConfigs */
@@ -207,14 +238,59 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertEquals('HEAT', $content['config']['subfunction']);
         $this->assertEquals($this->device->getChannels()[0]->getId(), $content['config']['mainThermometerChannelId']);
         $hvacChannel = $this->freshEntity($this->hvacChannel);
-        $this->assertNull($hvacChannel->getUserConfigValue('mainThermometerChannelId'));
-        $this->assertEquals(0, $hvacChannel->getUserConfigValue('mainThermometerChannelNo'));
+        $this->assertEquals($content['config']['mainThermometerChannelId'], $hvacChannel->getUserConfigValue('mainThermometerChannelId'));
+        $this->assertArrayNotHasKey('mainThermometerChannelNo', $hvacChannel->getUserConfig());
         $this->assertSuplaCommandExecuted(sprintf(
             'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,6100,420,%d',
             $hvacChannel->getIoDevice()->getId(),
             $hvacChannel->getId(),
             ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC,
         ));
+    }
+
+    /** @dataProvider remoteMainThermometerCases */
+    public function testRemoteMainThermometer(string $case, int $expectedStatus) {
+        $location = $case === 'otherAccount'
+            ? $this->createLocation($this->createConfirmedUser('another@example.com'))
+            : $this->createLocation($this->user);
+        $type = $case === 'incompatible' ? ChannelType::RELAY : ChannelType::THERMOMETER;
+        $function = $case === 'incompatible' ? ChannelFunction::POWERSWITCH : ChannelFunction::THERMOMETER;
+        $remote = $this->createDevice($location, [[$type, $function]]);
+        EntityUtils::setField($this->device, 'flags', $case === 'destinationUnsupported' ? 0 : IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', $case === 'sourceUnsupported' ? 0 : IoDeviceFlags::SUPLAN_SUPPORTED);
+        if ($case === 'virtual') {
+            EntityUtils::setField($remote->getChannels()[0], 'isVirtual', true);
+        }
+        $this->flush();
+        $before = self::$container->get(SubjectConfigTranslator::class)->getConfig($this->hvacChannel);
+        $client = $this->createAuthenticatedClient($this->user);
+        $mainThermometerChannelId = $case === 'nonexistent' ? PHP_INT_MAX : $remote->getChannels()[0]->getId();
+        $payload = ['config' => ['mainThermometerChannelId' => $mainThermometerChannelId], 'configBefore' => $before];
+        if ($case === 'apiV24') {
+            $client->apiRequestV24('PUT', '/api/channels/' . $this->hvacChannel->getId(), $payload);
+        } else {
+            $client->apiRequestV3('PUT', '/api/channels/' . $this->hvacChannel->getId(), $payload);
+        }
+        $this->assertStatusCode($expectedStatus, $client->getResponse());
+        if ($expectedStatus === 200) {
+            $this->assertSame(
+                $remote->getChannels()[0]->getId(),
+                $this->freshEntity($this->hvacChannel)->getUserConfigValue('mainThermometerChannelId')
+            );
+        }
+    }
+
+    public static function remoteMainThermometerCases(): array {
+        return [
+            ['supported', 200],
+            ['sourceUnsupported', 400],
+            ['destinationUnsupported', 400],
+            ['otherAccount', 400],
+            ['nonexistent', 400],
+            ['incompatible', 400],
+            ['virtual', 400],
+            ['apiV24', 200],
+        ];
     }
 
     /** @depends testSettingMainThermometer */
@@ -238,8 +314,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertEquals('HEAT', $content['config']['subfunction']);
         $this->assertEquals($this->device->getChannels()[1]->getId(), $content['config']['mainThermometerChannelId']);
         $hvacChannel = $this->freshEntity($this->hvacChannel);
-        $this->assertNull($hvacChannel->getUserConfigValue('mainThermometerChannelId'));
-        $this->assertEquals(1, $hvacChannel->getUserConfigValue('mainThermometerChannelNo'));
+        $this->assertEquals($content['config']['mainThermometerChannelId'], $hvacChannel->getUserConfigValue('mainThermometerChannelId'));
+        $this->assertArrayNotHasKey('mainThermometerChannelNo', $hvacChannel->getUserConfig());
         $this->assertSuplaCommandExecuted(sprintf(
             'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,6100,420,%d',
             $hvacChannel->getIoDevice()->getId(),
@@ -309,8 +385,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertEquals('HEAT', $content['config']['subfunction']);
         $this->assertEquals($this->device->getChannels()[1]->getId(), $content['config']['auxThermometerChannelId']);
         $hvacChannel = $this->freshEntity($this->hvacChannel);
-        $this->assertNull($hvacChannel->getUserConfigValue('auxThermometerChannelId'));
-        $this->assertEquals(1, $hvacChannel->getUserConfigValue('auxThermometerChannelNo'));
+        $this->assertEquals($content['config']['auxThermometerChannelId'], $hvacChannel->getUserConfigValue('auxThermometerChannelId'));
+        $this->assertArrayNotHasKey('auxThermometerChannelNo', $hvacChannel->getUserConfig());
         $this->assertSuplaCommandExecuted(sprintf(
             'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,6100,420,%d',
             $this->hvacChannel->getIoDevice()->getId(),
@@ -479,6 +555,11 @@ class HvacIntegrationTest extends IntegrationTestCase {
             [['usedAlgorithm' => 'unicorn']],
             [['auxThermometerType' => 'unicorn']],
             [['auxThermometerChannelId' => 123]],
+            [['mainThermometerChannelId' => 123]],
+            [['binarySensorChannelId' => 123]],
+            [['masterThermostatChannelId' => 123]],
+            [['pumpSwitchChannelId' => 123]],
+            [['heatOrColdSourceSwitchChannelId' => 123]],
             [['auxThermometerChannelId' => 3]],
             [['mainThermometerChannelId' => 5]],
             [['binarySensorChannelId' => 3]],
@@ -531,7 +612,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient($this->user);
         $hvacChannel = $this->freshEntityById(IODeviceChannel::class, $hvacChannelId);
         $hvacChannel->setUserConfigValue('subfunction', 'HEAT');
-        $hvacChannel->setUserConfigValue('mainThermometerChannelNo', 2);
+        $hvacChannel->setUserConfigValue('mainThermometerChannelId', null);
         $this->getEntityManager()->persist($hvacChannel);
         $this->getEntityManager()->flush();
         $client->apiRequestV24('GET', '/api/channels/' . $hvacChannel->getId());
@@ -613,11 +694,13 @@ class HvacIntegrationTest extends IntegrationTestCase {
             [4, ['action' => 'TURN_OFF_WITH_DURATION', 'durationMs' => 0], 'ACTION-TURN-OFF:1,1,4'],
             [3, ['action' => 'TURN_OFF_WITH_DURATION', 'durationMs' => 100], 'ACTION-TURN-OFF-WITH-DURATION:1,1,3,100'],
             [4, ['action' => 'TURN_OFF_WITH_DURATION', 'durationMs' => 31535000000], 'ACTION-TURN-OFF-WITH-DURATION:1,1,4,31535000000'],
-            [3, ['action' => 'HVAC_SWITCH_TO_PROGRAM_MODE'], 'ACTION-HVAC-SWITCH-TO-PROGRAM-MODE:1,1,3'],
-            [4, ['action' => 'HVAC_SWITCH_TO_PROGRAM_MODE'], 'ACTION-HVAC-SWITCH-TO-PROGRAM-MODE:1,1,4'],
-            [8, ['action' => 'HVAC_SWITCH_TO_PROGRAM_MODE'], 'ACTION-HVAC-SWITCH-TO-PROGRAM-MODE:1,1,8'],
-            [3, ['action' => 'HVAC_SWITCH_TO_MANUAL_MODE'], 'ACTION-HVAC-SWITCH-TO-MANUAL-MODE:1,1,3'],
-            [4, ['action' => 'HVAC_SWITCH_TO_MANUAL_MODE'], 'ACTION-HVAC-SWITCH-TO-MANUAL-MODE:1,1,4'],
+            [3, ['action' => 'HVAC_SWITCH_TO_PROGRAM_MODE'], 'ACTION-SWITCH-TO-PROGRAM-MODE:1,1,3'],
+            [4, ['action' => 'HVAC_SWITCH_TO_PROGRAM_MODE'], 'ACTION-SWITCH-TO-PROGRAM-MODE:1,1,4'],
+            [8, ['action' => 'HVAC_SWITCH_TO_PROGRAM_MODE'], 'ACTION-SWITCH-TO-PROGRAM-MODE:1,1,8'],
+            [3, ['action' => 'HVAC_SWITCH_TO_MANUAL_MODE'], 'ACTION-SWITCH-TO-MANUAL-MODE:1,1,3'],
+            [4, ['action' => 'HVAC_SWITCH_TO_MANUAL_MODE'], 'ACTION-SWITCH-TO-MANUAL-MODE:1,1,4'],
+            [3, ['action' => 'SWITCH_TO_PROGRAM_MODE'], 'ACTION-SWITCH-TO-PROGRAM-MODE:1,1,3'],
+            [3, ['action' => 'SWITCH_TO_MANUAL_MODE'], 'ACTION-SWITCH-TO-MANUAL-MODE:1,1,3'],
             [3, ['action' => 'HVAC_SET_TEMPERATURE', 'temperature' => 22.5], 'ACTION-HVAC-SET-TEMPERATURE:1,1,3,2250'],
             [4, ['action' => 'HVAC_SET_TEMPERATURE', 'temperature' => 22.5], 'ACTION-HVAC-SET-TEMPERATURE:1,1,4,2250'],
             [8, ['action' => 'HVAC_SET_TEMPERATURE', 'temperature' => 22.5], 'ACTION-HVAC-SET-TEMPERATURE:1,1,8,2250'],
@@ -672,7 +755,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $client = $this->createAuthenticatedClient();
         $client->apiRequest(Request::METHOD_POST, '/api/schedules', [
             'channelId' => $this->hvacChannel->getId(),
-            'actionId' => ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE,
+            'actionId' => ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE,
             'mode' => ScheduleMode::ONCE,
             'timeExpression' => '2 2 * * *',
         ]);
@@ -681,7 +764,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertGreaterThan(0, $scheduleFromResponse['id']);
         $config = $scheduleFromResponse['config'][0];
         $this->assertEquals('2 2 * * *', $config['crontab']);
-        $this->assertEquals(ChannelFunctionAction::HVAC_SWITCH_TO_PROGRAM_MODE, $config['action']['id']);
+        $this->assertEquals(ChannelFunctionAction::SWITCH_TO_PROGRAM_MODE, $config['action']['id']);
     }
 
     /** @dataProvider stateExamples */
@@ -732,7 +815,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(['connected' => false], $state);
     }
 
-    public function testChangingLocationOfThermostatAlsoChangesThermometersLocation() {
+    public function testChangingLocationOfThermostatPreservesThermometersLocation() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
         $device->getChannels()[2]->setUserConfig([]);
         $device->getChannels()[4]->setUserConfig([]);
@@ -747,29 +830,24 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $location = $this->createLocation($this->user);
         $client = $this->createAuthenticatedClient();
         $client->apiRequestV3('PUT', "/api/channels/$hvacId?safe=true", ['locationId' => $location->getId()]);
-        $this->assertStatusCode(409, $client->getResponse());
-        $content = json_decode($client->getResponse()->getContent());
-        $this->assertEquals([$mainThermoId], array_column($content->dependencies->channels, 'id'));
-        $client->apiRequestV3('PUT', "/api/channels/$hvacId", ['locationId' => $location->getId()]);
-        $this->assertEquals($location->getId(), $this->freshChannelById($mainThermoId)->getLocation()->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertEquals($originalLocationId, $this->freshChannelById($mainThermoId)->getLocation()->getId());
         $this->assertEquals($originalLocationId, $this->freshChannelById($auxThermoId)->getLocation()->getId());
         $this->assertEquals($location->getId(), $this->freshChannelById($hvacId)->getLocation()->getId());
         return [$mainThermoId, $auxThermoId, $hvacId];
     }
 
-    /** @depends testChangingLocationOfThermostatAlsoChangesThermometersLocation */
-    public function testChangingLocationOfThermometerAlsoChangesThermostatLocation(array $ids) {
+    /** @depends testChangingLocationOfThermostatPreservesThermometersLocation */
+    public function testChangingLocationOfThermometerPreservesThermostatLocation(array $ids) {
         [$mainThermoId, $auxThermoId, $hvacId] = $ids;
         $originalLocationId = $this->freshChannelById($auxThermoId)->getLocation()->getId();
+        $hvacLocationId = $this->freshChannelById($hvacId)->getLocation()->getId();
         $location = $this->createLocation($this->user);
         $client = $this->createAuthenticatedClient();
         $client->apiRequestV3('PUT', "/api/channels/$mainThermoId?safe=true", ['locationId' => $location->getId()]);
-        $this->assertStatusCode(409, $client->getResponse());
-        $content = json_decode($client->getResponse()->getContent());
-        $this->assertEquals([$hvacId], array_column($content->dependencies->channels, 'id'));
-        $client->apiRequestV3('PUT', "/api/channels/$mainThermoId", ['locationId' => $location->getId()]);
+        $this->assertStatusCode(200, $client->getResponse());
         $this->assertEquals($location->getId(), $this->freshChannelById($mainThermoId)->getLocation()->getId());
-        $this->assertEquals($location->getId(), $this->freshChannelById($hvacId)->getLocation()->getId());
+        $this->assertEquals($hvacLocationId, $this->freshChannelById($hvacId)->getLocation()->getId());
         $this->assertEquals($originalLocationId, $this->freshChannelById($auxThermoId)->getLocation()->getId());
     }
 
@@ -844,12 +922,13 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(ChannelFunction::NONE, $this->freshEntityById(IODeviceChannel::class, $mainThermoId)->getFunction()->getId());
         /** @var IODeviceChannel $hvacChannel */
         $hvacChannel = $this->freshEntityById(IODeviceChannel::class, $hvacId);
-        $this->assertNull($hvacChannel->getUserConfigValue('mainThermometerChannelNo'));
+        $this->assertNull($hvacChannel->getUserConfigValue('mainThermometerChannelId'));
+        $this->assertArrayNotHasKey('mainThermometerChannelNo', $hvacChannel->getUserConfig());
     }
 
     public function testDeletingHvacDeviceWithInvalidConfig() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
-        $device->getChannels()[2]->setUserConfigValue('mainThermometerChannelNo', 123);
+        $device->getChannels()[2]->setUserConfigValue('mainThermometerChannelId', 123);
         $this->persist($device->getChannels()[2]);
         $client = $this->createAuthenticatedClient();
         $client->request('DELETE', '/api/iodevices/' . $device->getId());
@@ -890,8 +969,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $content = json_decode($response->getContent(), true);
         $this->assertEquals($this->device->getChannels()[8]->getId(), $content['config']['pumpSwitchChannelId']);
         $hvacChannel = $this->freshEntity($this->hvacChannel);
-        $this->assertNull($hvacChannel->getUserConfigValue('pumpSwitchChannelId'));
-        $this->assertEquals(8, $hvacChannel->getUserConfigValue('pumpSwitchChannelNo'));
+        $this->assertEquals($content['config']['pumpSwitchChannelId'], $hvacChannel->getUserConfigValue('pumpSwitchChannelId'));
+        $this->assertArrayNotHasKey('pumpSwitchChannelNo', $hvacChannel->getUserConfig());
         $this->assertSuplaCommandExecuted(sprintf(
             'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,6100,420,%d',
             $hvacChannel->getIoDevice()->getId(),
@@ -930,7 +1009,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(ChannelFunction::NONE, $this->freshEntityById(IODeviceChannel::class, $pumpId)->getFunction()->getId());
         /** @var IODeviceChannel $hvacChannel */
         $hvacChannel = $this->freshEntityById(IODeviceChannel::class, $hvacId);
-        $this->assertNull($hvacChannel->getUserConfigValue('pumpSwitchChannelNo'));
+        $this->assertNull($hvacChannel->getUserConfigValue('pumpSwitchChannelId'));
+        $this->assertArrayNotHasKey('pumpSwitchChannelNo', $hvacChannel->getUserConfig());
     }
 
     public function testSettingHeatOrColdSourceSwitch() {
@@ -951,8 +1031,8 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $content = json_decode($response->getContent(), true);
         $this->assertEquals($device->getChannels()[9]->getId(), $content['config']['heatOrColdSourceSwitchChannelId']);
         $hvacChannel = $this->freshEntity($hvacChannel);
-        $this->assertNull($hvacChannel->getUserConfigValue('heatOrColdSourceSwitchChannelId'));
-        $this->assertEquals(9, $hvacChannel->getUserConfigValue('heatOrColdSourceSwitchChannelNo'));
+        $this->assertEquals($content['config']['heatOrColdSourceSwitchChannelId'], $hvacChannel->getUserConfigValue('heatOrColdSourceSwitchChannelId'));
+        $this->assertArrayNotHasKey('heatOrColdSourceSwitchChannelNo', $hvacChannel->getUserConfig());
         $this->assertSuplaCommandExecuted(sprintf(
             'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,6100,420,%d',
             $hvacChannel->getIoDevice()->getId(),
@@ -979,7 +1059,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
         $dhw = $device->getChannels()[4];
         $properties = $dhw->getProperties();
-        $properties['hiddenConfigFields'] = ['auxThermometerChannelNo'];
+        $properties['hiddenConfigFields'] = ['auxThermometerChannelId'];
         EntityUtils::setField($dhw, 'properties', json_encode($properties));
         $dhw = $this->persist($dhw);
         $client = $this->createAuthenticatedClient($this->user);
@@ -1078,7 +1158,7 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $thermostatSlave = $this->persist($thermostatSlave);
         $channelConfig = $channelParamConfigTranslator->getConfig($thermostatSlave);
         $this->assertEquals($thermostatMaser->getId(), $channelConfig['masterThermostatChannelId']);
-        $this->assertEquals(2, $thermostatSlave->getUserConfigValue('masterThermostatChannelNo'));
+        $this->assertEquals($thermostatMaser->getId(), $thermostatSlave->getUserConfigValue('masterThermostatChannelId'));
         return $device->getId();
     }
 
@@ -1143,6 +1223,24 @@ class HvacIntegrationTest extends IntegrationTestCase {
         $this->assertStringContainsString('required by another channel', $content['message']);
     }
 
+    public function testDeletingReferencedChannelClearsReadOnlyReference() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
+        $thermometer = $device->getChannels()[1];
+        $hvac = $device->getChannels()[2];
+        $hvacId = $hvac->getId();
+        $properties = $hvac->getProperties();
+        $properties['readOnlyConfigFields'] = ['mainThermometerChannelId'];
+        EntityUtils::setField($hvac, 'properties', json_encode($properties));
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient();
+        $client->request('DELETE', '/api/channels/' . $thermometer->getId());
+        $this->assertStatusCode(204, $client->getResponse());
+        $hvac = $this->freshChannelById($hvacId);
+        $this->assertNull($hvac->getUserConfigValue('mainThermometerChannelId'));
+        $this->assertSame(['mainThermometerChannelId'], $hvac->getProperty('readOnlyConfigFields'));
+    }
+
     /** @see https://github.com/SUPLA/supla-cloud/issues/910 */
     public function testCanHideThermostatWithoutHidingThermometer() {
         $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceHvac($this->device->getLocation());
@@ -1177,12 +1275,35 @@ class HvacIntegrationTest extends IntegrationTestCase {
 
     public function testIssue885() {
         $dump = file_get_contents(__DIR__ . '/../fixtures/issue-885.sql');
-        $this->getEntityManager()->getConnection()->executeStatement($dump);
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement($dump);
+        $rows = $connection->fetchAllAssociative('SELECT id, channel_number, user_config, properties FROM supla_dev_channel WHERE iodevice_id = ?', [26311]);
+        $idsByNumber = array_column($rows, 'id', 'channel_number');
+        foreach ($rows as $row) {
+            if ($row['user_config'] === null) {
+                continue;
+            }
+            $config = json_decode($row['user_config'], true);
+            foreach (['mainThermometer', 'auxThermometer', 'binarySensor', 'masterThermostat', 'pumpSwitch', 'heatOrColdSourceSwitch'] as $field) {
+                if (!array_key_exists($field . 'ChannelNo', $config)) {
+                    continue;
+                }
+                $number = $config[$field . 'ChannelNo'] ?? null;
+                $config[$field . 'ChannelId'] = $number !== null && isset($idsByNumber[$number]) ? (int)$idsByNumber[$number] : null;
+                if ($field === 'mainThermometer' && $config[$field . 'ChannelId'] === (int)$row['id']) {
+                    $config[$field . 'ChannelId'] = null;
+                }
+                unset($config[$field . 'ChannelNo']);
+            }
+            $connection->update('supla_dev_channel', ['user_config' => json_encode($config)], ['id' => $row['id']]);
+        }
         $problematicChannel = $this->freshChannelById(107178);
         $depFinder = self::$container->get(ChannelDependencies::class);
         $dependencies = $depFinder->getItemsThatDependOnLocation($problematicChannel);
         $this->assertArrayHasKey('channels', $dependencies);
-        $this->assertCount(10, $dependencies['channels']);
+        $this->assertCount(0, $dependencies['channels']);
+        $config = self::$container->get(SubjectConfigTranslator::class)->getConfig($problematicChannel);
+        $this->assertSame((int)$idsByNumber[1], $config['mainThermometerChannelId']);
     }
 
     public function testChangingLocalUILock() {

@@ -4086,3 +4086,54 @@ DELIMITER ;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2023-12-19  9:52:54
+
+-- Historical ChannelNo references for Version20261204143358. Device 1 has
+-- channels 0, 1 and 2 (IDs 1, 2 and 3); channel 127 exists only on device 2.
+UPDATE supla_dev_channel SET channel_number = 127 WHERE id = 4;
+INSERT INTO supla_dev_channel
+    (id, iodevice_id, user_id, channel_number, type, func, param1, param2, param3, user_config, properties)
+VALUES
+    (10000, 1, 1, 1000, 6100, 420, 0, 0, 0,
+     '{"mainThermometerChannelNo":0,"auxThermometerChannelNo":1,"binarySensorChannelNo":2,"masterThermostatChannelNo":127,"pumpSwitchChannelNo":-1,"heatOrColdSourceSwitchChannelNo":null,"other":{"empty":{},"number":1.0}}',
+     '{"hiddenConfigFields":["pumpSwitchChannelNo","other"],"readOnlyConfigFields":["binarySensorChannelNo"]}'),
+    (10001, 1, 1, 1001, 6100, 422, 0, 0, 0,
+     '{"mainThermometerChannelNo":0,"mainThermometerChannelId":null,"auxThermometerChannelNo":1,"auxThermometerChannelId":2}', NULL),
+    (10002, 1, 1, 1002, 3200, 980, 0, 0, 0,
+     '{"sensors":[{"channelNo":0,"fillLevel":10},{"channelNo":127},{"channelNo":-1},{"channelNo":0,"channelId":null},null,"diagnostic"],"other":{"empty":{}}}',
+     '{"hiddenConfigFields":["sensors.channelNo"],"readOnlyConfigFields":["sensors.channelNo"]}'),
+    (10003, 1, 1, 1003, 3200, 981, 0, 0, 0, '{"sensors":[{"channelNo":0}]}', NULL),
+    (10004, 1, 1, 1004, 3200, 982, 0, 0, 0, '{"sensors":[{"channelNo":0}]}', NULL),
+    (10005, 1, 1, 1005, 7000, 500, 0, 0, 0,
+     '{"sensorChannelNumbers":[0,null,127,-1,"0"],"other":{"empty":{},"number":1.0}}',
+     '{"hiddenConfigFields":["sensorChannelNumbers","other"],"readOnlyConfigFields":["sensorChannelNumbers"]}'),
+    (10006, 1, 1, 1006, 7000, 500, 0, 0, 0, '{"sensorChannelNumbers":[0],"floodSensorChannelIds":null}', NULL),
+    (10007, 1, 1, 1007, 6100, 425, 0, 0, 0, '{broken', '{"hiddenConfigFields":["binarySensorChannelNo"]}'),
+    (10008, 1, 1, 1008, 6100, 426, 0, 0, 0, '{"mainThermometerChannelNo":0}', '{broken'),
+    (10009, 1, 1, 1009, 6100, 420, 0, 0, 0,
+     '{"mainThermometerChannelNo":1009,"auxThermometerChannelNo":null,"binarySensorChannelNo":-1,"masterThermostatChannelNo":0,"pumpSwitchChannelNo":255,"heatOrColdSourceSwitchChannelNo":"0"}', NULL),
+    (10010, 1, 1, 1010, 2900, 140, 0, 0, 0, '{"mainThermometerChannelNo":0,"sensorChannelNumbers":[0]}', NULL);
+
+-- More than one batch of both HVAC and container rows.
+INSERT INTO supla_dev_channel
+    (id, iodevice_id, user_id, channel_number, type, func, param1, param2, param3, user_config)
+SELECT 11000 + n, 1, 1, 2000 + n, 6100, 420, 0, 0, 0, '{"auxThermometerChannelNo":0}'
+FROM (SELECT a.n + 10*b.n + 100*c.n AS n
+      FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+            UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a
+      CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+                  UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b
+      CROSS JOIN (SELECT 0 n UNION ALL SELECT 1) c) numbers WHERE n < 101;
+INSERT INTO supla_dev_channel
+    (id, iodevice_id, user_id, channel_number, type, func, param1, param2, param3, user_config)
+SELECT id + 2000, 1, 1, channel_number + 2000, 7000, 500, 0, 0, 0,
+       '{"sensorChannelNumbers":[0,127]}'
+FROM supla_dev_channel WHERE id BETWEEN 11000 AND 11100;
+INSERT INTO supla_dev_channel
+    (id, iodevice_id, user_id, channel_number, type, func, param1, param2, param3, user_config)
+SELECT 12000 + n, 1, 1, 3000 + n, 3200, 982, 0, 0, 0, '{"sensors":[{"channelNo":0},{"channelNo":127}]}'
+FROM (SELECT a.n + 10*b.n + 100*c.n AS n
+      FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+            UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a
+      CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+                  UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b
+      CROSS JOIN (SELECT 0 n UNION ALL SELECT 1) c) numbers WHERE n < 101;

@@ -7,45 +7,67 @@ use App\Model\TimeProvider;
 use App\Utils\NumberUtils;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="DeviceConfig", description="Configuration of the IO Device.",
- *   @OA\Property(property="statusLed", type="string"),
- *   @OA\Property(property="screenBrightness", type="object",
- *     @OA\Property(property="auto", type="boolean"),
- *     @OA\Property(property="level", type="integer", minimum=-100, maximum=100),
- *   ),
- *   @OA\Property(property="buttonVolume", type="integer", minimum=0, maximum=100),
- *   @OA\Property(property="automaticTimeSync", type="boolean"),
- *   @OA\Property(property="homeScreen", type="object",
- *     @OA\Property(property="content", type="string"),
- *     @OA\Property(property="offDelay", type="integer", description="Number of seconds or `0` to disable."),
- *     @OA\Property(property="offDelayType", type="string"),
- *   ),
- *   @OA\Property(property="userInterface", type="object",
- *     @OA\Property(property="disabled", type="boolean"),
- *     @OA\Property(property="minAllowedTemperatureSetpointFromLocalUI", type="number"),
- *     @OA\Property(property="maxAllowedTemperatureSetpointFromLocalUI", type="number"),
- *   ),
- *   @OA\Property(property="userInterfaceConstraints", type="object",
- *     @OA\Property(property="minAllowedTemperatureSetpoint", type="number"),
- *     @OA\Property(property="maxAllowedTemperatureSetpoint", type="number"),
- *   ),
- *   @OA\Property(property="homeScreenContentAvailable", type="string"),
- *   @OA\Property(property="firmwareUpdatePolicy", type="string"),
- * )
- */
+#[OAS\Schema(
+    component: 'DeviceConfig',
+    description: 'Configuration of the IO Device.',
+    properties: [
+        'statusLed' => OAS\Type::String,
+        'screenBrightness' => new OAS\Schema(type: 'object', properties: ['auto' => OAS\Type::Boolean, 'level' => new OAS\Schema(type: 'integer', minimum: -100, maximum: 100)]),
+        'buttonVolume' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100),
+        'automaticTimeSync' => OAS\Type::Boolean,
+        'homeScreen' => new OAS\Schema(type: 'object', properties: ['content' => OAS\Type::String, 'offDelay' => new OAS\Schema(type: 'integer', description: 'Number of seconds or `0` to disable.'), 'offDelayType' => OAS\Type::String]),
+        'userInterface' => new OAS\Schema(type: 'object', properties: ['disabled' => OAS\Type::Boolean, 'minAllowedTemperatureSetpointFromLocalUI' => OAS\Type::Number, 'maxAllowedTemperatureSetpointFromLocalUI' => OAS\Type::Number]),
+        'userInterfaceConstraints' => new OAS\Schema(type: 'object', properties: ['minAllowedTemperatureSetpoint' => OAS\Type::Number, 'maxAllowedTemperatureSetpoint' => OAS\Type::Number]),
+        'homeScreenContentAvailable' => OAS\Type::String,
+        'firmwareUpdatePolicy' => OAS\Type::String,
+        'inputActivation' => new OAS\Schema(type: 'string', description: 'Optional device input activation mode. Only modes reported in inputActivationAvailable can be selected.'),
+        'inputActivationAvailable' => new OAS\Schema(type: 'array', readOnly: true, description: 'Optional device-reported modes.', items: new OAS\Schema\Items(type: 'string', enum: ['GND', 'VCC', 'GND_OR_VCC'])),
+        'thermalProtection' => new OAS\Schema(
+            type: 'object',
+            description: 'Optional; present when reported by the device.',
+            properties: ['threshold' => new OAS\Schema(type: 'number', description: 'Threshold in °C, stored with 0.1°C precision.'), 'enabled' => OAS\Type::Boolean]
+        ),
+        'thermalProtectionConstraints' => new OAS\Schema(
+            type: 'object',
+            readOnly: true,
+            description: 'Optional device-reported limits; editing is unavailable if absent or inconsistent.',
+            properties: [
+                    'minThreshold' => new OAS\Schema(type: 'number', readOnly: true, description: 'Minimum in °C.'),
+                    'maxThreshold' => new OAS\Schema(type: 'number', readOnly: true, description: 'Maximum in °C.'),
+                    'disableAllowed' => new OAS\Schema(type: 'boolean', readOnly: true)
+                ]
+        )
+    ]
+)]
 readonly class IODeviceConfigTranslator {
+    private const INPUT_ACTIVATION_MODES = ['GND', 'VCC', 'GND_OR_VCC'];
+
     public function __construct(private HvacThermostatConfigTranslator $hvacConfigTranslator, private TimeProvider $timeProvider) {
     }
 
     public function getConfig(IODevice $device): array {
         $config = $device->getUserConfig();
         $props = $device->getProperties();
+        unset($config['inputActivationAvailable']);
+        $availableModes = $this->getInputActivationAvailable($device);
+        if (is_string($config['inputActivation'] ?? null) && $availableModes) {
+            $config['inputActivationAvailable'] = $availableModes;
+        }
+        if (array_key_exists('thermalProtection', $config)) {
+            $thermal = $config['thermalProtection'];
+            $constraints = $this->getThermalProtectionConstraints($device);
+            if ($constraints !== null) {
+                $config['thermalProtection']['threshold'] = NumberUtils::maximumDecimalPrecision($thermal['threshold'] / 10);
+                $config['thermalProtectionConstraints'] = $constraints;
+            } else {
+                unset($config['thermalProtection']);
+            }
+        }
         if ($props['homeScreenContentAvailable'] ?? false) {
             $config['homeScreenContentAvailable'] = $props['homeScreenContentAvailable'];
         }
@@ -92,12 +114,31 @@ readonly class IODeviceConfigTranslator {
 
     public function setConfig(IODevice $device, array $config): void {
         $currentConfig = $this->getConfig($device);
+        unset($config['inputActivationAvailable']);
+        if (array_key_exists('thermalProtectionConstraints', $config)) {
+            Assertion::true(
+                isset($currentConfig['thermalProtectionConstraints'])
+                    && $config['thermalProtectionConstraints'] == $currentConfig['thermalProtectionConstraints'],
+                'Thermal protection constraints are read-only.'
+            );
+            unset($config['thermalProtectionConstraints']);
+        }
+        if (array_key_exists('thermalProtection', $config) && !array_key_exists('thermalProtection', $currentConfig)) {
+            throw new \InvalidArgumentException(
+                'Thermal protection cannot be edited: device configuration or constraints are unavailable or inconsistent.'
+            );
+        }
         $config = array_diff_key($config, ['homeScreenContentAvailable' => '']);
         Assertion::allInArray(array_keys($config), array_keys($currentConfig));
         foreach ($config as $settingName => $value) {
             Assertion::keyExists($currentConfig, $settingName, 'Cannot set this setting in this device: ' . $settingName);
             if ($settingName === 'statusLed') {
                 Assertion::inArray($value, ['OFF_WHEN_CONNECTED', 'ALWAYS_OFF', 'ON_WHEN_CONNECTED'], null, 'statusLed');
+            }
+            if ($settingName === 'inputActivation') {
+                Assertion::string($value, null, 'inputActivation');
+                Assertion::inArray($value, self::INPUT_ACTIVATION_MODES, null, 'inputActivation');
+                Assertion::inArray($value, $currentConfig['inputActivationAvailable'] ?? [], 'Input activation mode is not available on this device.');
             }
             if ($settingName === 'powerStatusLed') {
                 Assertion::inArray($value, ['DISABLED', 'ENABLED'], null, 'statusLed');
@@ -144,6 +185,9 @@ readonly class IODeviceConfigTranslator {
             if ($settingName === 'automaticTimeSync') {
                 Assert::that($value, null, 'automaticTimeSync')->boolean();
             }
+            if ($settingName === 'thermalProtection') {
+                $value = $this->buildThermalProtectionConfig($device, $value);
+            }
             if ($settingName === 'firmwareUpdatePolicy') {
                 Assertion::inArray($value, ['DISABLED', 'SECURITY_ONLY', 'ALL_ENABLED', 'FORCED_OFF'], null, 'firmwareUpdatePolicy');
                 if ($value === 'FORCED_OFF') {
@@ -183,6 +227,56 @@ readonly class IODeviceConfigTranslator {
             }
             $device->setUserConfigValue($settingName, $value);
         }
+    }
+
+    private function getInputActivationAvailable(IODevice $device): array {
+        $modes = $device->getProperties()['inputActivationAvailable'] ?? null;
+        if (!is_array($modes) || !array_is_list($modes)) {
+            return [];
+        }
+        return array_values(array_filter($modes, fn ($mode) => is_string($mode) && in_array($mode, self::INPUT_ACTIVATION_MODES, true)));
+    }
+
+    private function getThermalProtectionConstraints(IODevice $device): ?array {
+        $thermal = $device->getUserConfig()['thermalProtection'] ?? null;
+        $props = $device->getProperties()['thermalProtection'] ?? null;
+        if (
+            !is_array($thermal) || !is_array($props)
+            || !is_int($thermal['threshold'] ?? null) || !is_bool($thermal['enabled'] ?? null)
+            || !is_int($props['minThreshold'] ?? null) || !is_int($props['maxThreshold'] ?? null)
+            || !is_bool($props['disableAllowed'] ?? null)
+            || $props['minThreshold'] > $props['maxThreshold']
+            || $thermal['threshold'] < $props['minThreshold'] || $thermal['threshold'] > $props['maxThreshold']
+            || (!$thermal['enabled'] && !$props['disableAllowed'])
+        ) {
+            return null;
+        }
+        return [
+            'minThreshold' => NumberUtils::maximumDecimalPrecision($props['minThreshold'] / 10),
+            'maxThreshold' => NumberUtils::maximumDecimalPrecision($props['maxThreshold'] / 10),
+            'disableAllowed' => $props['disableAllowed'],
+        ];
+    }
+
+    private function buildThermalProtectionConfig(IODevice $device, $value): array {
+        $constraints = $this->getThermalProtectionConstraints($device);
+        Assertion::notNull($constraints, 'Thermal protection cannot be edited: device configuration or constraints are incomplete or inconsistent.');
+        Assertion::isArray($value, 'Thermal protection must be an object.');
+        Assertion::allInArray(array_keys($value), ['threshold', 'enabled'], null, 'thermalProtection');
+        $result = $device->getUserConfig()['thermalProtection'];
+        if (array_key_exists('threshold', $value)) {
+            $threshold = $value['threshold'];
+            Assertion::true((is_int($threshold) || is_float($threshold)) && is_finite($threshold), 'Invalid thermal protection threshold.');
+            Assertion::greaterOrEqualThan($threshold, $constraints['minThreshold'], null, 'thermalProtection.threshold');
+            Assertion::lessOrEqualThan($threshold, $constraints['maxThreshold'], null, 'thermalProtection.threshold');
+            $result['threshold'] = (int) round($threshold * 10);
+        }
+        if (array_key_exists('enabled', $value)) {
+            Assertion::boolean($value['enabled'], null, 'thermalProtection.enabled');
+            Assertion::true($value['enabled'] || $constraints['disableAllowed'], 'Disabling thermal protection is not allowed.');
+            $result['enabled'] = $value['enabled'];
+        }
+        return $result;
     }
 
     private function getUserInterfaceConstraints(IODevice $device): array {

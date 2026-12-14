@@ -20,6 +20,8 @@
         "ext-intl": "*",
         "ext-json": "*",
         "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
         "ext-zip": "*",
         "composer-runtime-api": "^2",
         "beberlei/assert": "^3.3.3",
@@ -44,7 +46,6 @@
         "symfony/dotenv": "^5.4",
         "symfony/expression-language": "^5.4",
         "symfony/flex": "^2.10",
-        "symfony/form": "^5.4",
         "symfony/framework-bundle": "^5.4",
         "symfony/lock": "^5.4",
         "symfony/mailer": "^5.4",
@@ -52,6 +53,7 @@
         "symfony/mime": "^5.4",
         "symfony/monolog-bundle": "^3.2",
         "symfony/polyfill-apcu": "^1.0",
+        "symfony/process": "^5.4",
         "symfony/runtime": "^5.4",
         "symfony/security-bundle": "^5.4",
         "symfony/serializer": "^5.4",
@@ -61,7 +63,8 @@
         "twig/intl-extra": "^3.3",
         "twig/twig": "^3.3",
         "ua-parser/uap-php": "^3.9",
-        "zircote/swagger-php": "^4.0"
+        "vaimo/composer-patches": "^6.1",
+        "zircote/swagger-php": "^7.15"
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.0",
@@ -70,13 +73,11 @@
         "rector/rector": "^2.3",
         "squizlabs/php_codesniffer": "^3.6",
         "symfony/browser-kit": "^5.4",
-        "symfony/phpunit-bridge": "^5.4",
-        "symfony/process": "^5.4"
+        "symfony/phpunit-bridge": "^5.4"
     },
     "scripts": {
         "auto-scripts": {
-            "cache:clear": "symfony-cmd",
-            "assets:install %PUBLIC_DIR%": "symfony-cmd"
+            "cache:clear": "symfony-cmd"
         },
         "post-install-cmd": [
             "@auto-scripts",
@@ -137,7 +138,8 @@
         "sort-packages": true,
         "allow-plugins": {
             "symfony/flex": true,
-            "symfony/runtime": true
+            "symfony/runtime": true,
+            "vaimo/composer-patches": true
         },
         "preferred-install": {
             "*": "dist"
@@ -147,6 +149,14 @@
         "symfony/symfony": "*"
     },
     "extra": {
+        "patches": {
+            "klapaudius/oauth-server-bundle": {
+                "Make nullable parameter types explicit for PHP 8.4": "patches/klapaudius-oauth-server-bundle-php84-nullable.patch"
+            },
+            "sensio/framework-extra-bundle": {
+                "Make nullable parameter types explicit for PHP 8.4": "patches/sensio-framework-extra-bundle-php84-nullable.patch"
+            }
+        },
         "symfony": {
             "allow-contrib": false,
             "require": "^5.4"

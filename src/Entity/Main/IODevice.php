@@ -162,6 +162,12 @@ class IODevice implements HasLocation, HasRelationsCount {
      */
     private $flags = 0;
 
+    /** @ORM\Column(name="suplan_root_epoch", type="integer", nullable=true, options={"unsigned"=true}) */
+    private $suplanRootEpoch;
+
+    /** @ORM\Column(name="suplan_accepted_channels", type="binary", length=512, nullable=true) */
+    private $suplanAcceptedChannels;
+
     /**
      * @ORM\Column(name="manufacturer_id", type="smallint", nullable=true)
      * @Groups({"basic"})
@@ -325,6 +331,8 @@ class IODevice implements HasLocation, HasRelationsCount {
             'setCfgModePasswordSupported' => IoDeviceFlags::SET_CFG_MODE_PASSWORD_SUPPORTED()->isOn($this->flags),
             'enterConfigurationModeAvailable' => IoDeviceFlags::ENTER_CONFIGURATION_MODE_AVAILABLE()->isOn($this->flags),
             'remoteRestartAvailable' => IoDeviceFlags::REMOTE_RESTART_AVAILABLE()->isOn($this->flags),
+            'syncDoneSupported' => IoDeviceFlags::SYNC_DONE_SUPPORTED()->isOn($this->flags),
+            'suplanSupported' => IoDeviceFlags::SUPLAN_SUPPORTED()->isOn($this->flags),
         ];
     }
 
@@ -339,6 +347,10 @@ class IODevice implements HasLocation, HasRelationsCount {
     /** @Groups({"basic"}) */
     public function isSleepModeEnabled(): bool {
         return IoDeviceFlags::SLEEP_MODE_ENABLED()->isSupported($this->flags);
+    }
+
+    public function isSyncDoneSupported(): bool {
+        return IoDeviceFlags::SYNC_DONE_SUPPORTED()->isOn($this->flags);
     }
 
     /** @return Collection|PushNotification[] */

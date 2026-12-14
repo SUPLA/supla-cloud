@@ -4,21 +4,22 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateTemperature",
- *     description="State of `THERMOMETER`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="temperature", type="number", description="value provided by the sensor, including possibly configured delta adjustment"),
- * )
- * @OA\Schema(schema="ChannelStateHumidityAndTemperature",
- *     description="State of `HUMIDITYANDTEMPERATURE`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="temperature", type="number", description="value provided by the sensor, including possibly configured delta adjustment"),
- *     @OA\Property(property="humidity", type="number", minimum=0, maximum=100, description="value provided by the sensor, including possibly configured delta adjustment"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateTemperature',
+    description: 'State of `THERMOMETER`.',
+    properties: ['connected' => OAS\Type::Boolean, 'temperature' => new OAS\Schema(type: 'number', description: 'value provided by the sensor, including possibly configured delta adjustment')]
+)]
+#[OAS\Schema(
+    component: 'ChannelStateHumidityAndTemperature',
+    description: 'State of `HUMIDITYANDTEMPERATURE`.',
+    properties: [
+        'connected' => OAS\Type::Boolean,
+        'temperature' => new OAS\Schema(type: 'number', description: 'value provided by the sensor, including possibly configured delta adjustment'),
+        'humidity' => new OAS\Schema(type: 'number', minimum: 0, maximum: 100, description: 'value provided by the sensor, including possibly configured delta adjustment')
+    ]
+)]
 class TemperatureChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

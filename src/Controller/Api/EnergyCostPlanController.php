@@ -172,8 +172,8 @@ class EnergyCostPlanController extends RestController {
      * )
      * @Rest\Post("/energy-cost-plans")
      * @Security("is_granted('ROLE_CHANNELS_RW')")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function postEnergyCostPlanAction(Request $request): View {
         [$name, $configuration] = $this->requestData($request);
         try {
@@ -223,8 +223,8 @@ class EnergyCostPlanController extends RestController {
      * )
      * @Rest\Put("/energy-cost-plans/{planId}", requirements={"planId"="^\d+$"})
      * @Security("is_granted('ROLE_CHANNELS_RW')")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function putEnergyCostPlanAction(Request $request, string $planId): View {
         // Preserve owner-scoped 404 behavior before inspecting a submitted document.
         $plan = $this->planService->get($this->getUser(), $planId);
@@ -245,8 +245,8 @@ class EnergyCostPlanController extends RestController {
      * )
      * @Rest\Delete("/energy-cost-plans/{planId}", requirements={"planId"="^\d+$"})
      * @Security("is_granted('ROLE_CHANNELS_RW')")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function deleteEnergyCostPlanAction(string $planId): Response {
         $plan = $this->planService->get($this->getUser(), $planId);
         $this->planService->assertAssignmentsAccessible($this->planService->assignmentsForPlan($this->getUser(), $plan));
@@ -268,8 +268,8 @@ class EnergyCostPlanController extends RestController {
      * @OA\Put(path="/channels/{channel}/energy-cost-plan-assignment", operationId="updateChannelEnergyCostPlanAssignment", summary="Assign energy cost plan to channel", tags={"Energy cost"}, @OA\Parameter(name="channel", in="path", required=true, @OA\Schema(type="integer")), @OA\RequestBody(required=true, @OA\JsonContent(required={"planId"}, @OA\Property(property="planId", type="integer", format="int64"))), @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/EnergyCostPlanAssignment")))
      * @Rest\Put("/channels/{channel}/energy-cost-plan-assignment")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function putEnergyCostPlanAssignmentAction(Request $request, IODeviceChannel $channel): View {
         $data = $request->request->all();
         Assertion::keyExists($data, 'planId', 'Missing planId.');
@@ -282,8 +282,8 @@ class EnergyCostPlanController extends RestController {
      * @OA\Post(path="/channels/{channel}/energy-cost-plan-assignment/from-starter", operationId="assignChannelEnergyCostPlanStarter", summary="Create or reuse and assign an energy cost plan starter", tags={"Energy cost"}, @OA\Parameter(name="channel", in="path", required=true, @OA\Schema(type="integer")), @OA\RequestBody(required=true, @OA\JsonContent(required={"starterId", "configuration"}, @OA\Property(property="starterId", type="string"), @OA\Property(property="configuration", ref="#/components/schemas/EnergyCostPlanConfiguration"))), @OA\Response(response="200", description="Success", @OA\JsonContent(type="object")))
      * @Rest\Post("/channels/{channel}/energy-cost-plan-assignment/from-starter")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function postEnergyCostPlanStarterAssignmentAction(Request $request, IODeviceChannel $channel): View {
         $data = $request->request->all();
         Assertion::keyExists($data, 'starterId', 'Missing starterId.');
@@ -314,8 +314,8 @@ class EnergyCostPlanController extends RestController {
      *
      * @Rest\Put("/channels/{channel}/energy-cost-plan-assignment/configuration")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function putEnergyCostPlanAssignmentConfigurationAction(Request $request, IODeviceChannel $channel): View {
         $data = $request->request->all();
         Assertion::keyExists($data, 'configuration', 'Missing configuration.');
@@ -352,8 +352,8 @@ class EnergyCostPlanController extends RestController {
      * @OA\Delete(path="/channels/{channel}/energy-cost-plan-assignment", operationId="deleteChannelEnergyCostPlanAssignment", summary="Delete channel energy cost plan assignment", tags={"Energy cost"}, @OA\Parameter(name="channel", in="path", required=true, @OA\Schema(type="integer")), @OA\Response(response="204", description="Success"))
      * @Rest\Delete("/channels/{channel}/energy-cost-plan-assignment")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
     public function deleteEnergyCostPlanAssignmentAction(IODeviceChannel $channel): Response {
         $this->planService->deleteAssignment($this->getUser(), $channel);
         return new Response('', Response::HTTP_NO_CONTENT);

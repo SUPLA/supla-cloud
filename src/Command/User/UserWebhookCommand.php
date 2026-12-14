@@ -68,7 +68,7 @@ class UserWebhookCommand extends Command {
         }
         $user = $this->userManager->userByEmail($username);
         Assertion::notNull($user, 'User does not exists.');
-        $this->tokenStorage->setToken(new UsernamePasswordToken($user, null, 'main'));
+        $this->tokenStorage->setToken(new UsernamePasswordToken($user, 'main'));
         $webhook = $this->stateWebhookRepository->findOrCreateForApiClientAndUser(null, $user);
         if ($webhook->getId()) {
             $io->writeln('Current webhook URL: ' . $webhook->getUrl());

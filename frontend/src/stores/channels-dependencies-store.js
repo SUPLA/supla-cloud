@@ -10,30 +10,50 @@ export const useChannelsDependenciesStore = defineStore('channelsDependencies', 
   const dependencies = computed(() => {
     return Object.values(
       channelsStore.list.reduce((acc, channel) => {
-        Object.keys(channel.config)
+        const config = channel?.config || {};
+        Object.keys(config)
           .filter((key) => key.endsWith('ChannelId'))
           .filter((key) => !hiddenRelations.includes(key))
-          .filter((key) => channel.config[key] > 0)
+          .filter((key) => Number.isInteger(config[key]) && config[key] > 0)
           .map((role) => ({
-            id: `ch_${role}_${Math.min(channel.config[role], channel.id)}_${Math.max(channel.config[role], channel.id)}`,
+            id: `ch_${role}_${Math.min(config[role], channel.id)}_${Math.max(config[role], channel.id)}`,
             role,
             channel1Id: channel.id,
-            channel2Id: channel.config[role],
+            channel2Id: config[role],
           }))
           .forEach((dep) => (acc[dep.id] = dep));
-        Object.keys(channel.config)
+        Object.keys(config)
           .filter((key) => key.endsWith('ChannelIds'))
           .filter((key) => !hiddenRelations.includes(key))
-          .filter((key) => channel.config[key]?.length > 0)
+          .filter((key) => Array.isArray(config[key]) && config[key].length > 0)
           .map((role) =>
-            channel.config[role].map((channelId) => ({
+            config[role]
+              .filter((channelId) => Number.isInteger(channelId) && channelId > 0)
+              .map((channelId) => ({
+                id: `ch_${role}_${Math.min(channelId, channel.id)}_${Math.max(channelId, channel.id)}`,
+                role,
+                channel1Id: channel.id,
+                channel2Id: channelId,
+              }))
+          )
+          .forEach((depList) => depList.forEach((dep) => (acc[dep.id] = dep)));
+
+        // Container sensors are entry-oriented so their canonical references
+        // live in sensors[].channelId rather than a *ChannelIds array.
+        if (Array.isArray(config.levelSensors)) {
+          config.levelSensors.forEach((sensor) => {
+            const channelId = sensor?.channelId;
+            if (!Number.isInteger(channelId) || channelId <= 0) return;
+            const role = 'levelSensorChannelIds';
+            const dep = {
               id: `ch_${role}_${Math.min(channelId, channel.id)}_${Math.max(channelId, channel.id)}`,
               role,
               channel1Id: channel.id,
               channel2Id: channelId,
-            }))
-          )
-          .forEach((depList) => depList.forEach((dep) => (acc[dep.id] = dep)));
+            };
+            acc[dep.id] = dep;
+          });
+        }
         return acc;
       }, {})
     );

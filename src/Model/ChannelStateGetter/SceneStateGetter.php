@@ -4,21 +4,22 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\Scene;
 use App\Enums\SceneInitiatiorType;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="SceneState",
- *     description="State of a scene.",
- *     required={"executing"},
- *     @OA\Property(property="executing", type="boolean"),
- *     @OA\Property(property="initiatorTypeId", type="integer", enum={0,1,2,3,4,5,6,7,8}),
- *     @OA\Property(property="initiatorType", type="string", enum={"UNKNOWN", "DEVICE", "CLIENT", "IPC", "MQTT", "AMAZON_ALEXA", "GOOGLE_HOME", "ACTION_TRIGGER", "SCENE"}),
- *     @OA\Property(property="initiatorId", type="integer", nullable=true),
- *     @OA\Property(property="initiatorName", type="string", nullable=true),
- *     @OA\Property(property="millisecondsFromStart", type="integer"),
- *     @OA\Property(property="millisecondsToEnd", type="integer"),
- * )
- */
+#[OAS\Schema(
+    component: 'SceneState',
+    description: 'State of a scene.',
+    required: ['executing'],
+    properties: [
+        'executing' => OAS\Type::Boolean,
+        'initiatorTypeId' => new OAS\Schema(type: 'integer', enum: [0, 1, 2, 3, 4, 5, 6, 7, 8]),
+        'initiatorType' => new OAS\Schema(type: 'string', enum: ['UNKNOWN', 'DEVICE', 'CLIENT', 'IPC', 'MQTT', 'AMAZON_ALEXA', 'GOOGLE_HOME', 'ACTION_TRIGGER', 'SCENE']),
+        'initiatorId' => new OAS\Schema(type: 'integer', nullable: true),
+        'initiatorName' => new OAS\Schema(type: 'string', nullable: true),
+        'millisecondsFromStart' => OAS\Type::Integer,
+        'millisecondsToEnd' => OAS\Type::Integer
+    ]
+)]
 class SceneStateGetter {
     use SuplaServerAware;
 

@@ -4,24 +4,23 @@ namespace App\Model\UserConfigTranslator;
 
 use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigRollerShutter", description="Config for `CONTROLLINGTHEROLLERSHUTTER` function.",
- *   @OA\Property(property="bottomPosition", type="integer"),
- *   @OA\Property(property="openingTimeS", type="number"),
- *   @OA\Property(property="closingTimeS", type="number"),
- *   @OA\Property(property="timeSettingAvailable", type="boolean"),
- *   @OA\Property(property="recalibrateAvailable", type="boolean"),
- *   @OA\Property(property="autoCalibrationAvailable", type="boolean"),
- *   @OA\Property(property="motorUpsideDown", type="boolean"),
- *   @OA\Property(property="buttonsUpsideDown", type="boolean"),
- *   @OA\Property(property="timeMargin", oneOf={
- *     @OA\Schema(type="integer", minimum=0, maximum=100),
- *     @OA\Schema(type="string", enum={"DEVICE_SPECIFIC"}),
- *   }),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigRollerShutter',
+    description: 'Config for `CONTROLLINGTHEROLLERSHUTTER` function.',
+    properties: [
+        'bottomPosition' => OAS\Type::Integer,
+        'openingTimeS' => OAS\Type::Number,
+        'closingTimeS' => OAS\Type::Number,
+        'timeSettingAvailable' => OAS\Type::Boolean,
+        'recalibrateAvailable' => OAS\Type::Boolean,
+        'autoCalibrationAvailable' => OAS\Type::Boolean,
+        'motorUpsideDown' => OAS\Type::Boolean,
+        'buttonsUpsideDown' => OAS\Type::Boolean,
+        'timeMargin' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'integer', minimum: 0, maximum: 100), new OAS\Schema(type: 'string', enum: ['DEVICE_SPECIFIC'])])
+    ]
+)]
 class RollerShutterUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

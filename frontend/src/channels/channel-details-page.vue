@@ -4,7 +4,7 @@
       <div v-if="channel" class="container">
         <BreadcrumbList :current="channelTitle">
           <router-link :to="{name: 'me'}">{{ $t('My SUPLA') }}</router-link>
-          <router-link :to="{name: 'device', params: {id: channel.iodeviceId}}">{{ deviceTitle(devices[channel.iodeviceId]) }} </router-link>
+          <router-link :to="{name: 'device', params: {id: channel.iodeviceId}}">{{ deviceTitle(channelDevice) }} </router-link>
           <template #alt v-if="channel.isVirtual">
             <router-link :to="{name: 'integrations.dataSources'}"> « {{ $t('Data sources') }} </router-link>
           </template>
@@ -95,7 +95,7 @@
             <div class="details-page-block">
               <h3 class="text-center">{{ $t('Device') }}</h3>
               <div class="form-group">
-                <device-tile :device="channel.iodevice"></device-tile>
+                <device-tile :device="channelDevice"></device-tile>
               </div>
             </div>
             <div class="details-page-block">
@@ -236,6 +236,11 @@
   import BreadcrumbList from '@/common/gui/breadcrumb/BreadcrumbList.vue';
   import {useDevicesStore} from '@/stores/devices-store.js';
   import {useThrottleFn} from '@vueuse/core';
+  import {mergeChannelConfig} from '@/channels/merge-channel-config';
+  import isEqual from 'lodash/isEqual';
+  import {useLocationsStore} from '@/stores/locations-store.js';
+
+  const storeConfigUpdate = Symbol('storeConfigUpdate');
 
   export default {
     components: {
@@ -280,11 +285,16 @@
         onChangeListener: undefined,
         onCostSettingsChangeListener: undefined,
         configConflictDetected: false,
+        storeConfigChangedWhileLoading: false,
       };
     },
     mounted() {
       this.fetchChannel();
-      this.onChangeListener = () => this.refreshChannelConfig(false);
+      this.onChangeListener = (source) => {
+        if (source !== storeConfigUpdate && this.channel) {
+          this.channelsStore.fetchChannel(this.channel.id);
+        }
+      };
       EventBus.$on('channel-updated', this.onChangeListener);
       this.onCostSettingsChangeListener = (channelIds) => {
         if (channelIds.includes(Number(this.id))) this.refreshChannelConfig(false, ['simpleCostSettingsAvailable']);
@@ -295,13 +305,53 @@
       EventBus.$off('channel-updated', this.onChangeListener);
       EventBus.$off('channel-cost-settings-changed', this.onCostSettingsChangeListener);
     },
+    watch: {
+      id(l, a) {
+        if (+l !== +a) {
+          this.fetchChannel();
+        }
+      },
+      storeConfig(config, previousConfig) {
+        if (!this.channel || +this.channel.id !== +this.id || !config || isEqual(config, previousConfig)) {
+          return;
+        }
+        if (this.loading) {
+          this.storeConfigChangedWhileLoading = true;
+        } else {
+          this.syncStoreConfig(config);
+          EventBus.$emit('channel-updated', storeConfigUpdate);
+        }
+      },
+      loading(loading) {
+        if (!loading && this.storeConfigChangedWhileLoading) {
+          this.storeConfigChangedWhileLoading = false;
+          if (this.storeConfig) {
+            this.syncStoreConfig(this.storeConfig);
+            EventBus.$emit('channel-updated', storeConfigUpdate);
+          }
+        }
+      },
+    },
     methods: {
       deviceTitle,
+      syncStoreConfig(config) {
+        if (this.configConflictDetected || !this.channel?.configBefore) {
+          return;
+        }
+        const merged = mergeChannelConfig(this.channel.configBefore, this.channel.config, config);
+        if (merged === undefined) {
+          this.configConflictDetected = true;
+        } else {
+          this.channel.config = merged;
+          this.channel.configBefore = deepCopy(config);
+        }
+      },
       channelRequest() {
-        return api.get(`channels/${this.id}?include=iodevice,location,supportedFunctions,iodevice.location,actionTriggers`, {skipErrorHandler: [403, 404]});
+        return api.get(`channels/${this.id}?include=location,supportedFunctions,actionTriggers`, {skipErrorHandler: [403, 404]});
       },
       fetchChannel() {
         this.channel = undefined;
+        this.storeConfigChangedWhileLoading = false;
         this.loading = true;
         this.error = false;
         this.channelRequest()
@@ -310,6 +360,7 @@
             this.channel.enabled = !!this.channel.function.id;
             this.hasPendingChanges = this.loading = false;
             this.channel.configBefore = deepCopy(response.body.config);
+            this.configConflictDetected = false;
           })
           .catch((response) => (this.error = response.status));
       },
@@ -317,7 +368,7 @@
         if (this.frozenShownInClientsState !== undefined) {
           this.channel.hidden = !this.frozenShownInClientsState;
         }
-        this.$set(this.channel, 'hasPendingChanges', true);
+        this.channel.hasPendingChanges = true;
         this.hasPendingChanges = true;
       },
       cancelChanges() {
@@ -333,7 +384,10 @@
         this.changeFunctionConfirmationObject = undefined;
         api
           .put(`channels/${this.id}` + (safe ? '?safe=1' : ''), channel, {skipErrorHandler: [409]})
-          .then((response) => extendObject(this.channel, response.body))
+          .then((response) => {
+            extendObject(this.channel, response.body);
+            this.channel.configBefore = deepCopy(this.channel.config);
+          })
           .then(() => this.afterSave())
           .then(() => this.$router.replace({name: 'channel', params: {id: this.channel.id}}))
           .catch((response) => {
@@ -352,12 +406,15 @@
         this.loading = true;
         return api
           .put(`channels/${this.id}${safe ? '?safe=1' : ''}`, this.channel, {skipErrorHandler: [409]})
-          .then((response) => extendObject(this.channel, response.body))
+          .then((response) => {
+            extendObject(this.channel, response.body);
+            this.channel.configBefore = deepCopy(this.channel.config);
+          })
           .then(() => this.channelsStore.fetchChannel(this.channel.id))
           .then(() => {
             this.saveConfigConfirmationObject = undefined;
             this.hasPendingChanges = false;
-            this.$set(this.channel, 'hasPendingChanges', false);
+            this.channel.hasPendingChanges = false;
             EventBus.$emit('channel-updated');
           })
           .then(() => this.afterSave())
@@ -381,9 +438,9 @@
             this.changeLocationConfirmationObject = undefined;
             this.channel.inheritedLocation = !location;
             if (!location) {
-              location = this.channel.iodevice.location;
+              location = this.locations[this.channelDevice.locationId];
             }
-            this.$set(this.channel, 'location', location);
+            this.channel.location = location;
           })
           .catch((response) => {
             if (response.status === 409) {
@@ -394,7 +451,7 @@
           .finally(() => (this.loading = false));
       },
       afterSave() {
-        if (this.channel.iodevice.sleepModeEnabled) {
+        if (this.channelDevice.sleepModeEnabled) {
           this.sleepingDeviceWarning = true;
         }
         return this.channelsStore.fetchAll(true);
@@ -411,14 +468,17 @@
             return;
           }
           this.channel.relationsCount = channel.relationsCount;
-          this.channel.config = channel.config;
-          this.channel.configBefore = channel.configBefore;
+          this.channel.config = deepCopy(channel.config);
+          this.channel.configBefore = deepCopy(channel.configBefore);
           this.configConflictDetected = false;
           this.loading = false;
         });
       },
     },
     computed: {
+      storeConfig() {
+        return this.channelsStore.all[this.id]?.config;
+      },
       ChannelType() {
         return ChannelType;
       },
@@ -428,8 +488,6 @@
       frozenShownInClientsState() {
         if (this.channel.config.controllingChannelId || this.channel.config.controllingSecondaryChannelId) {
           return true;
-        } else if (this.channel.function.name === 'ACTION_TRIGGER') {
-          return false;
         }
         return undefined;
       },
@@ -440,15 +498,12 @@
         const noApiActionFunctions = ['VALVEPERCENTAGE'];
         return this.channel.possibleActions?.length && !noApiActionFunctions.includes(this.channel.function.name);
       },
-      ...mapStores(useChannelsStore),
-      ...mapState(useDevicesStore, {devices: 'all'}),
-    },
-    watch: {
-      id(l, a) {
-        if (+l !== +a) {
-          this.fetchChannel();
-        }
+      channelDevice() {
+        return this.devices[this.channel.iodeviceId];
       },
+      ...mapStores(useChannelsStore),
+      ...mapStores(useLocationsStore),
+      ...mapState(useDevicesStore, {devices: 'all'}),
     },
   };
 </script>

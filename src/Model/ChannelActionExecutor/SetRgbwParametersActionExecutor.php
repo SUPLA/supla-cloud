@@ -8,30 +8,36 @@ use App\Enums\RgbwCommand;
 use App\Utils\ColorUtils;
 use Assert\Assert;
 use Assert\Assertion;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelActionParamsDimmer",
- *   description="Action params for `SET_RGBW_PARAMETERS` action on `DIMMER`.",
- *   @OA\Property(property="brightness", type="integer", minimum=0, maximum=100),
- * )
- * @OA\Schema(schema="ChannelActionParamsRgbw",
- *   description="Action params for `SET_RGBW_PARAMETERS` action.",
- *   oneOf={
- *     @OA\Schema(
- *       @OA\Property(property="color", oneOf={
- *         @OA\Schema(type="integer"),
- *         @OA\Schema(type="string", pattern="^#[0-9A-F]{6}$", description="Hex color value"),
- *         @OA\Schema(type="string", enum={"random"}),
- *       }),
- *       @OA\Property(property="color_brightness", type="integer", minimum=0, maximum=100, deprecated=true),
- *     ),
- *     @OA\Schema(@OA\Property(property="hue", type="integer", minimum=0, maximum=359), @OA\Property(property="color_brightness", type="integer", minimum=0, maximum=100, deprecated=true)),
- *     @OA\Schema(@OA\Property(property="hsv", @OA\Property(property="hue", type="integer", minimum=0, maximum=359), @OA\Property(property="saturation", type="integer", minimum=0, maximum=100), @OA\Property(property="value", type="integer", minimum=0, maximum=100))),
- *     @OA\Schema(@OA\Property(property="rgb", @OA\Property(property="red", type="integer", minimum=0, maximum=255), @OA\Property(property="green", type="integer", minimum=0, maximum=255), @OA\Property(property="blue", type="integer", minimum=0, maximum=255))),
- *   }
- * )
- */
+#[OAS\Schema(component: 'ChannelActionParamsDimmer', description: 'Action params for `SET_RGBW_PARAMETERS` action on `DIMMER`.', properties: ['brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100)])]
+#[OAS\Schema(
+    component: 'ChannelActionParamsRgbw',
+    description: 'Action params for `SET_RGBW_PARAMETERS` action.',
+    oneOf: [
+        new OAS\Schema(
+            properties: [
+                'color' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'integer'), new OAS\Schema(type: 'string', pattern: '^#[0-9A-F]{6}$', description: 'Hex color value'), new OAS\Schema(type: 'string', enum: ['random'])]),
+                'color_brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, deprecated: true)
+            ]
+        ),
+        new OAS\Schema(properties: ['hue' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 359), 'color_brightness' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100, deprecated: true)]),
+        new OAS\Schema(
+            properties: [
+                'hsv' => new OAS\Schema(
+                    properties: ['hue' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 359), 'saturation' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100), 'value' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 100)]
+                )
+            ]
+        ),
+        new OAS\Schema(
+            properties: [
+                'rgb' => new OAS\Schema(
+                    properties: ['red' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 255), 'green' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 255), 'blue' => new OAS\Schema(type: 'integer', minimum: 0, maximum: 255)]
+                )
+            ]
+        )
+    ]
+)]
 class SetRgbwParametersActionExecutor extends SingleChannelActionExecutor {
     const POSSIBLE_ACTION_KEYS = [
         'rgbw_command',

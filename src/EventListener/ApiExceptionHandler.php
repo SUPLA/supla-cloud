@@ -20,6 +20,7 @@ namespace App\EventListener;
 use App\Exception\ApiException;
 use App\Exception\ApiExceptionWithDetails;
 use Assert\InvalidArgumentException;
+use Doctrine\DBAL\Exception\DriverException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -64,6 +65,9 @@ class ApiExceptionHandler implements EventSubscriberInterface {
             return $this->createErrorResponse($e, $e->getStatusCode());
         } elseif ($e instanceof InvalidArgumentException) {
             return $this->createErrorResponse($e, 400);
+        } elseif ($e instanceof DriverException && (int)$e->getCode() === 1020) {
+            // MariaDB rejects some locking reads against an older REPEATABLE READ snapshot.
+            return $this->createErrorResponse($e, 409, 'The resource was changed concurrently. Please reload it and try again.');
         } else {
             return $this->createErrorResponse($e, 500, $this->isDebug ? $e->getMessage() : 'Internal server error');
         }

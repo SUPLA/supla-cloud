@@ -16,19 +16,20 @@ use App\Serialization\RequestFiller\SubjectActionFiller;
 use App\Utils\JsonArrayObject;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use OpenApi\Annotations as OA;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigActionTrigger",
- *     description="Config for `ACTION_TRIGGER`",
- *     @OA\Property(property="actionTriggerCapabilities", type="array", readOnly=true, description="List of supported triggers. Set only by the device.", @OA\Items(type="string")),
- *     @OA\Property(property="disablesLocalOperation", type="boolean", readOnly=true, description="Tells if enabling the AT disables local function."),
- *     @OA\Property(property="relatedChannelId", type="integer", readOnly=true, description="Paired channel set by the device."),
- *     @OA\Property(property="hideInChannelsList", type="integer", readOnly=true, description="Whether to display the channel in the main channels list (it's false for ATs with paired channel)."),
- *     @OA\Property(property="actions", type="object", description="List of configured AT actions."),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigActionTrigger',
+    description: 'Config for `ACTION_TRIGGER`',
+    properties: [
+        'actionTriggerCapabilities' => new OAS\Schema(type: 'array', readOnly: true, description: 'List of supported triggers. Set only by the device.', items: new OAS\Schema\Items(type: 'string')),
+        'disablesLocalOperation' => new OAS\Schema(type: 'boolean', readOnly: true, description: 'Tells if enabling the AT disables local function.'),
+        'relatedChannelId' => new OAS\Schema(type: 'integer', readOnly: true, description: 'Paired channel set by the device.'),
+        'hideInChannelsList' => new OAS\Schema(type: 'integer', readOnly: true, description: "Whether to display the channel in the main channels list (it's false for ATs with paired channel)."),
+        'actions' => new OAS\Schema(type: 'object', description: 'List of configured AT actions.')
+    ]
+)]
 class ActionTriggerParamsTranslator extends UserConfigTranslator {
     use CurrentUserAware;
 

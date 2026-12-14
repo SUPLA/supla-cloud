@@ -30,12 +30,14 @@ API rate limits: Limit żądań do API
 Aberration info: Szczegóły aberracji
 Aberrations count: Liczba aberracji
 Above threshold: Powyżej progu
+Accepted: Zaakceptowano
 Access ID: ID dostępu
 Access ID is not active right now.: Identyfikator dostępu nie jest teraz aktywny.
 Access Identifier: Identyfikator Dostępu
 Access Identifiers: Identyfikatory dostępu
 Access identifier limit has been exceeded: Limit identyfikatorów dostępu został przekroczony
 Access to all of your devices through MQTT Broker: Dostęp do wszystkich Twoich urządzeń przez Brokera MQTT
+Access to this authorization request is unavailable.: Dostęp do tego żądania autoryzacji jest niedostępny.
 Account: Konto
 Account access when you are unavailable: Dostęp do konta kiedy jesteś niedostępny(a)
 Account has been activated. You can Sign In now.: Konto zostało aktywowane. Możesz się zalogować
@@ -72,7 +74,6 @@ Adjust parameters: Ustaw parametry
 Adjust temperature: Ustaw temperaturę
 Adjust temperatures: Ustaw temperatury
 After deletion of this icon all channels and channel groups that use this icon, will receive default icons.: Wszystkie kanały oraz grupy kanałów, które używają tej ikony, po jej usunięciu otrzymają ikony domyślne.
-After granting the access, you can always remove it by adjusting the settings in your account settings section.: Po przyznaniu dostępu zawsze możesz zmienić zdanie odbierając dostęp w ustawieniach swojego konta.
 After the device enters the configuration mode, it will not be accessible on your account.: Urządzenie nie będzie dostępne z poziomu Twojego konta po wejściu w tryb konfiguracji.
 After the update, the application will be faster, more comfortable, more powerful... Just better!: Po aktualizacji aplikacja będzie szybsza, wygodniejsza... Po prostu lepsza!
 After this operation, the counter will start counting from 0 regardless of its current state. This action cannot be reverted.: Licznik rozpocznie liczenie od 0 po tej operacji, niezależnie od jego obecnego stanu. Tej operacji nie da się cofnąć.
@@ -85,9 +86,12 @@ Alarm level: Poziom alarmu
 Algorithm: Algorytm
 Algorithms available on this device: Algorytmy dostępne na tym urządzeniu
 All: Wszystko
+All devices: Wszystkie urządzenia
 All events: Wszystkie zdarzenia
 All logs has been downloaded. Reload the chart to see them.: Pobrano wszystkie dane pomiarowe. Przeładuj wykres, by je zobaczyć.
+All permissions: Wszystkie uprawnienia
 All programs must define at least one temperature threshold.: Każdy z programów musi definiować przynajmniej jeden próg temperatury.
+All statuses: Wszystkie statusy
 All the above and many more can be done from your phone or tablet: Wszystko to i wiele więcej możesz zrobić za pośrednictwem smartphone-a lub tabletu
 Allowed actions: Dozwolone akcje
 Allows to perform an action only using the HTTP PATCH request.: Pozwala na wykonanie akcji tylko przy użyciu żądania HTTP PATCH.
@@ -105,6 +109,8 @@ Application name cannot be blank.: Nazwa aplikacji nie może być pusta
 Application requirements: Wymagania aplikacji
 Applications: Aplikacje
 Applications with access: Aplikacja z dostępem
+Approve: Zatwierdź
+Approve permissions?: Zatwierdzić uprawnienia?
 Are you lost?: Zgubiłeś(aś) się? Szukasz czegoś?
 Are you sure you want to change channel’s function?: Czy na pewno chcesz zmienić funkcję kanału?
 Are you sure you want to change channel’s location?: Czy na pewno chcesz zmienić lokalizację kanału?
@@ -145,6 +151,9 @@ Attribute: Atrybut
 Authentication failure: Błąd logowania
 Authentication successful: Logowanie udane
 Authorization callback URLs (one per line): Zwrotne URLe autoryzacyjne (jeden na linię)
+Authorization could not be completed. Please try again.: Nie udało się zakończyć autoryzacji. Spróbuj ponownie.
+Authorization details are temporarily unavailable. Please try again.: Szczegóły autoryzacji są tymczasowo niedostępne. Spróbuj ponownie.
+Authorization is temporarily unavailable. Please try again.: Autoryzacja jest tymczasowo niedostępna. Spróbuj ponownie.
 Authorize the application, so that it can access your account.: Autoryzuj aplikację, aby mogła uzyskać dostęp do Twojego konta.
 Authorized: Zautoryzowano
 Auto-close on flood: Automatyczne zamknięcie przy zalaniu
@@ -169,6 +178,7 @@ Based on sunrise or sunset: W oparciu o wschód / zachód
 Battery cover open: Pokrywa baterii otwarta
 Battery health: Żywotność baterii
 Battery level: Poziom baterii
+Battery status: Stan baterii
 Baudrate: Szybkość transmisji
 Be notified when your channels change state: Powiadamianie o zmianach stanu kanałów
 Be right back!: Wróć za kilka chwil!
@@ -186,7 +196,6 @@ Brightness level: Poziom jasności
 Brightness value in percent format (e.g. {example}): Wartość jasności w procentach (np. {example})
 Button volume: Głośność przycisku
 Buttons upside down: Odwrócone sterowanie przyciskami
-By signing in, you are authorizing {clientName} to control your devices.: Logując się, upoważniasz aplikację {clientName} do kontrolowania Twoich urządzeń.
 C++: C++
 CLICK TO DISABLE: KLIKNIJ ABY WYŁĄCZYĆ
 CLICK TO ENABLE: KLIKNIJ ABY WŁĄCZYĆ
@@ -207,6 +216,7 @@ Cannot update OCR settings. Try again in a while.: Nie udało się zaktualizowa�
 Captcha token is not valid.: Niepoprawna captcha.
 Caption: Podpis
 Caption is too long.: Nazwa jest za długa.
+Carbon monoxide sensor: Czujnik tlenku węgla
 Change: Zmień
 Change Password: Zmień hasło
 Change channel function: Zmień funkcję kanału
@@ -258,6 +268,7 @@ Chosen: Wybrany
 City: Miejscowość
 Clear: Wyczyść
 Clear filters: Wyczyść filtry
+Clear selection: Wyczyść wybór
 Click the following link to confirm removal of your account on %cloudHost%.: Aby potwierdzić chęć usunięcia Twojego konta na %cloudHost%, kliknij poniższy link.
 Click the following link to confirm unregistration of your private SUPLA Cloud instance (%targetCloudUrl%).: Kliknij poniższy link aby potwierdzić wyrejestrowanie twojej prywatnej instancji SUPLA Cloud (%targetCloudUrl%).
 'Client app ID: %clientAppId%': 'Identyfikator: %clientAppId%'
@@ -295,13 +306,15 @@ Confirm if you want to remove {deviceName} device and all of its channels.: Potw
 Confirm new password: Potwierdź nowe hasło
 Confirmation: Potwierdzenie
 Conflict: Konflikt
+Connect to a private SUPLA Cloud instance: Połącz z prywatną instancją SUPLA Cloud
 Connected: Połączony
 Connection uptime: Czas połączenia
-Connection with a private instance of the SUPLA cloud: Połączenie z prywatną instancją chmury SUPLA.
 Constraints: Ograniczenia
 Container: Zbiornik
 Container level sensor: Czujnik poziomu zbiornika
 Container supports up to 10 sensors.: Zbiornik może mieć maksymalnie 10 czujników.
+Continue to private Cloud: Przejdź do prywatnej instancji
+Control includes read access.: Sterowanie obejmuje także dostęp do odczytu.
 Cool to: Chłódź do
 Cooling mode: Tryb chłodzenia
 Cooling temperature to set in Celsius degrees (e.g. {example}): Temperatura do ustawienia w stopniach Celsjusza (np. {example})
@@ -335,6 +348,7 @@ Currency: Waluta
 Current: Prąd
 Current Overload: Przeciążenie
 Current Password: Aktualne hasło
+Current mode is not available: Aktualny tryb jest niedostępny
 Current password is incorrect: Aktualne hasło jest niepoprawne
 Curtain: Zasłona
 Custom: Niestandardowy
@@ -355,8 +369,9 @@ Data sources limit has been exceeded: Limit źródeł danych został wyczerpany
 Date: Data
 Date and time: Data i czas
 Date range: Zakres dat
+Dates: Daty
 Daytime criteria: Kryteria w oparciu o długość dnia
-Decline: Odmów
+Decided: Data decyzji
 Default: domyślnie
 Default (exact value depends on a device): Domyślne (dokładna wartość zależy od urządzenia)
 Default channels location: Domyślna lokalizacja kanałów
@@ -364,6 +379,7 @@ Delete: Usuń
 Delete measurement history: Usuń historię pomiarów
 Delete my account: Usuń moje konto
 Delete voltage aberrations history: Usuń historię aberracji napięcia
+Deny: Odmów
 Dependencies: Zależności
 Depth: Głębokość
 Depth sensor: Czujnik głębokości
@@ -372,6 +388,8 @@ Details: Szczegóły
 Device: Urządzenie
 'Device GUID: %deviceGuid%': 'GUID urządzenia: %deviceGuid%'
 'Device ID: %deviceId%': 'Identyfikator urządzenia: %deviceId%'
+Device battery status: Stan baterii urządzenia
+Device being granted access: Urządzenie uzyskujące dostęp
 Device date and time: Data i godzina na urządzeniu
 Device identification is unsupported in the firmware.: Identyfikacja urządzenia nie jest wspierana przez oprogramowanie
 Device interface: Interfejs urządzenia
@@ -379,12 +397,15 @@ Device is disconnected.: Urządzenie jest rozłączone.
 Device might be sleeping: Urządzenie może być w trybie uśpienia
 'Device name: %deviceName%': 'Nazwa urządzenia: %deviceName%'
 Device notification: Powiadomienie z urządzenia
+'Device receiving access (destination):': 'Urządzenie otrzymujące dostęp (docelowe):'
 Device should be checking and installing updates.: Urządzenie powinno sprawdzać i instalować aktualizacje.
 Device should be now in configuration mode.: Urządzenie powinno być teraz w trybie konfiguracji.
 Device should be restarting now.: Urządzenie powinno się uruchamiać ponownie.
 'Device software version: %deviceSoftwareVersion%': 'Wersja oprogramowania: %deviceSoftwareVersion%'
 Device time has been set.: Data i godzina urządzenia zostały ustawione.
 Device unavailable: Urządzenie niedostępne
+'Device/channel being accessed (source):': 'Udostępniane urządzenie lub kanał (źródło):'
+Devices apply updated settings when they receive them. A device that is disconnected may apply the change later.: Urządzenia stosują nowe ustawienia po ich otrzymaniu. Odłączone urządzenie może zastosować zmianę później.
 Different than on master thermostat.: Ustawienie inne niż na termostacie nadrzędnym.
 Differential thermostat: Termostat różnicowy
 Digi Glass: Digi Glass
@@ -434,6 +455,7 @@ Electricity meter current history: Historia natężenia licznika energii elektry
 Electricity meter device has no available counters configured. Please upgrade the device firmware and try again.: Licznik energii elektrycznej nie zgłosił możliwości konfiguracji wartości dodanych. Zaktualizuj firmware urządzenia i spróbuj ponownie.
 Electricity meter voltage aberrations history: Historia aberracji napięcia licznika energii elektrycznej
 Electricity meter voltage history: Historia napięcia licznika energii elektrycznej
+Empty slot: Puste miejsce
 Empty!: Pusto!
 Enable: Włącz
 Enable floor temperature control: Włącz kontrolę temperatury podłogi
@@ -441,18 +463,21 @@ Enable generic cooler temperature control: Włącz kontrolę temperatury źród�
 Enable generic heater temperature control: Włącz kontrolę temperatury źródła ciepła
 Enable power status LED: Włącz diodę statusu zasilania
 Enable support for OCR readings for this channel: Włącz wsparcie dla odczytów OCR dla tego kanału
+Enable thermal protection: Włącz ochronę termiczną
 Enable water temperature control: Włącz kontrolę temperatury wody
 Enabled: Włączone
 Enabled phases: Aktywne fazy
 End date: Data zakończenia
 Energy attribute: Atrybut energii
 Energy prices: Ceny energii
+Enter a valid private Cloud domain name.: Wpisz prawidłowy adres domeny prywatnej instancji.
 Enter new password: Wprowadź nowe hasło
 Enter strong password: Wprowadź silne hasło
 Enter the data below in the settings of your control device (I/O Device).: Poniższe dane wprowadź w ustawieniach Twojego urządzenia sterującego (urządzenie we/wy).
 Enter the data below in your mobile SUPLA application on your smartphone.: Poniższe dane wprowadź w aplikacji mobilnej SUPLA zainstalowanej w Twoim smartfonie.
 Enter the domain with the port only if it is not standard (443). We require HTTPS connection.: Podaj tylko domenę razem z portem jeśli nie jest standardowy (443). Wymagamy połączenia HTTPS.
 Enter your email address: Wprowadź Twój adres email
+Enter your password to approve these permissions.: Wpisz hasło, aby przyznać uprawnienia.
 Enter your password to prevent automatic logout.: Podaj swoje hasło by zapobiec automatycznemu wylogowaniu.
 Error: Błąd
 Error when communicating the AD. Try again in a while.: Błąd przy komunikacji z AD. Spróbuj ponownie za chwilę.
@@ -521,6 +546,7 @@ GENERATE: GENERUJ
 Garage door opening sensor: Czujnik otwarcia bramy garażowej
 Garage door operation: Otwieranie/zamykanie bramy garażowej
 Gas meter: Licznik gazu
+Gas sensor: Czujnik gazu
 Gate opening sensor: Czujnik otwarcia bramy wjazdowej
 Gate operation: Otwieranie/zamykanie bramy wjazdowej
 Gate's state verification: Weryfikacja stanu bramy
@@ -538,7 +564,7 @@ Go to the channel group: Przejdź do grupy kanałów
 Go to the scene: Przejdź do sceny
 Go to the schedule: Przejdź do harmonogramu
 Go to your account: Przejdź do swojego konta
-Grant access: Przyznaj dostęp
+Granted: Przyznano
 Guru Meditation: Guru Meditation
 HFD4 Relay: Przekaźnik HFD4
 HVAC: HVAC
@@ -586,7 +612,6 @@ If the device is currently in the sleep mode, the configuration changes you made
 If the device is not awaken now, it will enter the configuration mode at the next wake up.: Jeśli urządzenie jest teraz uśpione, zostanie wprowadzone w tryb konfiguracji, przy jego najbliższym wybudzeniu.
 If the link is not working, please copy and paste it or enter manually in a new browser window.: Jeśli link nie działa, skopiuj go do paska adresu przeglądarki internetowej lub wpisz ręcznie.
 If you are a developer who wants to provide additional features for SUPLA, create an OAuth application that users can authorize and use.: Jeśli jesteś programistą, który chce dostarczyć dodatkowe funkcje dla SUPLI, utwórz aplikację OAuth, którą użytkownicy będą mogli autoryzować i używać.
-If you are sure you have an account on cloud.supla.org, check if the application you are trying to authorize is public.: Jeśli masz pewność, że posiadasz konto na cloud.supla.org, sprawdź, czy aplikacja, którą próbujesz autoryzować, jest publiczna.
 If you confirm the installation and wish to unlock this device, please click the link below.: Jeżeli to Ty próbujesz dodać nowe urządzenie, kliknij poniższy link, aby potwierdzić odblokowanie.
 If you did not request this password reset, please ignore this information.: Jeżeli nie zażądałeś(aś) zresetowania hasła zignoruj tę wiadomość.
 If you do not want to delete your account on %cloudHost%, please do not click the link.: Jeżeli nie chcesz usuwać konta w serwisie %cloudHost%, nie klikaj odnośnika.
@@ -615,6 +640,8 @@ Increment and decrement: Rosnący i malejący
 Incremental: Przyrostowe
 Info: Informacja
 Inherit I/O Device location: Korzystaj z lokalizacji urządzenia
+Input activation: Aktywacja wejścia
+Input activation mode: Tryb aktywacji wejścia
 Installer e-mail address: Adres e-mail instalatora
 Integration with MQTT Broker has been disabled.: Integracja z brokerem MQTT została wyłączona.
 Integration with MQTT Broker has been enabled.: Integracja z brokerem MQTT została włączona.
@@ -631,6 +658,7 @@ Invalid function for channel.: Niepoprawna funkcja dla kanału.
 'Invalid redirect URI: {uri}': 'Niepoprawny URL zwrotny: {uri}'
 Invalid request: Niepoprawne żądanie
 Invalid request.: Niepoprawne żądanie.
+Invalid sensor slot data: Nieprawidłowe dane miejsca czujnika
 Invalid sensor state: Nieprawidłowy stan czujnika
 Invalid token.: Niepoprawny token.
 Invalid unlock code.: Niepoprawny link odblokowujący.
@@ -662,6 +690,10 @@ Linear: Liniowy
 Link only: Tylko link
 Liquid, Temp: Ciecz, Temperatura
 List of available variables: Lista dostępnych zmiennych
+Loading authorization details…: Ładowanie szczegółów autoryzacji…
+Loading...: Ładowanie...
+Local alarm indication: Sygnalizacja lokalnego alarmu
+Local communication: Komunikacja lokalna
 Location: Lokalizacja
 Location Identifier: Identyfikator Lokalizacji
 Location limit has been exceeded: Limit lokalizacji został przekroczony
@@ -673,6 +705,7 @@ Log out: Wyloguj
 Login: Logowanie
 Logs transformation: Przekształcenie wartości
 Longest aberration: Najdłuższa aberracja
+Low battery: Niski poziom baterii
 Low threshold: Próg niski
 Low threshold must be less than high threshold.: Próg niski musi być niższy od wysokiego
 Low value: Wartość minimalna
@@ -689,6 +722,7 @@ Main thermometer: Termometr główny
 Main thermometer for channel: '@:{''Main thermometer''} @:{''for channel''}'
 Maintenance mode active. You cannot modify any data now.: Działanie w trybie serwisowym. Nie możesz modyfikować żadnych danych.
 Make sure to copy it now because you won’t be able to see it again!: Upewnij się, że zachowasz je w bezpiecznym miejscu.
+Manage configuration: Zarządzaj konfiguracją
 Manage your new client app in the SUPLA-Cloud.: Zarządzaj ustawieniami aplikacji w SUPLA-Cloud.
 Manage your new device in the SUPLA-Cloud or with your smartphone SUPLA app.: Zarządzaj swoim urządzeniem w SUPLA-Cloud lub za pomocą aplikacji SUPLA w Twoim smartfonie.
 Manual: Instrukcja
@@ -754,6 +788,7 @@ Newer: Nowsze
 Next run date: Najbliższe wykonanie
 'No': Nie
 No access identifier enabled. Go to {accessIdsListLink} or {newAccessIdLink}.: Nie masz żadnych aktywnych identyfikatorów dostępu. Przejdź do {accessIdsListLink} lub {newAccessIdLink}.
+No entries match the selected filters.: Żadne wpisy nie pasują do wybranych filtrów.
 No function: Brak funkcji
 No future executions - schedule disabled: Brak zaplanowanych wykonań - harmonogram wyłączony
 No limit: Bez limitu
@@ -805,7 +840,7 @@ Older: Starsze
 'On': Włącz
 On with duration: Włącz na czas
 On/Off switch: Włącznik zasilania
-Only domain names with an optional port number are allowed. E.g. mysupla.org or mysupla.org:88. HTTPS is required.: Dozwolone są tylko nazwy domen z opcjonalnym numerem portu. Na przykład. mysupla.org lub mysupla.org:88. HTTPS jest wymagany.
+Only domain names with an optional port number are allowed. HTTPS is required.: Podaj tylko nazwę domeny i ewentualnie port. HTTPS jest wymagany.
 Open: Otwórz
 Open / close: Otwórz / zamknij
 Open Weather Data: Dane z Open Weather
@@ -816,6 +851,7 @@ Opening sensor for channel: '@:{''Opening sensor''} @:{''for channel''}'
 Operating time: Czas pracy
 Operation: Operacja
 Operations: Operacje
+Origin: Pochodzenie
 Original location: Oryginalna lokalizacja
 Other: Inne
 Otherwise go to the homepage.: W innym przypadku przejdź do [strony domowej].
@@ -844,11 +880,13 @@ Password reset: Zresetuj hasło
 Password reset instructions.: Instrukcje przywrócenia dostępu do Twojego konta.
 Password should be at least 8 characters long and contain at least one uppercase, one lowercase letter and one number.: Hasło powinno mieć co najmniej 8 znaków i zawierać co najmniej jedną wielką literę, jedną małą literę oraz jedną cyfrę.
 Payload: Payload
+Pending: Oczekuje
 Percentage of closing: Procent zamknięcia
 Percentage of closing (e.g. {example}): Procent zamknięcia (np. {example})
 Percentage of extension: Procent rozwinięcia
 Percentage of opening (e.g. {example}): Procent otwarcia (np. {example})
 Perform firmware update: Zaktualizuj firmware
+Permissions: Uprawnienia
 Personal access tokens: Osobiste tokeny dostępowe
 Personal access tokens function like ordinary OAuth access tokens but they have no expiration time.: Osobiste tokeny dostępowe działają tak jak zwykłe z tą różnicą, że działają bezterminowo.
 Personal token name is required.: Wymagane jest podanie nazwy tokena osobistego.
@@ -890,7 +928,6 @@ Pressure sensor: Czujnik ciśnienia
 Price per: Cena za
 Private Cloud domain name: Nazwa domeny prywatnej chmury
 Private instance of the SUPLA cloud with given URL is already registered.: Pod tym adresem jest już zarejestrowana prywatna chmura SUPLA.
-Proceed: Kontynuuj
 Processing: W trakcie
 Program {programNo}: Program {programNo}
 Projector screen: Ekran projekcyjny
@@ -916,9 +953,11 @@ Read: Odczyt
 Reading: Odczyt
 Recipients: Odbiorcy
 Recipients for push notifications: Odbiorcy powiadomień push
+Reconsider and approve: Rozpatrz ponownie i zatwierdź
 Reference to the deleted channels will be removed from the items below.: Wskazanie na ten kanał zosatnie także usunięte z poniższych elementów.
 Reference to the scene will be removed from the items below.: Wskazanie na scenę zostanie usunięte z poniższych elementów.
 Refresh: Odśwież
+Refresh entries: Odśwież wpisy
 Refresh interval: Interwał odświeżania
 Refresh the config: Odśwież konfigurację
 Refreshing the configuration will overwrite the changes you made here.: Odświeżenie konfiguracji nadpisze zmiany wykonane w formularzu.
@@ -930,6 +969,8 @@ Register your SUPLA Cloud: Zarejestruj Twoją instancję SUPLA Cloud
 Registered: Zarejestrowany
 'Registered from IP address: %clientAppRegIp%': 'Zarejestrowano z adresu IP: %clientAppRegIp%'
 'Registered from IP address: %deviceRegIp%': 'Adres IP: %deviceRegIp%'
+Reject: Odrzuć
+Rejected: Odrzucono
 Relay: Przekaźnik
 Relay switching time: Czas załączenia przekaźnika
 Reload last photo: Przeładuj ostatnie zdjęcie
@@ -938,17 +979,23 @@ Reload the chart: Przeładuj wykres
 'Relocate all the associated channels before you delete this location. Ids: {relatedIds}.': 'Przed usunięciem lokalizacji musisz najpierw przenieść kanały, które się w niej znajdują. Identyfikatory: {relatedIds}.'
 Remember that this is not your account. You have been trusted by the user when you were given the technical access password.: Pamiętaj, że to nie jest Twoje konto. Zostałeś obdarzony zaufaniem przez użytkownika, gdy otrzymałeś hasło dostępu technicznego.
 Remote restart is unsupported in the firmware.: Zdalne restartowanie nie jest wspierane przez oprogramowanie
+Remove: Usuń
 'Remove all the associated devices before you delete this location. Ids: {relatedIds}.': 'Usuń powiązane urządzenia zanim usuniesz tą lokalizację. Identyfikatory: {relatedIds}.'
 'Remove all the associated scenes before you delete this location. Ids: {relatedIds}.': 'Usuń wszystkie powiązane sceny przed usunięciem tej lokalizacji. Identyfikatory: {relatedIds}.'
 'Remove all the devices using this location as an official before you delete it. Ids: {relatedIds}.': 'Najpierw usuń wszystkie urządzenia, które używają tej lokalizacji jako oryginalna lokalizacja. Identyfikatory: {relatedIds}.'
 Remove this item: Usuń ten element
+Remove this manual access entry?: Usunąć ten ręczny wpis dostępu?
+Removing this entry may not remove access granted by another independent entry.: Usunięcie tego wpisu może nie odebrać dostępu przyznanego przez inny niezależny wpis.
 Repeat password: Powtórz hasło
 Request device unlock: Zgłoś chęć odblokowania urządzenia
+Requested: Żądane
 Reset Your Password: Ustaw nowe hasło
 Reset counter: Resetuj licznik
 Reset to defaults: Przywróć domyślne wartości
+Resource access entries could not be loaded. Try again.: Nie udało się wczytać wpisów dostępu do zasobów. Spróbuj ponownie.
 Restart device: Zrestartuj urządzenie
 Restart the device: Zrestartuj urządzenie
+Retry: Spróbuj ponownie
 Retry on failure: Powtórz gdy niewykonane
 Reveal: Odsłoń
 Reveal or stop: Odsłaniaj albo zatrzymaj
@@ -1012,9 +1059,12 @@ See in SUPLA-Cloud: Zobacz w SUPLA-Cloud
 Seems like a secret place: Coś nam mówi, że nie powinno Cię tu być
 Select icon: Wybierz ikonę
 Selected: Wybrane
+Selected channel is unavailable or incompatible. Remove it and choose another channel.: Wybrany kanał jest niedostępny lub niezgodny. Usuń go i wybierz inny kanał.
+Selected channel is unavailable. You can clear the selection.: Wybrany kanał jest niedostępny. Możesz wyczyścić wybór.
 Selected device has been logged out.: Wybrane urządzenie zostało wylogowane
 Send a notification: Wyślij powiadomienie
 Send notification: Wyślij powiadomienie
+Sending: Wysyłanie
 Sensitivity: Czułość
 Sensor disconnected: Brak czujnika
 Sensors: Czujniki
@@ -1042,11 +1092,14 @@ Shut or stop: Zasłaniaj albo zatrzymaj
 Shut partially: Zasłoń częściowo
 Sign In: Zaloguj się
 Sign Out: Wyloguj się
+Sign in and grant access: Zaloguj się i przyznaj dostęp
 Sign in temporarily unavailable. Please try again later.: Logowanie tymczasowo niedostępne. Spróbuj ponownie później.
+Sign in to continue: Zaloguj się, aby kontynuować
 Slat angle that the blind sets when closing: Kąt lameli, jaki żaluzja ustawia przy zamykaniu
 Slat angle that the blind sets when opening: Kąt lameli, jaki żaluzja ustawia przy otwieraniu
 Slave timeout (ms): Czas oczekiwania slave (ms)
 Smartphones: Smartfony
+Smoke sensor: Czujnik dymu
 SoftVer: WerOpr
 Some features depend on this channel: Niektóre funkcje zależą od tego kanału
 Some features depend on this channel group: Niektóre funkcjonalności zależą od tej grupy kanałów.
@@ -1055,6 +1108,8 @@ Some features depend on this scene: Niektóre funkcjonalności zależą od tej s
 Some of the data collected for your account will be automatically cleared after certain period of time. Please find the details below.: Część danych gromadzonych dla twojego konta będzie cyklicznie usuwana po upłynięciu określonego czasu. Zapoznaj się z limitami poniżej.
 Some of the features you have configured depend on channels from this device.: Niektóre funkcjonalności używają kanałów z tego urządzenia.
 Sound alarm on: Dźwiękowy alarm włączony
+Source: Źródło
+Source and destination devices receive updates independently. The source applies the withdrawal that prevents a modified destination from continuing to use access.: Urządzenia źródłowe i docelowe otrzymują aktualizacje niezależnie. Urządzenie źródłowe stosuje cofnięcie dostępu, które uniemożliwia zmodyfikowanemu urządzeniu docelowemu dalsze korzystanie z niego.
 Staircase timer: Automat schodowy
 Start Here: Rozpocznij tutaj
 Start date: Data rozpoczęcia
@@ -1105,6 +1160,8 @@ The MQTT Broker password is visible now only. Make sure to save it in a safe pla
 The SUPLA infrastructure is being updated.: Trwa aktualizacja serwerów SUPLA.
 The Terms and Conditions have changed: Regulamin uległ zmianie
 The Terms and Conditions have changed – please read them and accept.: Regulamin serwisu uległ zmianie - wymagana jest jego akceptacja.
+The account cloud is temporarily unavailable. Please try again.: Konto jest tymczasowo niedostępne. Spróbuj ponownie.
+The action could not be completed. Try again.: Nie udało się wykonać operacji. Spróbuj ponownie.
 The activation link has been sent again. Check the inbox.: Wiadomość z linkiem aktywującym Twoje konto została wysłana ponownie. Sprawdź skrzynkę odbiorczą.
 The channel has been deleted.: Kanał został usunięty.
 The client will be automatically logged out when deleted.: Usunięcie klienta spowoduje jego natychmiastowe wylogowanie.
@@ -1123,6 +1180,7 @@ The entire history of the voltage aberrations will be removed from this channel.
 The following channels will be also removed along with their dependencies.: Poniższe kanały także zostaną usunięte razem z ich zależnościami.
 The following items use the channels of these device. These references will be also removed.: Poniższe elementy używają kanałów z tego urządzenia. Odniesienia do nich również zostaną usunięte.
 'The following items will be deleted with this device:': Poniższe elementy zostaną również usunięte razem z tym urządzeniem.
+'The following permissions will be approved:': 'Następujące uprawnienia zostaną zatwierdzone:'
 The gate sensor must function properly in order to execute the scheduled action.: W celu wykonania akcji czujnik otwarcia bramy musi działać poprawnie.
 The incident was detected at %datetime%.: Zdarzenie miało miejsce %datetime%.
 The items below depend on the deleted channels, so they will be deleted, too.: Poniższe elementy są zależne od usuwanych kanałów, więc także zostaną usunięte.
@@ -1132,6 +1190,7 @@ The items below depend on this scene, so they will be deleted.: Poniższe elemen
 The latest execution: Ostatnie wykonanie
 The light will not turn on if you adjust the color only.: Światło nie włączy się, jeśli zmienisz tylko kolor.
 The link result is presented as a website response, because you (or your browser) asked for HTML output.: Rezultat wykonania jest zaprezentowany jako strona internetowa, ponieważ Ty (lub Twoja przeglądarka) poprosiła o odpowiedź w formacie HTML.
+The linked entry is not in this Resource access list. It may have been removed or may be outside the current device scope.: Powiązanego wpisu nie ma na tej liście dostępu do zasobów. Mógł zostać usunięty lub dotyczyć innego urządzenia.
 The master termostat you chose already has a master.: Wybrany przez ciebie termostat nadrzędny ma już inny termostat nadrzędny
 The measurement history has been deleted.: Historia pomiarów została usunięta.
 The new password will replace the existing one. Some of the current integrations may not work anymore. Proceed?: Nowe hasło zastąpi to, którego używasz obecnie. Niektóre integracje mogą przestać działać po jego zmianie. Kontynuować?
@@ -1154,16 +1213,24 @@ The thermostat will not work if the main thermometer is not set.: Główny termo
 The valve cannot be opened via a direct link or via API once it has been closed manually. To resume control, open the valve manually.: Zawór nie może zostać otwarty za pomocą linku bezpośredniego bądź za pośrednictwem API, gdy został zamknięty manualnie. Aby wznowić sterowanie otwórz zawór ręcznie.
 The valve will not be opened if it was closed manually or remotely, which might could been caused by flooding.: Zawór nie zostanie otwarty jeśli został zamknięty manualnie lub radiowo co mogło być związane z zalaniem.
 There are no more channels you can add to this group: Nie ma innych kanałów, które można by dodać do tej grupy
+Thermal protection: Ochrona termiczna
+Thermal protection threshold: Próg ochrony termicznej
 Thermometer: Termometr
 Thermometer error: Błąd termometru
 Thermometers configuration: Konfiguracja termometrów
 Thermostat: Termostat
 Thermostat program settings are inherited from the master thermostat for this channel. Please visit its configuration to alter it.: Ten termostat używa ustawień z termostatu nadrzędnego. Przejdź do strony jego szczegółów, aby zmienić ustawieni.
 Thermostat programs: Programy termostatu
+This account cloud needs an update before it can authorize this application.: Instancja wymaga aktualizacji przed zalogowaniem.
 This action will result in restarting the device. It will not be available for a while.: Zlecenie tej operacji spowoduje restart urządzenia. W trakcie restartu urządzenie będzie niedostępne.
 This action will result in trying to update the device firmware. It will not be available for a while.: Ta operacja spowoduje próbę aktualizacji oprogramowania urządzenia. Nie będzie ono dostępne przez pewien czas
+This application is not registered on that private Cloud.: Aplikacja nie istnieje na tej instancji.
+This application is not registered on the account cloud and cannot be authorized.: Aplikacja nie istnieje na tym koncie.
+This authorization request is invalid. Return to the application and try again.: Zapytanie o autoryzację jest nieprawidłowe. Wróć do aplikacji i spróbuj ponownie.
 This channel was missing during last device registration attempt.: Tego kanału brakuje na urządzeniu.
 This device cannot be remotely awakened. We are awaiting communication from the device...: Tego urządzenia nie można zdalnie wybudzić. Oczekujemy na komunikację ze strony urządzenia...
+This entry changed since it was loaded. Refresh the entries before deciding.: Ten wpis zmienił się od czasu wczytania. Odśwież wpisy przed podjęciem decyzji.
+This entry is no longer available. Refresh the entries.: Ten wpis nie jest już dostępny. Odśwież wpisy.
 This information has been generated automatically due to an unsuccessful login attempt to SUPLA-CLOUD (%cloudHost%) with the use of your email address.: Otrzymujesz tę informację w związku z nieudaną próbą logowania do SUPLA-CLOUD (%cloudHost%) przy użyciu Twojego adresu email.
 This is only a test to see if the e-mail configuration is working.: To jest tylko test sprawdzający czy konfiguracja poczty wychodzącej działa prawidłowo.
 This is the final step in the deletion process. Completing the form will result in an irreversible data loss.: To jest ostatni etap usuwania Twojego konta. Wypełnienie i zatwierdzenie formularza będzie skutkować nieodwracalnym usunięciem Twoich danych.
@@ -1172,6 +1239,8 @@ This is the list of applications you have granted access to your account.: To je
 This is the list of configured reactions. If you want to add a new reaction, go to the channel details that should trigger it.: To jest lista reakcji działających na Twoim koncie. Jeśli chcesz dodać nową reakcję, przejdź do szczegółów kanału, który powinien ją wyzwalać.
 This link is only valid for an hour.: Link będzie aktywny przez godzinę.
 'This password will protect your home. Therefore, it must:': 'To hasło ochroni Twój dom. Dlatego:'
+This saved channel is not a flood sensor and can only be removed.: Zapisany kanał nie jest czujnikiem zalania i można go tylko usunąć.
+This saved channel is unavailable and can only be removed.: Zapisany kanał jest niedostępny i można go tylko usunąć.
 This thermostat is controlled by another device.: Ten termostat jest kontrolowany przez termostat nadrzędny.
 Thursdays: Czwartki
 Tilt angle: Kąt nachylenia
@@ -1197,9 +1266,11 @@ Turn off: Wyłącz
 Turning this device off will cause its channels not working in the following features.: Wyłączenie urządzenia spowoduje, że jego kanały przestaną działać w poniższych elementach.
 Turning this device off will result in disabling features listed below.: Wyłączenie urządzenia spowoduje także wyłączenie poniższych elementów.
 Type: Typ
+Unavailable channel (ID{id}): Niedostępny kanał (ID{id})
 Undo registration: Wycofaj rejestrację
 Unit: Jednostka
 Unknown: Nieznany
+Unknown action: Nieznana akcja
 Unknown browser: Nieznana przeglądarka
 Unlock the device: Odblokuj urządzenie
 Unregister my private SUPLA Cloud instance: Wyrejestruj moją prywatną instancję SUPLA Cloud
@@ -1250,7 +1321,7 @@ Water meter: Licznik wody
 Water tank: Zbiornik na wodę
 'We also strongly advise you to choose a password that:': 'Ponadto, zdecydowanie zalecamy aby wybrać hasło które:'
 We can notify you about certain events with your account. Opt out if you don't want us to bother you.: Będziemy wysyłać Ci powiadomienia o niektórych zdarzeniach związanych z Twoim kontem. Możesz wypisać się z tych, których nie potrzebujesz.
-We could not connect to your SUPLA Cloud instance.: Nie mogliśmy połączyć się z twoją prywatną instancją SUPLA Cloud.
+We could not connect to that private Cloud. Check the address and try again.: Nie można połączyć się z tą instancją. Sprawdź adres i spróbuj ponownie.
 We have been asked to delete your SUPLA Cloud account (%cloudHost%).: Otrzymaliśmy dyspozycję usunięcia Twojego konta w SUPLA Cloud (%cloudHost%).
 We have been asked to unregister your private SUPLA Cloud instance (%targetCloudUrl%).: Zlecono prośbę o wyrejestrowanie twojej prywatnej instancji SUPLA Cloud (%targetCloudUrl%).
 We have just sent you an activation link. You should be receiving it shortly.: Wiadomość z linkiem aktywującym Twoje konto została dopiero co wysłana. Cierpliwości.
@@ -1260,7 +1331,6 @@ We received an attempt to unlock a SUPLA device distributed for authorized insta
 We should be ready shortly.: Powinniśmy niedługo skończyć.
 We store some data (e.g. cookies) in your browser to remember your preferences and to make the application usage easier.: Przechowujemy w Twojej przeglądarce informacje o Twoich preferencjach w celu ułatwienia korzystania z aplikacji (np. za pomocą mechanizmu ciasteczek).
 We try to be faster: Jesteśmy coraz szybsi
-We were not able to find your account.: Nie udało nam się znaleźć Twojego konta.
 We were not able to prepare your data. Please see the error details below.: W trakcie przygotowania danych pojawił się błąd. Zapoznaj się z jego szczegółami poniżej.
 We will miss you: Będziemy za Tobą tęsknić
 We will miss you!: Będziemy tęsknić za Tobą!
@@ -1467,7 +1537,7 @@ You can browse only the most recent logs now. Wait a while for the full history.
 You can ignore this message, if you have accidentally entered an incorrect password.: Możesz zignorować tę wiadomość jeżeli to Ty wprowadziłeś(aś) błędne hasło.
 You can set relative values here. For example +10 or -20 will make the setting larger by 10 or smaller by 20, respectively.: Możesz ustawić tutaj wartości względne. Przykładowo +10 lub -20 odpowiednio zwiększy ustawienie o 10 lub zmniejszy o 20.
 You can use the application but you will not be able to modify any settings.: Możesz używać aplikacji, ale nie jest możliwe wprowadzanie zmian konfiguracji.
-You cannot change this function becuase it is required by another channel.: Nie można zmienić funkcji, ponieważ jest ona wymagana w ustawieniach innego kanału.
+You cannot change this function because it is required by another channel.: Nie można zmienić funkcji, ponieważ jest ona wymagana w ustawieniach innego kanału.
 You cannot delete your last access identifier.: Nie możesz usunąć swojego ostatniego identyfikatora dostępu.
 You cannot delete your last location.: Nie możesz usunąć swojej ostatniej lokalizacji.
 You cannot to set a master thermostat for a channel that is master for others.: Nie możesz ustawić termostatu nadrzędnego w termostacie nadrzędnym
@@ -1499,7 +1569,6 @@ Your data are being collected. Please be patient.: Gromadzimy Twoje dane, cierpl
 Your data are being fetched from the server. Wait for it to complete before exporting your logs.: Twoje dane są pobierane z serwera. Poczekaj na zakończenie pobierania przed ich eksportowaniem.
 Your device has been unlocked by the installer.: Twoje urządzenie zostało odblokowane przez instalatora.
 Your email: Twój email
-Your instance is not registered or you are trying to authorize an application that is not public.: Twoja instancja nie jest zarejestrowana lub próbujesz autoryzować aplikację, która nie jest publiczna.
 Your password must contain at least one special character.: Hasło musi zawierać co najmniej jeden znak specjalny.
 Your password must include at least one letter.: Hasło musi zawierać co najmniej jedną literę.
 Your password must include at least one number.: Hasło musi zawierać co najmniej jedną cyfrę.
@@ -1514,6 +1583,7 @@ Your schedules are allowed to have a maximum of {max} actions.: Twoje harmonogra
 Your session has been expired.: Twoja sesja wygasła.
 Your session is about to expire: Twoja sesja za chwilę wygaśnie
 Your session will expire in {0}.: Twoja sesja wygaśnie za {0}.
+Your sign-in has expired. Sign in again to continue.: Twoja sesja wygasła. Zaloguj się ponownie, aby kontynuować.
 Yours faithfully,: Z poważaniem
 access to your e-mail address: dostęp do Twojego adresu e-mail
 actionTrigger_HOLD: Przytrzymanie przycisku
@@ -1559,6 +1629,9 @@ before: przed
 blue, otherwise: w przeciwnym razie niebieska
 blue, when voltage lower than the low threshold: niebieska, kiedy napięcie jest niższe niż niski próg
 cURL: cURL
+calcfg_feedback_QUEUED: Operacja została dodana do kolejki.
+calcfg_feedback_WAITING_FOR_RESULT: Oczekiwanie na wynik operacji.
+calcfg_feedback_WAITING_FOR_RESULT_PASSWORD: Oczekiwanie na wynik operacji wymagającej hasła.
 caption: nazwa
 change: zmień
 channel: Kanał
@@ -1697,6 +1770,7 @@ openWeatherAttribute_field_tempHumidity: Temperatura i wilgotność
 openWeatherAttribute_field_visibility: Widoczność
 openWeatherAttribute_field_windGust: Podmuchy wiatru
 openWeatherAttribute_field_windSpeed: Prędkość wiatru
+or: lub
 or another element: lub inny element
 password: hasło
 previous month: poprzedni miesiąc
@@ -1780,6 +1854,18 @@ sunrise-before: wschodem
 sunset: zachód słońca
 sunset-after: zachodzie
 sunset-before: zachodem
+supLanAclOrigin_CONFIGURATION: Konfiguracja
+supLanAclOrigin_MANUAL: Ręczne
+supLanAclPermissions_description_ACTION: Pozwala wyzwalać akcje na kanale.
+supLanAclPermissions_description_CONTROL: Pozwala sterować kanałem i obejmuje dostęp do odczytu.
+supLanAclPermissions_description_READ: Pozwala odczytywać stan kanału.
+supLanAclPermissions_label_ACTION: Akcje
+supLanAclPermissions_label_CONTROL: Sterowanie
+supLanAclPermissions_label_READ: Odczyt
+supLanAclStatus_ACCEPTED: Zaakceptowano
+supLanAclStatus_AUTOMATIC: Automatyczny
+supLanAclStatus_PENDING: Oczekuje
+supLanAclStatus_REJECTED: Odrzucono
 swap: zamień
 tank_alarm_alarmAboveLevel: Alarm o wysokim poziomie
 tank_alarm_alarmBelowLevel: Alarm o niskim poziomie
@@ -1847,7 +1933,6 @@ virtualChannelTypeName_ENERGY_PRICE_FORECAST: Ceny energii
 virtualChannelTypeName_OPEN_WEATHER: Pogoda
 yesterday: wczoraj
 '{applicationName} will not be able to interact with your account until you grant the access again.': '{applicationName} nie może wchodzić w interakcje z Twoim kontem, dopóki nie przyznasz ponownie dostępu.'
-'{clientName} wants to access your account.': '{clientName} chce uzyskać dostęp do Twojego konta.'
 '{count} minutes after sunrise': '{count} minut po wschodzie słońca'
 '{count} minutes after sunset': '{count} minut po zachodzie słońca'
 '{count} minutes before sunrise': '{count} minut przed wschodem słońca'
@@ -1869,6 +1954,7 @@ yesterday: wczoraj
 Action: Akcja
 Action is unsupported in the firmware.: Akcja nie jest wspierana przez firmware urządzenia.
 Add new item to use in the scene: Dodaj nowy element do sceny
+After granting the access, you can always remove it by adjusting the settings in your account settings section.: Po przyznaniu dostępu zawsze możesz zmienić zdanie odbierając dostęp w ustawieniach swojego konta.
 And set the same state for: i ustaw taki sam stan dla
 Are you sure you want to disable this device?: Czy na pewno chcesz wyłączyć to urządzenie?
 Assigned Locations: Przypisane Lokalizacje
@@ -1877,6 +1963,7 @@ Available: Dostępne
 Battery powered: Zasilanie bateryjne
 Brightness: Jasność
 By opting out you are agreeing that your device can be controlled without secondary user verification, potentially leading to an unsecure state (or less secure setting).: Wyłączenie tej opcji umożliwi sterowanie tym urządzeniem z poziomu integracji bez dodatkowego potwierdzenia. To może prowadzić do niebezpiecznego lub mniej bezpiecznego stanu (np. przypadkowego otwarcia bramy).
+By signing in, you are authorizing {clientName} to control your devices.: Logując się, upoważniasz aplikację {clientName} do kontrolowania Twoich urządzeń.
 Calculated value: Stan licznika
 Calibration successful.: Kalibracja udana
 Cannot execute an action when the device is disconnected.: Nie można wykonywać akcji gdy urządzenie jest rozłączone.
@@ -1894,12 +1981,15 @@ Chosen hour: Wybrana godzina
 Coming Soon: Dostępne wkrótce
 Confirm if you want to perform the roller shutter calibration.: Potwierdź przeprowadzenie kalibracji modułu.
 Confirm if you want to remove {deviceName} device: Potwierdź chęć usunięcia urządzenia {deviceName}
+Connection with a private instance of the SUPLA cloud: Połączenie z prywatną instancją chmury SUPLA.
 Copy channel state: Powiel stan kanału
 Could not change the password.: Nie udało się zmienić hasła.
 Could not perform the calibration.: Nie udało się przeprowadzić kalibracji.
 DISABLED: WYŁĄCZONE
 Days: Dni
+Decline: Odmów
 Deleting your account will result also in deletion of all your data, including your connected devices, configured channels, direct links and measurement history. Deleting an account is irreversible.: Usunięcie Twojego konta spowoduje także usunięcie wszystkich Twoich danych, między innymi Twoich połączonych urządzeń, skonfigurowanych kanałów, linków bezpośrednich i historii pomiarów. Usunięcie konta jest nieodwracalne.
+Destination: Urządzenie uzyskujące dostęp
 Device channel value: Wartość z urządzenia
 Device settings: Ustawienia urządzenia
 Differential: Różnicowy
@@ -1920,10 +2010,12 @@ From IP: Z adresu IP
 Generic action: Inna akcja
 Get SUPLA on your devices: Pobierz SUPLĘ na Twoje urządzenia
 Go back to data sources: Wróć do listy źródeł danych
+Grant access: Przyznaj dostęp
 Hi: Cześć
 Hour: Godzina
 Hours: Godziny
 I/O: Wejście/Wyjście
+If you are sure you have an account on cloud.supla.org, check if the application you are trying to authorize is public.: Jeśli masz pewność, że posiadasz konto na cloud.supla.org, sprawdź, czy aplikacja, którą próbujesz autoryzować, jest publiczna.
 If you want to stay here, do something!: Jeśli chcesz tu zostać, zrób coś!
 If you wish to register your instance, {clickHereLink}.: Jeśli chcesz zarejestrować twoją instancję, {clickHereLink}.
 If you wish to unregister your instance, {clickHereLink}.: Jeśli chcesz wyrejestrować twoją instancję, {clickHereLink}.
@@ -1953,21 +2045,24 @@ No current API usages: Brak bieżących żądań API
 No results match {0}: Żadne wyniki nie pasują do {0}
 Number: Numer
 OAuth application: Aplikacja OAuth
+Only domain names with an optional port number are allowed. E.g. mysupla.org or mysupla.org:88. HTTPS is required.: Dozwolone są tylko nazwy domen z opcjonalnym numerem portu. Na przykład. mysupla.org lub mysupla.org:88. HTTPS jest wymagany.
 Output: Wyjście
 Password change will result in clearing all active sessions. However, apps that have access to your account will still be able to authenticate unless you withdraw their permissions.: Zmiana hasła spowoduje wylogowanie wszystkich aktualnych sesji. Nie wpłynie to jednak na aplikacje, które otrzymały od Ciebie autoryzację. Zgody na logowanie aplikacji musisz wycofać oddzielnie.
 Password must be at least 5 characters long.: Hasło musi mieć co najmniej 5 znaków
 Password was set successfully.: Hasło zostało ustawione pomyślnie
 Passwords do not match.: Hasła nie są identyczne
+Permission: Uprawnienie
 Please select an action: Proszę wybrać akcję
 Power supply: Zasilanie
 Previous login: Poprzednie logowanie
+Proceed: Kontynuuj
 RECOMMENDED SAVING. Schedule energy-intensive household activities for other hours.: ZALECANE OSZCZĘDZANIE. Zaplanuj domowe energochłonne czynności na inne godziny.
 REQUIRED LIMITATION. Limit your electricity consumption to the essential minimum.: WYMAGANE OGRANICZANIE. Ogranicz swoje zużycie prądu do niezbędnego minimum.
 Read the following channel's state: Odczytaj stan poniższego kanału
 Registration: Rejestracja
 Remaining: Pozostało
-Remove: Usuń
 Requests limit: Limit żądań
+Resource access: Dostęp do zasobów
 Reverse active energy balance: Bilans czynnej energii zwróconej
 Save changes to see Access IDs: Zapisz zmiany by wyświetlić identyfikatory dostępu
 Schedule cannot be enabled: Nie udało się włączyć harmonogramu
@@ -1978,6 +2073,7 @@ Sensor (normal open): Czujnik (normalnie otwarty)
 Set initial values: Ustaw wartości początkowe
 Show days with issues only: Pokaż tylko dni, w których odnotowano naruszenia
 Shut the roller until it touches the bottom and type the percentage of closing in. This is not required but will improve the visualization of the roller state in the mobile application when provided.: Zamknij roletę do momentu, aż dotknie dolnej krawędzi i przepisz jej procent zamknięcia w to pole. Ta operacja nie jest wymagana, ale jej podanie poprawi wizualizację położenia rolety w aplikacji mobilnej.
+Sorting applies to the loaded list only.: Sortowanie dotyczy tylko wczytanej listy.
 Sources available from: Źródła dostępne w
 Standard: Standardowe
 Subject: Podmiot
@@ -1999,6 +2095,8 @@ Triggers: Wyzwalacze
 Try again later: Spróbuj ponownie później
 Turn off after: Wyłącz po czasie
 Value per unit: Wartość na jednostkę
+We could not connect to your SUPLA Cloud instance.: Nie mogliśmy połączyć się z twoją prywatną instancją SUPLA Cloud.
+We were not able to find your account.: Nie udało nam się znaleźć Twojego konta.
 We will try to display the received icons the best possible way, however you will obtain the greatest results by sending us over a PNG file with a transparent background, width {width}px and height {height}.: Zrobimy co w naszej mocy aby przesłane ikony wyświetlały się jak najlepiej, ale najlepsze rezultaty uzyskasz przesyłając pliki PNG z przezroczystym tłem oraz szerokością {width} i wysokością {height} pikseli.
 When you execute the link with HTTP PATCH method, you can omit the random part of the link and send it in the request body. This is safer because such request will not be stored in any server or proxy logs, regardless of their configuration. Please find an cURL example request below.: Możesz wykonać akcję linku bezpośredniego podając jego unikalny identyfikator w treści żądania HTTP PATCH. Jest to bezpieczniejsze, gdyż uniemożliwia to zapisanie pełnego adresu Twojego linku w logach dostępowych serwerów, przez które przechodzi Twoje żądanie. Poniżej znajdziesz przykładowe wykonanie za pomocą narzędzia cURL.
 White: Biały
@@ -2007,6 +2105,7 @@ You can mark this reading manually as valid. This action WILL NOT immediately up
 You will be logged out shortly: Za chwilę zostaniesz wylogowany
 Your browser does not support client-side database mechanism (IndexedDB). It is required to render the charts and enable advanced export modes. You may need to upgrade your browser or exit private browsing mode to use these features.: Twoja przeglądarka nie wspiera mechanizmu klienckiej bazy danych (IndexedDB). Funkcjonalność ta jest wymagana do wyświetlenia wykresów i wsparcia dla zaawansowanych ustawień eksportu danych. Zaktualizuj swoją przeglądarkę lub opuść tryb incognito by móc skorzystać z tych funkcjonalności.
 Your device supports extending its behavior by executing any desired action on any device that you own. Depending on the firmware, it may support different triggers (often limited by the hardware).: Urządzenie umożliwia rozszerzenie jego funkcjonalności i pozwala na wykonanie dowolnej akcji na dowolnym posiadanym przez Ciebie urządzeniu. Dostępne opcje zależą od używanego oprogramowania sprzętowego i urządzenia.
+Your instance is not registered or you are trying to authorize an application that is not public.: Twoja instancja nie jest zarejestrowana lub próbujesz autoryzować aplikację, która nie jest publiczna.
 choose a currency: wybierz walutę
 choose access identifiers: wybierz identyfikatory dostępu
 choose the channel: wybierz kanał
@@ -2018,6 +2117,8 @@ hourly: Każdy dzień
 prefix: prefiks
 reset chart view: wróć do początkowego widoku
 suffix: sufiks
+'{clientName} wants to access your account.': '{clientName} chce uzyskać dostęp do Twojego konta.'
+'{count} pending': '{count} oczekujących'
 
 #</editor-fold>
 #<editor-fold desc="Missing translations">

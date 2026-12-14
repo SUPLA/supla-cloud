@@ -22,6 +22,7 @@ use App\Entity\Main\ChannelState;
 use App\Entity\Main\IODevice;
 use App\Entity\Main\IODeviceChannel;
 use App\Entity\Main\Location;
+use App\Entity\Main\SupLanAcl;
 use App\Entity\Main\SubDevice;
 use App\Enums\ChannelFlags;
 use App\Enums\ChannelFlags as Flags;
@@ -30,6 +31,9 @@ use App\Enums\ChannelFlistRgbw;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
 use App\Enums\IoDeviceFlags;
+use App\Enums\SupLanAclOrigin;
+use App\Enums\SupLanAclPermissions;
+use App\Enums\SupLanAclStatus;
 use App\Tests\AnyFieldSetter;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
@@ -46,6 +50,7 @@ class DevicesFixture extends SuplaFixture {
     const DEVICE_RGB = 'deviceRgb';
     const DEVICE_HVAC = 'deviceHvac';
     const DEVICE_SUPLER = 'deviceSupler';
+    const DEVICE_SUPLAN_GATE = 'deviceSupLanGate';
     const DEVICE_EVERY_FUNCTION = 'ALL-IN-ONE MEGA DEVICE';
     const DEVICE_MEASUREMENTS = 'deviceMeasurements';
     const CHANNEL_ELECTRICITY_METER = 'channelElectricityMeter';
@@ -55,6 +60,9 @@ class DevicesFixture extends SuplaFixture {
     private $entityManager;
     /** @var Generator */
     private $faker;
+
+    public function __construct(private readonly string $appEnv = 'test') {
+    }
 
     public function setObjectManager(ObjectManager $m): self {
         $this->entityManager = $m;
@@ -73,7 +81,9 @@ class DevicesFixture extends SuplaFixture {
         $this->setReference(self::DEVICE_HVAC, $hvac);
         $this->createDeviceGeneralPurposeMeasurement($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
         $this->createDeviceGateway($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
-        $this->createDeviceSeptic($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
+        $septic = $this->createDeviceSeptic($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
+        $suplanGate = $this->createDeviceSupLanGate($location);
+        $this->createResourceAccessExamples($suplanGate, $hvac, $septic);
         $electricityMeter = $this->createDeviceModbus($this->getReference(LocationsFixture::LOCATION_BEDROOM, Location::class));
         $this->setReference(self::CHANNEL_ELECTRICITY_METER, $electricityMeter->getChannels()->first());
         $this->createDevice('EMPTY DEVICE', $location, []);
@@ -97,7 +107,28 @@ class DevicesFixture extends SuplaFixture {
         $suplerDevice = $this->createEveryFunctionDevice($locationSupler, 'SUPLER MEGA DEVICE');
         $this->setReference(self::DEVICE_SUPLER, $suplerDevice);
         $this->createDeviceLocked($location);
+        if ($this->appEnv === 'dev') {
+            $this->createCalcfgQueueDevice($location, false);
+            $this->createCalcfgQueueDevice($location, true);
+        }
         $manager->flush();
+    }
+
+    public function createCalcfgQueueDevice(Location $location, bool $sync): IODevice {
+        $device = $this->createDevice($sync ? 'CALCFG SYNC SLEEPER' : 'CALCFG LEGACY SLEEPER', $location, [
+            [ChannelType::CONTAINER, ChannelFunction::SEPTIC_TANK, ['userConfig' => json_encode([
+                'muteAlarmSoundWithoutAdditionalAuth' => true,
+            ])]],
+            [ChannelType::IMPULSECOUNTER, ChannelFunction::IC_WATERMETER],
+        ]);
+        AnyFieldSetter::set($device, ['flags' => IoDeviceFlags::SLEEP_MODE_ENABLED
+            | IoDeviceFlags::ENTER_CONFIGURATION_MODE_AVAILABLE | IoDeviceFlags::REMOTE_RESTART_AVAILABLE
+            | IoDeviceFlags::IDENTIFY_DEVICE_AVAILABLE | IoDeviceFlags::FACTORY_RESET_SUPPORTED
+            | IoDeviceFlags::AUTOMATIC_FIRMWARE_UPDATE_SUPPORTED | IoDeviceFlags::SET_CFG_MODE_PASSWORD_SUPPORTED
+            | ($sync ? IoDeviceFlags::SYNC_DONE_SUPPORTED : 0)]);
+        $this->entityManager->persist($device);
+        $this->entityManager->flush();
+        return $device;
     }
 
     protected function createDeviceSonoff(Location $location): IODevice {
@@ -217,7 +248,7 @@ class DevicesFixture extends SuplaFixture {
         );
         $sampleQuarters2 = array_map('intval', str_split(str_replace('4', '1', implode('', $sampleQuarters1))));
         $hvac = $this->createDevice('HVAC-Monster', $location, [
-            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+            [ChannelType::THERMOMETER, ChannelFunction::THERMOMETER],
             [ChannelType::HUMIDITYANDTEMPSENSOR, ChannelFunction::HUMIDITYANDTEMPERATURE],
             [
                 ChannelType::HVAC,
@@ -241,8 +272,8 @@ class DevicesFixture extends SuplaFixture {
                     ]),
                     'userConfig' => json_encode([
                         'subfunction' => 'HEAT',
-                        'mainThermometerChannelNo' => 1,
-                        'auxThermometerChannelNo' => null,
+                        'mainThermometerChannelId' => null,
+                        'auxThermometerChannelId' => null,
                         'usedAlgorithm' => 'ON_OFF_SETPOINT_MIDDLE',
                         'temperatureControlType' => 'ROOM_TEMPERATURE',
                         'temperatures' => [
@@ -294,8 +325,8 @@ class DevicesFixture extends SuplaFixture {
                         'localUILockingCapabilities' => ['TEMPERATURE'],
                     ]),
                     'userConfig' => json_encode([
-                        'mainThermometerChannelNo' => 0,
-                        'auxThermometerChannelNo' => 1,
+                        'mainThermometerChannelId' => null,
+                        'auxThermometerChannelId' => null,
                         'auxThermometerType' => 'FLOOR',
                         'temperatureControlType' => 'NOT_SUPPORTED',
                         'antiFreezeAndOverheatProtectionEnabled' => true,
@@ -349,9 +380,9 @@ class DevicesFixture extends SuplaFixture {
                             'autoOffsetMax' => 2000,
                         ],
                         'readOnlyConfigFields' => [
-                            //"mainThermometerChannelNo",
-                            //"auxThermometerChannelNo",
-                            "binarySensorChannelNo",
+                            //"mainThermometerChannelId",
+                            //"auxThermometerChannelId",
+                            "binarySensorChannelId",
                             //"auxThermometerType",
                             //"antiFreezeAndOverheatProtectionEnabled",
                             "usedAlgorithm",
@@ -361,15 +392,15 @@ class DevicesFixture extends SuplaFixture {
                             "subfunction",
                             //"auxMinMaxSetpointEnabled",
                             //"useSeparateHeatCoolOutputs",
-                            //"masterThermostatChannelNo",
-                            //"heatOrColdSourceSwitchChannelNo",
-                            //"pumpSwitchChannelNo",
+                            //"masterThermostatChannelId",
+                            //"heatOrColdSourceSwitchChannelId",
+                            //"pumpSwitchChannelId",
                             //"temperatureSetpointChangeSwitchesToManualMode",
                         ],
                         'hiddenConfigFields' => [
-                            //"mainThermometerChannelNo",
-//                            "auxThermometerChannelNo",
-                            //"binarySensorChannelNo",
+                            //"mainThermometerChannelId",
+//                            "auxThermometerChannelId",
+                            //"binarySensorChannelId",
                             //"auxThermometerType",
                             "antiFreezeAndOverheatProtectionEnabled",
                             //"usedAlgorithm",
@@ -379,9 +410,9 @@ class DevicesFixture extends SuplaFixture {
                             //"subfunction",
                             //"auxMinMaxSetpointEnabled",
                             //"useSeparateHeatCoolOutputs",
-                            //"masterThermostatChannelNo",
-                            //"heatOrColdSourceSwitchChannelNo",
-                            "pumpSwitchChannelNo",
+                            //"masterThermostatChannelId",
+                            //"heatOrColdSourceSwitchChannelId",
+                            "pumpSwitchChannelId",
                             //"temperatureSetpointChangeSwitchesToManualMode",
                         ],
                         'readOnlyTemperatureConfigFields' => [
@@ -412,9 +443,9 @@ class DevicesFixture extends SuplaFixture {
                         ],
                     ]),
                     'userConfig' => json_encode([
-                        'mainThermometerChannelNo' => null,
-                        'auxThermometerChannelNo' => null,
-                        'binarySensorChannelNo' => 5,
+                        'mainThermometerChannelId' => null,
+                        'auxThermometerChannelId' => null,
+                        'binarySensorChannelId' => null,
                         'usedAlgorithm' => 'ON_OFF_SETPOINT_AT_MOST',
                         'antiFreezeAndOverheatProtectionEnabled' => true,
                         'temperatures' => [
@@ -439,10 +470,15 @@ class DevicesFixture extends SuplaFixture {
             [ChannelType::SENSORNO, ChannelFunction::HOTELCARDSENSOR, ['subDeviceId' => 1]],
             [ChannelType::SENSORNO, ChannelFunction::NONE],
             [ChannelType::THERMOSTATHEATPOLHOMEPLUS, ChannelFunction::THERMOSTATHEATPOLHOMEPLUS],
-            [ChannelType::RELAY2XG5LA1A, ChannelFunction::PUMPSWITCH],
-            [ChannelType::RELAY2XG5LA1A, ChannelFunction::HEATORCOLDSOURCESWITCH],
-            [ChannelType::RELAY2XG5LA1A, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::HEATORCOLDSOURCESWITCH],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
         ], '');
+        $channels = $hvac->getChannels();
+        $channels[2]->setUserConfigValue('mainThermometerChannelId', $channels[1]->getId());
+        $channels[3]->setUserConfigValue('mainThermometerChannelId', $channels[0]->getId());
+        $channels[3]->setUserConfigValue('auxThermometerChannelId', $channels[1]->getId());
+        $channels[4]->setUserConfigValue('binarySensorChannelId', $channels[5]->getId());
         AnyFieldSetter::set($hvac, [
             'userConfig' => json_encode([
                 'statusLed' => 'OFF_WHEN_CONNECTED',
@@ -453,13 +489,17 @@ class DevicesFixture extends SuplaFixture {
                 'powerStatusLed' => 'DISABLED',
                 'homeScreen' => ['content' => 'TEMPERATURE', 'offDelay' => 0, 'offDelayType' => 'ALWAYS_ENABLED'],
                 'firmwareUpdatePolicy' => 'DISABLED',
+                'thermalProtection' => ['threshold' => 650, 'enabled' => true],
+                'inputActivation' => 'GND',
             ]),
             'properties' => json_encode([
                 'homeScreenContentAvailable' => [
                     'NONE', 'TEMPERATURE', 'HUMIDITY', 'TIME', 'TIME_DATE', 'TEMPERATURE_TIME', 'MAIN_AND_AUX_TEMPERATURE',
                 ],
+                'thermalProtection' => ['minThreshold' => 400, 'maxThreshold' => 900, 'disableAllowed' => true],
+                'inputActivationAvailable' => ['GND', 'VCC', 'GND_OR_VCC'],
             ]),
-            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION,
+            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION | IoDeviceFlags::SUPLAN_SUPPORTED,
         ]);
         $this->entityManager->persist($hvac);
         $state = new ChannelState($hvac->getChannels()[3]);
@@ -598,8 +638,8 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
             [
@@ -608,8 +648,8 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
             [
@@ -618,8 +658,8 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
             [
@@ -628,11 +668,16 @@ class DevicesFixture extends SuplaFixture {
                 [
                     'subDeviceId' => 4,
                     'funcList' => Functions::HVAC_THERMOSTAT,
-                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelNo']]),
-                    'userConfig' => json_encode(['mainThermometerChannelNo' => 8, 'auxThermometerChannelNo' => 9]),
+                    'properties' => json_encode(['readOnlyConfigFields' => ['auxThermometerChannelId']]),
+                    'userConfig' => json_encode(['mainThermometerChannelId' => null, 'auxThermometerChannelId' => null]),
                 ],
             ],
         ]);
+        $channels = $device->getChannels();
+        foreach ([10, 11, 12, 13] as $channelNumber) {
+            $channels[$channelNumber]->setUserConfigValue('mainThermometerChannelId', $channels[8]->getId());
+            $channels[$channelNumber]->setUserConfigValue('auxThermometerChannelId', $channels[9]->getId());
+        }
         AnyFieldSetter::set($device, [
             'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION
                 | IoDeviceFlags::BLOCK_ADDING_CHANNELS_AFTER_DELETION
@@ -683,12 +728,6 @@ class DevicesFixture extends SuplaFixture {
                         'warningBelowLevel' => 25,
                         'alarmBelowLevel' => 15,
                         'muteAlarmSoundWithoutAdditionalAuth' => false,
-                        'sensors' => [
-                            ['channelNo' => 1, 'fillLevel' => 75],
-                            ['channelNo' => 2, 'fillLevel' => 95],
-                            ['channelNo' => 3, 'fillLevel' => 25],
-                            ['channelNo' => 4, 'fillLevel' => 15],
-                        ],
                     ]),
                     'flags' => Flags::HAS_EXTENDED_CHANNEL_STATE,
                 ],
@@ -708,7 +747,6 @@ class DevicesFixture extends SuplaFixture {
                 ChannelFunction::VALVEOPENCLOSE,
                 [
                     'userConfig' => json_encode([
-                        'sensorChannelNumbers' => [12, 13, 14],
                         'closeValveOnFloodType' => 'ALWAYS',
                     ]),
                     'flags' => Flags::FLOOD_SENSORS_SUPPORTED | Flags::VALVE_MOTOR_ALARM_SUPPORTED,
@@ -735,13 +773,23 @@ class DevicesFixture extends SuplaFixture {
                         'warningBelowLevel' => 40,
                         'alarmBelowLevel' => 33,
                         'muteAlarmSoundWithoutAdditionalAuth' => false,
-                        'sensors' => [
-                            ['channelNo' => 1, 'fillLevel' => 20],
-                        ],
                     ]),
                     'flags' => Flags::TANK_FILL_LEVEL_REPORTING_IN_FULL_RANGE,
                 ],
             ],
+        ]);
+        $channels = $device->getChannels();
+        $channels[0]->setUserConfigValue('sensors', [
+            ['channelId' => $channels[1]->getId(), 'fillLevel' => 75],
+            ['channelId' => $channels[2]->getId(), 'fillLevel' => 95],
+            ['channelId' => $channels[3]->getId(), 'fillLevel' => 25],
+            ['channelId' => $channels[4]->getId(), 'fillLevel' => 15],
+        ]);
+        $channels[22]->setUserConfigValue('sensors', [
+            ['channelId' => $channels[1]->getId(), 'fillLevel' => 20],
+        ]);
+        $channels[11]->setUserConfigValue('floodSensorChannelIds', [
+            $channels[12]->getId(), $channels[13]->getId(), $channels[14]->getId(),
         ]);
         $this->entityManager->persist(AnyFieldSetter::set(new SubDevice(), [
             'id' => 23,
@@ -753,7 +801,7 @@ class DevicesFixture extends SuplaFixture {
             'serialNumber' => $this->faker->uuid(),
         ]));
         AnyFieldSetter::set($device, [
-            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION,
+            'flags' => IoDeviceFlags::ALWAYS_ALLOW_CHANNEL_DELETION | IoDeviceFlags::SUPLAN_SUPPORTED,
             'userConfig' => json_encode([
                 'buttonVolume' => 33,
                 'automaticTimeSync' => true,
@@ -762,6 +810,131 @@ class DevicesFixture extends SuplaFixture {
         ]);
         $this->entityManager->persist($device);
         return $device;
+    }
+
+    private function createDeviceSupLanGate(Location $location): IODevice {
+        $device = $this->createDevice('SupLAN Gate', $location, [
+            [ChannelType::RELAY, ChannelFunction::CONTROLLINGTHEGATE, ['funcList' => Functions::getAllFeaturesFlag()]],
+            [ChannelType::SENSORNO, ChannelFunction::OPENINGSENSOR_GATEWAY],
+            [ChannelType::THERMOMETERDS18B20, ChannelFunction::THERMOMETER],
+            [ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR],
+            [ChannelType::RELAY, ChannelFunction::PUMPSWITCH],
+            [ChannelType::RELAY, ChannelFunction::HEATORCOLDSOURCESWITCH],
+            [
+                ChannelType::VALVEOPENCLOSE,
+                ChannelFunction::VALVEOPENCLOSE,
+                ['flags' => Flags::FLOOD_SENSORS_SUPPORTED | Flags::VALVE_MOTOR_ALARM_SUPPORTED],
+            ],
+        ], self::DEVICE_SUPLAN_GATE);
+        AnyFieldSetter::set($device, [
+            'flags' => $device->getFlagsInt() | IoDeviceFlags::SUPLAN_SUPPORTED,
+        ]);
+        $this->entityManager->persist($device);
+        return $device;
+    }
+
+    private function createResourceAccessExamples(IODevice $suplanGate, IODevice $hvac, IODevice $septic): void {
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $suplanGate->getChannels()[2],
+            $hvac,
+            SupLanAclStatus::PENDING,
+            SupLanAclPermissions::READ,
+            null
+        );
+        $this->createManualResourceAccessExample(
+            $hvac,
+            $hvac->getChannels()[0],
+            $septic,
+            SupLanAclStatus::REJECTED,
+            SupLanAclPermissions::READ,
+            new DateTime('-1 day')
+        );
+
+        $gateChannel = $suplanGate->getChannels()[0];
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $gateChannel,
+            $hvac,
+            SupLanAclStatus::ACCEPTED,
+            SupLanAclPermissions::READ,
+            new DateTime('-12 hours')
+        );
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $gateChannel,
+            $hvac,
+            SupLanAclStatus::PENDING,
+            SupLanAclPermissions::CONTROL,
+            null,
+            true
+        );
+        $this->createManualResourceAccessExample(
+            $suplanGate,
+            $gateChannel,
+            $septic,
+            SupLanAclStatus::REJECTED,
+            SupLanAclPermissions::CONTROL,
+            new DateTime('-6 hours'),
+            true
+        );
+
+        /** @var IODevice $sonoff */
+        $sonoff = $this->getReference(self::DEVICE_SONOFF, IODevice::class);
+        AnyFieldSetter::set($sonoff, [
+            'flags' => $sonoff->getFlagsInt() | IoDeviceFlags::SUPLAN_SUPPORTED,
+        ]);
+        $this->entityManager->persist($sonoff);
+        $actionChannel = $sonoff->getChannels()[2];
+        $this->createManualResourceAccessExample(
+            $sonoff,
+            $actionChannel,
+            $hvac,
+            SupLanAclStatus::PENDING,
+            SupLanAclPermissions::ACTION,
+            null,
+            true
+        );
+        $this->createManualResourceAccessExample(
+            $sonoff,
+            $actionChannel,
+            $septic,
+            SupLanAclStatus::REJECTED,
+            SupLanAclPermissions::READ | SupLanAclPermissions::ACTION,
+            new DateTime('-3 hours'),
+            true
+        );
+    }
+
+    private function createManualResourceAccessExample(
+        IODevice $sourceDevice,
+        IODeviceChannel $sourceChannel,
+        IODevice $destinationDevice,
+        int $status,
+        int $permissions,
+        ?DateTime $decidedAt,
+        bool $peerRequested = false
+    ): void {
+        $entry = AnyFieldSetter::set(new SupLanAcl(), [
+            'user' => $sourceDevice->getUser(),
+            'sourceDevice' => $sourceDevice,
+            'sourceChannel' => $sourceChannel,
+            'destinationDevice' => $destinationDevice,
+            'origin' => SupLanAclOrigin::MANUAL,
+            'configurationChannel' => null,
+            'configurationKey' => null,
+            'bindingTargetChannel' => null,
+            'permissions' => $permissions,
+            'status' => $status,
+            'peerRequested' => $peerRequested,
+            'sourceType' => $sourceChannel->getType()->getId(),
+            'sourceFunction' => $sourceChannel->getFunction()->getId(),
+            'revision' => $decidedAt ? 2 : 1,
+            'createdAt' => new DateTime('-2 days'),
+            'decidedAt' => $decidedAt,
+            'openRequest' => $status === SupLanAclStatus::ACCEPTED ? null : true,
+        ]);
+        $this->entityManager->persist($entry);
     }
 
     public function createDeviceModbus(Location $location): IODevice {

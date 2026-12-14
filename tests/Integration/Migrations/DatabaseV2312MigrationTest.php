@@ -34,6 +34,72 @@ class DatabaseV2312MigrationTest extends DatabaseMigrationTestCase {
         $this->migratedIcConfigFromParams();
         $this->migratedRelaysRelatedChannelsConfigFromParams();
         $this->migratedStaircaseTimerRelayTime();
+        $this->migratedChannelReferences();
+    }
+
+    private function migratedChannelReferences(): void {
+        $connection = $this->getEntityManager()->getConnection();
+        $version = 'SuplaBundle\\Migrations\\Migration\\Version20261204143358';
+        $this->assertSame($version, $connection->fetchOne('SELECT version FROM migration_versions WHERE version = ?', [$version]));
+        $row = fn(int $id) => $connection->fetchAssociative(
+            'SELECT user_config, properties FROM supla_dev_channel WHERE id = ?',
+            [$id]
+        );
+        $hvac = $row(10000);
+        $this->assertEquals((object)[
+            'other' => (object)['empty' => new \stdClass(), 'number' => 1.0],
+            'mainThermometerChannelId' => 1, 'auxThermometerChannelId' => 2,
+            'binarySensorChannelId' => 3, 'masterThermostatChannelId' => null,
+            'pumpSwitchChannelId' => null, 'heatOrColdSourceSwitchChannelId' => null,
+        ], json_decode($hvac['user_config']));
+        $this->assertSame([
+            'hiddenConfigFields' => ['pumpSwitchChannelId', 'other'],
+            'readOnlyConfigFields' => ['binarySensorChannelId'],
+        ], json_decode($hvac['properties'], true));
+        $this->assertSame(
+            ['mainThermometerChannelId' => null, 'auxThermometerChannelId' => 2],
+            json_decode($row(10001)['user_config'], true)
+        );
+        $container = $row(10002);
+        $this->assertSame([
+            ['fillLevel' => 10, 'channelId' => 1], ['channelId' => null], ['channelId' => null],
+            ['channelId' => null], null, 'diagnostic',
+        ], json_decode($container['user_config'], true)['sensors']);
+        $this->assertSame([
+            'hiddenConfigFields' => ['sensors.channelId'], 'readOnlyConfigFields' => ['sensors.channelId'],
+        ], json_decode($container['properties'], true));
+        foreach ([10003, 10004] as $id) {
+            $this->assertSame([['channelId' => 1]], json_decode($row($id)['user_config'], true)['sensors']);
+        }
+        $valve = $row(10005);
+        $this->assertSame([1, null, null, null, null], json_decode($valve['user_config'], true)['floodSensorChannelIds']);
+        $this->assertEquals((object)['empty' => new \stdClass(), 'number' => 1.0], json_decode($valve['user_config'])->other);
+        $this->assertSame([
+            'hiddenConfigFields' => ['floodSensorChannelIds', 'other'],
+            'readOnlyConfigFields' => ['floodSensorChannelIds'],
+        ], json_decode($valve['properties'], true));
+        $this->assertSame(['floodSensorChannelIds' => null], json_decode($row(10006)['user_config'], true));
+        $this->assertSame('{broken', $row(10007)['user_config']);
+        $this->assertSame(['binarySensorChannelId'], json_decode($row(10007)['properties'], true)['hiddenConfigFields']);
+        $this->assertSame('{broken', $row(10008)['properties']);
+        $this->assertSame(['mainThermometerChannelId' => 1], json_decode($row(10008)['user_config'], true));
+        $this->assertSame([
+            'mainThermometerChannelId' => null, 'auxThermometerChannelId' => null, 'binarySensorChannelId' => null,
+            'masterThermostatChannelId' => 1, 'pumpSwitchChannelId' => null, 'heatOrColdSourceSwitchChannelId' => null,
+        ], json_decode($row(10009)['user_config'], true));
+        $this->assertSame('{"mainThermometerChannelNo":0,"sensorChannelNumbers":[0]}', $row(10010)['user_config']);
+        for ($i = 0; $i < 101; ++$i) {
+            $this->assertSame(['auxThermometerChannelId' => 1], json_decode($row(11000 + $i)['user_config'], true));
+            $this->assertSame(
+                [['channelId' => 1], ['channelId' => null]],
+                json_decode($row(12000 + $i)['user_config'], true)['sensors']
+            );
+            $this->assertSame([1, null], json_decode($row(13000 + $i)['user_config'], true)['floodSensorChannelIds']);
+        }
+        $before = $row(10000);
+        $connection->delete('migration_versions', ['version' => $version]);
+        $this->executeCommand(['command' => 'doctrine:migrations:execute', 'versions' => [$version], '--up' => true]);
+        $this->assertSame($before, $row(10000));
     }
 
     /**

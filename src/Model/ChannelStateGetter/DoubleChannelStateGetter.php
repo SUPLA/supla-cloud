@@ -4,15 +4,13 @@ namespace App\Model\ChannelStateGetter;
 use App\Entity\Main\IODeviceChannel;
 use App\Enums\ChannelFunction;
 use App\Supla\SuplaServerAware;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelStateDouble",
- *     description="State of `WINDSENSOR`, `PRESSURESENSOR`, `RAINSENSOR`, `WEIGHTSENSOR`, `GENERAL_PURPOSE_METER`, `GENERAL_PURPOSE_MEASUREMENT`.",
- *     @OA\Property(property="connected", type="boolean"),
- *     @OA\Property(property="value", type="number"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelStateDouble',
+    description: 'State of `WINDSENSOR`, `PRESSURESENSOR`, `RAINSENSOR`, `WEIGHTSENSOR`, `GENERAL_PURPOSE_METER`, `GENERAL_PURPOSE_MEASUREMENT`.',
+    properties: ['connected' => OAS\Type::Boolean, 'value' => OAS\Type::Number]
+)]
 class DoubleChannelStateGetter implements SingleChannelStateGetter {
     use SuplaServerAware;
 

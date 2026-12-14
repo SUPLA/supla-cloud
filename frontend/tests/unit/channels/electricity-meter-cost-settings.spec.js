@@ -46,7 +46,13 @@ describe('electricity meter basic cost settings', () => {
   });
 
   it('targets refresh events to the affected meter', () => {
-    const page = {id: '3', fetchChannel: vi.fn(), refreshChannelConfig: vi.fn()};
+    const page = {
+      id: '3',
+      channel: {id: 3},
+      fetchChannel: vi.fn(),
+      refreshChannelConfig: vi.fn(),
+      channelsStore: {fetchChannel: vi.fn()},
+    };
     ChannelDetailsPage.mounted.call(page);
     try {
       EventBus.$emit('channel-cost-settings-changed', [4]);
@@ -54,7 +60,7 @@ describe('electricity meter basic cost settings', () => {
       EventBus.$emit('channel-cost-settings-changed', [3]);
       expect(page.refreshChannelConfig).toHaveBeenCalledWith(false, ['simpleCostSettingsAvailable']);
       EventBus.$emit('channel-updated');
-      expect(page.refreshChannelConfig).toHaveBeenLastCalledWith(false);
+      expect(page.channelsStore.fetchChannel).toHaveBeenCalledWith(3);
     } finally {
       ChannelDetailsPage.beforeUnmount.call(page);
     }

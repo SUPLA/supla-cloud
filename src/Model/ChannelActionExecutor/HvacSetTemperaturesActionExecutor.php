@@ -9,7 +9,7 @@ use App\Enums\HvacIpcValueFlags;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
 use Assert\Assert;
 use Assert\Assertion;
-use function App\Utils\NumberUtils;
+use App\Utils\NumberUtils;
 
 class HvacSetTemperaturesActionExecutor extends SingleChannelActionExecutor {
     /** @var SubjectConfigTranslator */

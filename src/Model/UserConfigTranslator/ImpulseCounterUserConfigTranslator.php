@@ -7,20 +7,22 @@ use App\Enums\ChannelFlags;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
 use Assert\Assert;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigImpulseCounter", description="Config for `IC_*` functions.",
- *   @OA\Property(property="resetCountersAvailable", type="boolean"),
- *   @OA\Property(property="pricePerUnit", type="number"),
- *   @OA\Property(property="impulsesPerUnit", type="integer"),
- *   @OA\Property(property="currency", type="string"),
- *   @OA\Property(property="unit", type="string"),
- *   @OA\Property(property="initialValue", type="integer"),
- *   @OA\Property(property="relatedRelayChannelId", type="integer"),
- *   @OA\Property(property="ocrSettings", type="object"),
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigImpulseCounter',
+    description: 'Config for `IC_*` functions.',
+    properties: [
+        'resetCountersAvailable' => OAS\Type::Boolean,
+        'pricePerUnit' => OAS\Type::Number,
+        'impulsesPerUnit' => OAS\Type::Integer,
+        'currency' => OAS\Type::String,
+        'unit' => OAS\Type::String,
+        'initialValue' => OAS\Type::Integer,
+        'relatedRelayChannelId' => OAS\Type::Integer,
+        'ocrSettings' => OAS\Type::Object
+    ]
+)]
 class ImpulseCounterUserConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

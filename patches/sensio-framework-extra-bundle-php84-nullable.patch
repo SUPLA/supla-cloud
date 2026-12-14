@@ -1,0 +1,130 @@
+diff --git a/src/Configuration/Cache.php b/src/Configuration/Cache.php
+--- a/src/Configuration/Cache.php
++++ b/src/Configuration/Cache.php
+@@ -111,14 +111,14 @@ class Cache extends ConfigurationAnnotation
+      */
+     public function __construct(
+         array $values = [],
+-        string $expires = null,
++        ?string $expires = null,
+         $maxage = null,
+         $smaxage = null,
+-        bool $public = null,
+-        bool $mustRevalidate = null,
+-        array $vary = null,
+-        string $lastModified = null,
+-        string $etag = null,
++        ?bool $public = null,
++        ?bool $mustRevalidate = null,
++        ?array $vary = null,
++        ?string $lastModified = null,
++        ?string $etag = null,
+         $maxstale = null,
+         $staleWhileRevalidate = null,
+         $staleIfError = null
+diff --git a/src/Configuration/Entity.php b/src/Configuration/Entity.php
+--- a/src/Configuration/Entity.php
++++ b/src/Configuration/Entity.php
+@@ -33,11 +33,11 @@ class Entity extends ParamConverter
+      */
+     public function __construct(
+         $data = [],
+-        string $expr = null,
+-        string $class = null,
++        ?string $expr = null,
++        ?string $class = null,
+         array $options = [],
+         bool $isOptional = false,
+-        string $converter = null
++        ?string $converter = null
+     ) {
+         $values = [];
+         if (\is_string($data)) {
+diff --git a/src/Configuration/IsGranted.php b/src/Configuration/IsGranted.php
+--- a/src/Configuration/IsGranted.php
++++ b/src/Configuration/IsGranted.php
+@@ -58,7 +58,7 @@ class IsGranted extends ConfigurationAnnotation
+     public function __construct(
+         $data = [],
+         $subject = null,
+-        string $message = null,
++        ?string $message = null,
+         ?int $statusCode = null
+     ) {
+         $values = [];
+diff --git a/src/Configuration/ParamConverter.php b/src/Configuration/ParamConverter.php
+--- a/src/Configuration/ParamConverter.php
++++ b/src/Configuration/ParamConverter.php
+@@ -60,10 +60,10 @@ class ParamConverter extends ConfigurationAnnotation
+      */
+     public function __construct(
+         $data = [],
+-        string $class = null,
++        ?string $class = null,
+         array $options = [],
+         bool $isOptional = false,
+-        string $converter = null
++        ?string $converter = null
+     ) {
+         $values = [];
+         if (\is_string($data)) {
+diff --git a/src/Configuration/Security.php b/src/Configuration/Security.php
+--- a/src/Configuration/Security.php
++++ b/src/Configuration/Security.php
+@@ -49,7 +49,7 @@ class Security extends ConfigurationAnnotation
+      */
+     public function __construct(
+         $data = [],
+-        string $message = null,
++        ?string $message = null,
+         ?int $statusCode = null
+     ) {
+         $values = [];
+diff --git a/src/EventListener/IsGrantedListener.php b/src/EventListener/IsGrantedListener.php
+--- a/src/EventListener/IsGrantedListener.php
++++ b/src/EventListener/IsGrantedListener.php
+@@ -30,7 +30,7 @@ class IsGrantedListener implements EventSubscriberInterface
+     private $argumentNameConverter;
+     private $authChecker;
+ 
+-    public function __construct(ArgumentNameConverter $argumentNameConverter, AuthorizationCheckerInterface $authChecker = null)
++    public function __construct(ArgumentNameConverter $argumentNameConverter, ?AuthorizationCheckerInterface $authChecker = null)
+     {
+         $this->argumentNameConverter = $argumentNameConverter;
+         $this->authChecker = $authChecker;
+diff --git a/src/EventListener/SecurityListener.php b/src/EventListener/SecurityListener.php
+--- a/src/EventListener/SecurityListener.php
++++ b/src/EventListener/SecurityListener.php
+@@ -40,7 +40,7 @@ class SecurityListener implements EventSubscriberInterface
+     private $roleHierarchy;
+     private $logger;
+ 
+-    public function __construct(ArgumentNameConverter $argumentNameConverter, ExpressionLanguage $language = null, AuthenticationTrustResolverInterface $trustResolver = null, RoleHierarchyInterface $roleHierarchy = null, TokenStorageInterface $tokenStorage = null, AuthorizationCheckerInterface $authChecker = null, LoggerInterface $logger = null)
++    public function __construct(ArgumentNameConverter $argumentNameConverter, ?ExpressionLanguage $language = null, ?AuthenticationTrustResolverInterface $trustResolver = null, ?RoleHierarchyInterface $roleHierarchy = null, ?TokenStorageInterface $tokenStorage = null, ?AuthorizationCheckerInterface $authChecker = null, ?LoggerInterface $logger = null)
+     {
+         $this->argumentNameConverter = $argumentNameConverter;
+         $this->tokenStorage = $tokenStorage;
+diff --git a/src/EventListener/TemplateListener.php b/src/EventListener/TemplateListener.php
+--- a/src/EventListener/TemplateListener.php
++++ b/src/EventListener/TemplateListener.php
+@@ -36,7 +36,7 @@ class TemplateListener implements EventSubscriberInterface, ServiceSubscriberInt
+     private $twig;
+     private $container;
+ 
+-    public function __construct(TemplateGuesser $templateGuesser, Environment $twig = null)
++    public function __construct(TemplateGuesser $templateGuesser, ?Environment $twig = null)
+     {
+         $this->templateGuesser = $templateGuesser;
+         $this->twig = $twig;
+diff --git a/src/Request/ParamConverter/DoctrineParamConverter.php b/src/Request/ParamConverter/DoctrineParamConverter.php
+--- a/src/Request/ParamConverter/DoctrineParamConverter.php
++++ b/src/Request/ParamConverter/DoctrineParamConverter.php
+@@ -43,7 +43,7 @@ class DoctrineParamConverter implements ParamConverterInterface
+      */
+     private $defaultOptions;
+ 
+-    public function __construct(ManagerRegistry $registry = null, ExpressionLanguage $expressionLanguage = null, array $options = [])
++    public function __construct(?ManagerRegistry $registry = null, ?ExpressionLanguage $expressionLanguage = null, array $options = [])
+     {
+         $this->registry = $registry;
+         $this->language = $expressionLanguage;

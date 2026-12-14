@@ -21,28 +21,26 @@ use App\Entity\HasUserConfig;
 use App\Enums\ChannelFunction;
 use App\Utils\NumberUtils;
 use Assert\Assert;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(schema="ChannelConfigGeneralPurposeMeasurement", description="Config for `GENERAL_PURPOSE_MEASUREMENT` function.",
- *   @OA\Property(property="valueDivider", type="number"),
- *   @OA\Property(property="valueMultiplier", type="number"),
- *   @OA\Property(property="valueAdded", type="number"),
- *   @OA\Property(property="valuePrecision", type="integer"),
- *   @OA\Property(property="unitBeforeValue", type="string"),
- *   @OA\Property(property="unitAfterValue", type="string"),
- *   @OA\Property(property="keepHistory", type="boolean"),
- *   @OA\Property(property="chartType", type="string", enum={"LINEAR", "BAR", "CANDLE"}),
- *   @OA\Property(property="defaults", type="object",
- *     @OA\Property(property="valueDivider", type="number"),
- *     @OA\Property(property="valueMultiplier", type="number"),
- *     @OA\Property(property="valueAdded", type="number"),
- *     @OA\Property(property="valuePrecision", type="integer"),
- *     @OA\Property(property="unitBeforeValue", type="string"),
- *     @OA\Property(property="unitAfterValue", type="string"),
- *   )
- * )
- */
+#[OAS\Schema(
+    component: 'ChannelConfigGeneralPurposeMeasurement',
+    description: 'Config for `GENERAL_PURPOSE_MEASUREMENT` function.',
+    properties: [
+        'valueDivider' => OAS\Type::Number,
+        'valueMultiplier' => OAS\Type::Number,
+        'valueAdded' => OAS\Type::Number,
+        'valuePrecision' => OAS\Type::Integer,
+        'unitBeforeValue' => OAS\Type::String,
+        'unitAfterValue' => OAS\Type::String,
+        'keepHistory' => OAS\Type::Boolean,
+        'chartType' => new OAS\Schema(type: 'string', enum: ['LINEAR', 'BAR', 'CANDLE']),
+        'defaults' => new OAS\Schema(
+            type: 'object',
+            properties: ['valueDivider' => OAS\Type::Number, 'valueMultiplier' => OAS\Type::Number, 'valueAdded' => OAS\Type::Number, 'valuePrecision' => OAS\Type::Integer, 'unitBeforeValue' => OAS\Type::String, 'unitAfterValue' => OAS\Type::String]
+        )
+    ]
+)]
 class GeneralPurposeMeasurementConfigTranslator extends UserConfigTranslator {
     use FixedRangeParamsTranslator;
 

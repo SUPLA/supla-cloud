@@ -22,6 +22,7 @@ use App\Auth\SuplaOAuth2;
 use App\DataFixtures\DevicesFixture;
 use App\DataFixtures\NotificationsFixture;
 use App\Entity\EntityUtils;
+use App\Entity\Main\ChannelState;
 use App\Entity\Main\DirectLink;
 use App\Entity\Main\IODevice;
 use App\Entity\Main\IODeviceChannel;
@@ -136,6 +137,59 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertEquals(ActionableSubjectType::CHANNEL, $content['ownSubjectType']);
     }
 
+    public function testChannelFlagsSurviveRegistrationUpdateHydrationAndApi(): void {
+        $connection = $this->getEntityManager()->getConnection();
+        $deviceId = $this->device->getId();
+        $userId = $this->user->getId();
+        $connection->executeStatement(
+            'CALL supla_add_channel(?, ?, 0, 0, 0, ?, 127, ?, 0, ?, 0, 0)',
+            [ChannelType::RELAY, ChannelFunction::LIGHTSWITCH, $userId, $deviceId, 0x100000000]
+        );
+        $channelId = (int) $connection->fetchOne('SELECT id FROM supla_dev_channel WHERE iodevice_id = ? AND channel_number = 127', [$deviceId]);
+        $this->assertGreaterThan(0, $channelId);
+        $this->getEntityManager()->clear();
+        $channel = $this->getEntityManager()->find(IODeviceChannel::class, $channelId);
+        $this->assertSame(0x100000000, $channel->getFlags());
+        $this->assertTrue(ChannelFlags::BUTTON_MODE_SUPPORTED()->isOn($channel->getFlags()));
+
+        foreach ([0x2000000000, 0x2118010000, ChannelFlags::RELAY_MODE_START_SUPPORTED | ChannelFlags::HAS_EXTENDED_CHANNEL_STATE] as $flags) {
+            $connection->executeStatement('UPDATE supla_dev_channel SET flags = ? WHERE id = ?', [ChannelFlags::HAS_EXTENDED_CHANNEL_STATE, $channelId]);
+            $connection->executeStatement('CALL supla_update_channel_flags(?, ?, ?)', [$channelId, $userId, $flags]);
+            $this->getEntityManager()->clear();
+            $channel = $this->getEntityManager()->find(IODeviceChannel::class, $channelId);
+            $expected = $flags | ChannelFlags::HAS_EXTENDED_CHANNEL_STATE;
+            $this->assertSame($expected, $channel->getFlags());
+            $this->assertNotSame($expected & 0xFFFFFFFF, $channel->getFlags());
+        }
+
+        $client = $this->createAuthenticatedClient($this->freshEntity($this->user));
+        $client->apiRequestV24('GET', '/api/channels/' . $channelId);
+        $this->assertStatusCode(200, $client->getResponse());
+        $content = json_decode($client->getResponse()->getContent(), true);
+        $this->assertTrue($content['config']['relayModeStartSupported']);
+        $this->assertFalse($content['config']['relayModeForcedSupported']);
+        $this->assertFalse($content['config']['relayModeAutomaticSupported']);
+        $this->assertFalse($content['config']['relayModeNotSetSupported']);
+        $this->assertArrayNotHasKey('buttonModeSupported', $content['config']);
+
+        $client->apiRequestV23('GET', '/api/channels/' . $channelId);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertArrayNotHasKey('config', json_decode($client->getResponse()->getContent(), true));
+
+        $connection->executeStatement(
+            'CALL supla_add_channel(?, ?, 0, 0, 0, ?, 126, ?, 0, ?, 0, 0)',
+            [ChannelType::ACTION_TRIGGER, ChannelFunction::ACTION_TRIGGER, $userId, $deviceId, 0x2118010000]
+        );
+        $actionTriggerId = (int) $connection->fetchOne('SELECT id FROM supla_dev_channel WHERE iodevice_id = ? AND channel_number = 126', [$deviceId]);
+        $client->apiRequestV24('GET', '/api/channels/' . $actionTriggerId);
+        $this->assertStatusCode(200, $client->getResponse());
+        $config = json_decode($client->getResponse()->getContent(), true)['config'];
+        $this->assertTrue($config['buttonModeSupported']);
+        $this->assertTrue($config['buttonTemporaryUnlockSupported']);
+        $this->assertArrayNotHasKey('relayModeStartSupported', $config);
+        $connection->executeStatement('DELETE FROM supla_dev_channel WHERE id IN (?, ?)', [$channelId, $actionTriggerId]);
+    }
+
     public function testGettingChannelInfoV3() {
         $client = $this->createAuthenticatedClient($this->user);
         $channel = $this->device->getChannels()[0];
@@ -189,6 +243,108 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(200, $response);
         $content = json_decode($response->getContent(), true);
         $this->assertCount(4, $content);
+    }
+
+    /**
+     * @medium
+     * @dataProvider alarmSensorApiCases
+     */
+    public function testAlarmSensorApi(int $functionId, string $name, int $value) {
+        $device = $this->createDevice($this->location, [[ChannelType::SENSORNO, $functionId]]);
+        $channel = $device->getChannels()[0];
+        $channel->setUserConfigValue('invertedLogic', true);
+        $this->getEntityManager()->flush();
+        SuplaServerMock::mockResponse('GET-CHAR-VALUE', 'VALUE:' . $value);
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('GET', '/api/channels/' . $channel->getId() . '?include=state');
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame($functionId, $body['function']['id']);
+        $this->assertSame($name, $body['function']['name']);
+        $this->assertTrue($body['config']['invertedLogic']);
+        $this->assertTrue($body['state']['connected']);
+        $this->assertSame((bool) $value, $body['state']['hi']);
+
+        $client->apiRequestV24('GET', '/api/channels?function=' . $name);
+        $this->assertStatusCode(200, $client->getResponse());
+        $channels = json_decode($client->getResponse()->getContent(), true);
+        $this->assertCount(1, $channels);
+        $this->assertSame($channel->getId(), $channels[0]['id']);
+        $this->getEntityManager()->remove($this->freshEntity($channel));
+        $this->getEntityManager()->remove($this->freshEntity($device));
+        $this->getEntityManager()->flush();
+    }
+
+    public static function alarmSensorApiCases(): array {
+        return [
+            [ChannelFunction::SMOKE_SENSOR, 'SMOKE_SENSOR', 0],
+            [ChannelFunction::SMOKE_SENSOR, 'SMOKE_SENSOR', 1],
+            [ChannelFunction::CARBON_MONOXIDE_SENSOR, 'CARBON_MONOXIDE_SENSOR', 0],
+            [ChannelFunction::CARBON_MONOXIDE_SENSOR, 'CARBON_MONOXIDE_SENSOR', 1],
+            [ChannelFunction::GAS_SENSOR, 'GAS_SENSOR', 0],
+            [ChannelFunction::GAS_SENSOR, 'GAS_SENSOR', 1],
+        ];
+    }
+
+    public function testLocalAlarmIndicationApiPersistsAndSynchronizes() {
+        $device = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        $channel = $device->getChannels()[0];
+        $channel->setUserConfig(['localAlarmIndication' => false, 'invertedLogic' => true, 'sensitivity' => 50]);
+        $this->getEntityManager()->flush();
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $channel->getId();
+        $client->apiRequestV24('GET', $url);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertFalse(json_decode($client->getResponse()->getContent(), true)['config']['localAlarmIndication']);
+        SuplaServerMock::reset();
+        $client->apiRequestV24('PUT', $url, ['config' => ['localAlarmIndication' => true]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $channel = $this->freshEntity($channel);
+        $this->assertSame(['localAlarmIndication' => true, 'invertedLogic' => true, 'sensitivity' => 50], $channel->getUserConfig());
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:1,%d,%d,%d,%d,%d',
+            $device->getId(),
+            $channel->getId(),
+            ChannelType::SENSORNO,
+            ChannelFunction::SMOKE_SENSOR,
+            ChannelConfigChangeScope::JSON_BASIC
+        ));
+        $client->apiRequestV24('GET', $url);
+        $this->assertTrue(json_decode($client->getResponse()->getContent(), true)['config']['localAlarmIndication']);
+    }
+
+    public function testLocalAlarmIndicationApiOmitsNullAndMissing() {
+        $device = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::SMOKE_SENSOR]]);
+        $channel = $device->getChannels()[0];
+        $client = $this->createAuthenticatedClient($this->user);
+        $url = '/api/channels/' . $channel->getId();
+        foreach ([[], ['localAlarmIndication' => null]] as $userConfig) {
+            $channel = $this->freshEntity($channel);
+            $channel->setUserConfig($userConfig);
+            $this->getEntityManager()->flush();
+            $client->apiRequestV24('GET', $url);
+            $this->assertStatusCode(200, $client->getResponse());
+            $channel = $this->freshEntity($channel);
+            $this->assertSame($userConfig, $channel->getUserConfig());
+            $body = json_decode($client->getResponse()->getContent(), true);
+            $this->assertArrayNotHasKey('localAlarmIndication', $body['config']);
+        }
+    }
+
+    /** @medium */
+    public function testAlarmSensorDisconnectedState() {
+        $device = $this->createDevice($this->location, [[ChannelType::SENSORNC, ChannelFunction::GAS_SENSOR]]);
+        $channel = $device->getChannels()[0];
+        SuplaServerMock::mockResponse('IS-CHANNEL-CONNECTED', 'DISCONNECTED:' . $channel->getId());
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('GET', '/api/channels/' . $channel->getId() . '?include=state');
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertFalse($body['state']['connected']);
+        $this->assertArrayNotHasKey('hi', $body['state']);
+        $this->getEntityManager()->remove($this->freshEntity($channel));
+        $this->getEntityManager()->remove($this->freshEntity($device));
+        $this->getEntityManager()->flush();
     }
 
     public function testFilteringByType() {
@@ -785,6 +941,10 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             'numberOfAttemptsToOpen' => 5,
             'numberOfAttemptsToClose' => 5,
             'stateVerificationMethodActive' => false,
+            'relayModeStartSupported' => false,
+            'relayModeForcedSupported' => false,
+            'relayModeAutomaticSupported' => false,
+            'relayModeNotSetSupported' => false,
         ];
         $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
         $config = $channelParamConfigTranslator->getConfig($gateChannel);
@@ -1145,6 +1305,75 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertSuplaCommandExecuted("MUTE-ALARM-SOUND:1,{$septicDevice->getId()},{$tankChannel->getId()}");
     }
 
+    public function testMutingAlarmCanBeQueuedWhenSleepingDeviceIsOffline() {
+        $septicDevice = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        EntityUtils::setField(
+            $septicDevice,
+            'flags',
+            IoDeviceFlags::SLEEP_MODE_ENABLED | IoDeviceFlags::SYNC_DONE_SUPPORTED
+        );
+        $this->getEntityManager()->persist($septicDevice);
+        $this->getEntityManager()->flush();
+        $tankChannel = $septicDevice->getChannels()[0];
+        SuplaServerMock::mockResponse('IS-', "OFFLINE_REMOTE_WAKEUP_NOT_SUPPORTED:1\n");
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PATCH', "/api/channels/{$tankChannel->getId()}/settings", ['action' => 'muteAlarm']);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSuplaCommandExecuted("MUTE-ALARM-SOUND:1,{$septicDevice->getId()},{$tankChannel->getId()}");
+    }
+
+    public function testMutingAlarmStillRequiresLiveStateForNonQueueableDevice() {
+        $septicDevice = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tankChannel = $septicDevice->getChannels()[0];
+        SuplaServerMock::mockResponse('IS-', "OFFLINE_REMOTE_WAKEUP_NOT_SUPPORTED:1\n");
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PATCH', "/api/channels/{$tankChannel->getId()}/settings", ['action' => 'muteAlarm']);
+
+        $this->assertStatusCode(400, $client->getResponse());
+    }
+
+    public function testChannelActionReturnsWaitingReceiptWithoutChangingGet() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $channel = $device->getChannels()[0];
+        SuplaServerMock::mockResponse('MUTE-ALARM-SOUND', "WAITING_FOR_RESULT:{$channel->getId()},1793577600\n");
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PATCH', "/api/channels/{$channel->getId()}/settings", ['action' => 'muteAlarm']);
+        $this->assertStatusCode(200, $client->getResponse());
+        $body = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame(['status' => 'WAITING_FOR_RESULT', 'id' => $channel->getId(), 'queuedAt' => 1793577600], $body['actionResult']);
+        $client->apiRequestV3('GET', "/api/channels/{$channel->getId()}");
+        $resource = json_decode($client->getResponse()->getContent(), true);
+        $this->assertArrayNotHasKey('actionResult', $resource);
+        unset($body['actionResult']);
+        $this->assertEquals($resource, $body);
+    }
+
+    public function testChannelActionReceiptsAcrossApiVersions() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $channel = $device->getChannels()[0];
+        $client = $this->createAuthenticatedClient();
+        foreach (['2.1.0', '2.2.0', '2.3.0', '2.4.0', '3'] as $version) {
+            foreach (
+                ['ACCEPTED' => "OK:{$channel->getId()}\n", 'QUEUED' => "QUEUED:{$channel->getId()},1793577600\n",
+                'WAITING_FOR_RESULT' => "WAITING_FOR_RESULT:{$channel->getId()},1793577600\n"] as $status => $reply
+            ) {
+                SuplaServerMock::mockResponse('MUTE-ALARM-SOUND', $reply);
+                $client->apiRequest('PATCH', "/api/channels/{$channel->getId()}/settings", ['action' => 'muteAlarm'], [], [], [], $version);
+                $this->assertStatusCode(200, $client->getResponse());
+                $body = $client->getResponseBody();
+                if ($version === '3') {
+                    $this->assertSame(['status' => $status, 'id' => $channel->getId(),
+                        'queuedAt' => $status === 'ACCEPTED' ? null : 1793577600], $body['actionResult']);
+                } else {
+                    $this->assertArrayNotHasKey('actionResult', $body);
+                }
+            }
+        }
+    }
+
     public function testFetchingActionTriggers() {
         $client = $this->createAuthenticatedClient($this->user);
         $anotherDevice = $this->createDeviceSonoff($this->getEntityManager()->find(Location::class, $this->location->getId()));
@@ -1438,9 +1667,11 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $client->apiRequestV3('PUT', '/api/channels/' . $gateChannel->getId(), [
             'config' => array_replace($initialConfig, ['relayTimeMs' => 999]),
             'configBefore' => $initialConfig,
+            'caption' => 'Updated together with configuration',
         ]);
         $this->assertStatusCode(200, $client->getResponse());
         $gateChannel = $this->freshEntity($gateChannel);
+        $this->assertSame('Updated together with configuration', $gateChannel->getCaption());
         $this->assertEquals(
             [
                 'relayTimeMs' => 999,
@@ -1449,6 +1680,45 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             ],
             array_intersect_key($channelParamConfigTranslator->getConfig($gateChannel), $initialConfig)
         );
+    }
+
+    public function testConfigComparisonRefreshesChannelLoadedBeforeTransaction() {
+        $device = $this->createDevice($this->getEntityManager()->find(Location::class, $this->location->getId()), [
+            [ChannelType::THERMOMETER, ChannelFunction::THERMOMETER],
+        ]);
+        $channel = $device->getChannels()[0];
+        $channel->setUserConfigValue('temperatureAdjustment', 1000);
+        $this->flush();
+        $channelId = $channel->getId();
+        $client = $this->createAuthenticatedClient();
+        $client->disableReboot();
+        $dispatcher = self::$container->get('event_dispatcher');
+        $called = false;
+        $listener = function (\Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent $event) use ($channelId, &$called) {
+            foreach ($event->getArguments() as $argument) {
+                if ($argument instanceof IODeviceChannel && $argument->getId() === $channelId) {
+                    $this->assertSame(1000, $argument->getUserConfigValue('temperatureAdjustment'));
+                    $this->getEntityManager()->getConnection()->executeStatement(
+                        'UPDATE supla_dev_channel SET user_config = ? WHERE id = ?',
+                        ['{"temperatureAdjustment":1200}', $channelId]
+                    );
+                    $called = true;
+                }
+            }
+        };
+        $dispatcher->addListener(\Symfony\Component\HttpKernel\KernelEvents::CONTROLLER_ARGUMENTS, $listener);
+        try {
+            $client->apiRequestV3('PUT', '/api/channels/' . $channelId, [
+                'config' => ['temperatureAdjustment' => 13],
+                'configBefore' => ['temperatureAdjustment' => 10],
+            ]);
+        } finally {
+            $dispatcher->removeListener(\Symfony\Component\HttpKernel\KernelEvents::CONTROLLER_ARGUMENTS, $listener);
+        }
+        $this->assertTrue($called);
+        $this->assertStatusCode(409, $client->getResponse());
+        $content = json_decode($client->getResponse()->getContent(), true);
+        $this->assertEquals(12, $content['details']['config']['temperatureAdjustment']);
     }
 
     public function testCannotChangeLocationOfPairedChannelWithoutConfirmation() {
@@ -1576,6 +1846,31 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
             $sensor->getId(),
             ChannelConfigChangeScope::VISIBILITY
         ));
+    }
+
+    public function testActionTriggerAndRelatedChannelVisibilityAreIndependent() {
+        $device = $this->createDeviceSonoff($this->location);
+        $parentId = $device->getChannels()[0]->getId();
+        $atId = $device->getChannels()[2]->getId();
+        $client = $this->createAuthenticatedClient();
+
+        $client->apiRequestV3('PUT', "/api/channels/$atId?safe=true", ['hidden' => true]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertTrue($this->freshEntityById(IODeviceChannel::class, $atId)->getHidden());
+        $this->assertFalse($this->freshEntityById(IODeviceChannel::class, $parentId)->getHidden());
+
+        $client->apiRequestV3('PUT', "/api/channels/$parentId?safe=true", ['hidden' => true]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $client->apiRequestV3('PUT', "/api/channels/$atId?safe=true", ['hidden' => false]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertFalse($this->freshEntityById(IODeviceChannel::class, $atId)->getHidden());
+        $this->assertTrue($this->freshEntityById(IODeviceChannel::class, $parentId)->getHidden());
+
+        $client->apiRequestV3('PUT', "/api/channels/$atId?safe=true", ['hidden' => true]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $client->apiRequestV3('PUT', "/api/channels/$parentId?safe=true", ['hidden' => false]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertTrue($this->freshEntityById(IODeviceChannel::class, $atId)->getHidden());
     }
 
     public function testCannotLinkHiddenAndNotHiddenChannel() {
@@ -1826,9 +2121,168 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
         $valve = $this->freshEntity($valve);
         $config = $channelParamConfigTranslator->getConfig($valve);
-        $this->assertCount(1, $config['floodSensorChannelIds']);
-        $this->assertEquals([$device->getChannels()[12]->getId()], $config['floodSensorChannelIds']);
-        $this->assertCount(1, $valve->getUserConfigValue('sensorChannelNumbers'));
+        $this->assertSame([
+            $device->getChannels()[12]->getId(),
+            null,
+            null,
+        ], $config['floodSensorChannelIds']);
+        $this->assertSame($config['floodSensorChannelIds'], $valve->getUserConfigValue('floodSensorChannelIds'));
+    }
+
+    public function testValveCleanupRespectsProtectedReferenceFields() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $references = [
+            $device->getChannels()[12]->getId(),
+            $device->getChannels()[20]->getId(),
+            $device->getChannels()[21]->getId(),
+        ];
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator->setConfig($valve, ['floodSensorChannelIds' => $references]);
+        $properties = [
+            'hiddenConfigFields' => ['floodSensorChannelIds'],
+            'readOnlyConfigFields' => ['floodSensorChannelIds'],
+            'otherMetadata' => ['keep' => true],
+        ];
+        EntityUtils::setField($valve, 'properties', json_encode($properties));
+        $this->flush();
+
+        $dependencies = self::$container->get(\App\Model\Dependencies\ChannelDependencies::class);
+        try {
+            $dependencies->clearDependencies($device->getChannels()[20], true);
+            self::fail('Cleanup must respect protected reference fields.');
+        } catch (\Assert\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('You cannot change the following config keys: floodSensorChannelIds', $exception->getMessage());
+        }
+
+        $this->assertSame($references, $valve->getUserConfigValue('floodSensorChannelIds'));
+        $this->assertSame($properties, $valve->getProperties());
+    }
+
+    public function testValveApiAllowsRemovingButNotReAddingLegacyNonFloodReferences() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $legacyId = $device->getChannels()[4]->getId();
+        $floodId = $device->getChannels()[12]->getId();
+        $valve->setUserConfigValue('floodSensorChannelIds', [$legacyId, null, $floodId]);
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient();
+        $url = '/api/channels/' . $valve->getId();
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$floodId]]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame([$floodId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$floodId, $legacyId]]]);
+        $this->assertStatusCode(400, $client->getResponse());
+        $this->assertSame([$floodId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+    }
+
+    public function testChangingValveReferencesUsesRuntimeUpdateWhenSupported() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        $this->persist($valve);
+        $floodId = $device->getChannels()[12]->getId();
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$floodId]],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame([$floodId], $this->freshEntity($valve)->getUserConfigValue('floodSensorChannelIds'));
+        $this->assertSuplaCommandNotExecuted('USER-RECONNECT:1');
+    }
+
+    public function testRemoteValveFloodSensorCreatesExactConfigurationReadAndPublishesRelationChange(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient();
+        SuplaServerMock::reset();
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$remoteId]],
+        ]);
+
+        $this->assertStatusCode(200, $client->getResponse());
+        $entries = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT configuration_key, source_channel_id, source_device_id, destination_device_id, origin
+             FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        );
+        $this->assertCount(1, $entries);
+        $this->assertSame('floodSensor:0', $entries[0]['configuration_key']);
+        $this->assertSame($remoteId, (int)$entries[0]['source_channel_id']);
+        $this->assertSame($remote->getId(), (int)$entries[0]['source_device_id']);
+        $this->assertSame($device->getId(), (int)$entries[0]['destination_device_id']);
+        $this->assertSame(\App\Enums\SupLanAclOrigin::CONFIGURATION, (int)$entries[0]['origin']);
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,%d,%d,%d',
+            $valve->getUser()->getId(),
+            $device->getId(),
+            $valve->getId(),
+            $valve->getType()->getId(),
+            $valve->getFunction()->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC
+        ));
+        $this->assertSuplaCommandNotExecuted('USER-RECONNECT:1');
+
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [null, $remoteId]],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $client->apiRequestV3('PUT', '/api/channels/' . $valve->getId(), [
+            'config' => ['floodSensorChannelIds' => [$remoteId]],
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $movedEntry = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT configuration_key, source_channel_id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        );
+        $this->assertSame('floodSensor:0', $movedEntry['configuration_key']);
+        $this->assertSame($remoteId, (int)$movedEntry['source_channel_id']);
+    }
+
+    public function testAuthorizedRemoteDuplicateDoesNotAuthorizeRawDuplicateInAnotherSlot(): void {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $valve = $device->getChannels()[11];
+        $remote = $this->createDevice($this->location, [[ChannelType::SENSORNO, ChannelFunction::FLOOD_SENSOR]]);
+        EntityUtils::setField($valve, 'flags', $valve->getFlags() | ChannelFlags::RUNTIME_CHANNEL_CONFIG_UPDATE);
+        EntityUtils::setField($device, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        EntityUtils::setField($remote, 'flags', IoDeviceFlags::SUPLAN_SUPPORTED);
+        $this->flush();
+        $remoteId = $remote->getChannels()[0]->getId();
+        $client = $this->createAuthenticatedClient();
+        $url = '/api/channels/' . $valve->getId();
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$remoteId]]]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $valve = $this->freshEntity($valve);
+        $valve->setUserConfigValue('floodSensorChannelIds', [
+            $remoteId,
+            $device->getChannels()[12]->getId(),
+            $remoteId,
+        ]);
+        $this->flush();
+
+        $client->apiRequestV3('PUT', $url, ['config' => ['floodSensorChannelIds' => [$remoteId, $remoteId]]]);
+
+        $this->assertStatusCode(400, $client->getResponse());
+        $entries = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT configuration_key, source_channel_id FROM supla_suplan_acl WHERE configuration_channel_id = ?',
+            [$valve->getId()]
+        );
+        $this->assertSame(['configuration_key' => 'floodSensor:0', 'source_channel_id' => $remoteId], [
+            'configuration_key' => $entries[0]['configuration_key'],
+            'source_channel_id' => (int)$entries[0]['source_channel_id'],
+        ]);
     }
 
     public function testCanChangeValveAndSensorsLocationsIndependently() {
@@ -1849,6 +2303,72 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $client->apiRequestV3('PUT', '/api/channels/' . $sensor->getId(), ['locationId' => $anotherLocation2->getId()]);
         $this->assertEquals($anotherLocation->getId(), $this->freshEntity($valve)->getLocation()->getId());
         $this->assertEquals($anotherLocation2->getId(), $this->freshEntity($sensor)->getLocation()->getId());
+    }
+
+    public function testChangingTankSensorsPublishesRelationChange() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $this->flush();
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $client = $this->createAuthenticatedClient();
+        SuplaServerMock::reset();
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['levelSensors' => [
+                ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10],
+            ]],
+            'configBefore' => $translator->getConfig($tank),
+        ]);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSuplaCommandExecuted(sprintf(
+            'USER-ON-CHANNEL-CONFIG-CHANGED:%d,%d,%d,%d,%d,%d',
+            $tank->getUser()->getId(),
+            $device->getId(),
+            $tank->getId(),
+            $tank->getType()->getId(),
+            $tank->getFunction()->getId(),
+            ChannelConfigChangeScope::RELATIONS | ChannelConfigChangeScope::JSON_BASIC
+        ));
+    }
+
+    public function testProtectedTankSensorReferencesCannotBeEdited() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $properties = $tank->getProperties();
+        $properties['readOnlyConfigFields'] = ['sensors.channelId'];
+        EntityUtils::setField($tank, 'properties', json_encode($properties));
+        $this->flush();
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('PUT', '/api/channels/' . $tank->getId(), [
+            'config' => ['levelSensors' => [
+                ['channelId' => $device->getChannels()[2]->getId(), 'fillLevel' => 10],
+            ]],
+            'configBefore' => $translator->getConfig($tank),
+        ]);
+        $this->assertStatusCode(400, $client->getResponse());
+    }
+
+    public function testTankApiPreservesSensorSlots() {
+        $device = (new DevicesFixture())->setObjectManager($this->getEntityManager())->createDeviceSeptic($this->location);
+        $tank = $device->getChannels()[0];
+        $translator = self::$container->get(SubjectConfigTranslator::class);
+        $translator->setConfig($tank, ['levelSensors' => [
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10, 'label' => 'lower'],
+            null,
+            ['channelId' => null, 'fillLevel' => 55, 'label' => 'unassigned'],
+        ]]);
+        $this->flush();
+
+        $client = $this->createAuthenticatedClient();
+        $client->apiRequestV3('GET', '/api/channels/' . $tank->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        $config = json_decode($client->getResponse()->getContent(), true)['config'];
+        $this->assertSame([
+            ['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10, 'label' => 'lower'],
+            null,
+            ['channelId' => null, 'fillLevel' => 55, 'label' => 'unassigned'],
+        ], $config['levelSensors']);
+        $this->assertSame([$device->getChannels()[1]->getId(), null, null], $config['levelSensorChannelIds']);
     }
 
     public function testDeletingLevelSensorRemovesItFromTankConfirm() {
@@ -1885,9 +2405,11 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $channelParamConfigTranslator = self::$container->get(SubjectConfigTranslator::class);
         $tank = $this->freshEntity($tank);
         $config = $channelParamConfigTranslator->getConfig($tank);
-        $this->assertCount(1, $config['levelSensors']);
+        $this->assertCount(3, $config['levelSensors']);
         $this->assertEquals(['channelId' => $device->getChannels()[1]->getId(), 'fillLevel' => 10], $config['levelSensors'][0]);
-        $this->assertCount(1, $tank->getUserConfigValue('sensors'));
+        $this->assertNull($config['levelSensors'][1]['channelId']);
+        $this->assertNull($config['levelSensors'][2]['channelId']);
+        $this->assertCount(3, $tank->getUserConfigValue('sensors'));
     }
 
     public function testDeletingThermometerUsedInManyChannelsDoesNotDuplicateDependencies() {
@@ -1945,10 +2467,14 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         EntityUtils::setField($channel, 'flags', ChannelFlags::IDENTIFY_SUBDEVICE_AVAILABLE);
         $this->persist($channel);
         $client = $this->createAuthenticatedClient();
-        $client->apiRequestV24('PATCH', "/api/channels/{$channel->getId()}/subdevice", ['action' => 'identify']);
+        $client->apiRequestV3('PATCH', "/api/channels/{$channel->getId()}/subdevice", ['action' => 'identify']);
         $response = $client->getResponse();
         $this->assertStatusCode(200, $response);
+        $this->assertSame(['status' => 'ACCEPTED', 'id' => $channel->getId(), 'queuedAt' => null], $client->getResponseBody()['actionResult']);
         $this->assertSuplaCommandExecuted("IDENTIFY-SUBDEVICE:1,{$device->getId()},{$channel->getId()}");
+        $client->apiRequestV24('PATCH', "/api/channels/{$channel->getId()}/subdevice", ['action' => 'identify']);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertArrayNotHasKey('actionResult', $client->getResponseBody());
     }
 
     public function testRestartingSubDevice() {
@@ -1971,6 +2497,7 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->persist($channel);
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV3('PATCH', "/api/channels/{$channel->getId()}/settings", ['action' => 'refreshState']);
+        $this->assertArrayNotHasKey('actionResult', $client->getResponseBody());
         $client->apiRequestV3('GET', "/api/channels/{$channel->getId()}?include=state");
         $response = $client->getResponse();
         $this->assertStatusCode(200, $response);
@@ -1978,5 +2505,33 @@ class ChannelControllerIntegrationTest extends IntegrationTestCase {
         $this->assertArrayHasKey('state', $body);
         $this->assertArrayHasKey('extendedState', $body['state']);
         $this->assertArrayHasKey('wifiRSSI', $body['state']['extendedState']);
+    }
+
+    /** @dataProvider batteryExtendedStates */
+    public function testBatteryExtendedStateSerialization(array $extendedState) {
+        $device = $this->createDeviceSonoff($this->freshEntity($this->location));
+        $channel = $device->getChannels()[0];
+        EntityUtils::setField($channel, 'flags', ChannelFlags::HAS_EXTENDED_CHANNEL_STATE);
+        $this->persist($channel);
+        $state = new ChannelState($channel);
+        EntityUtils::setField($state, 'state', json_encode($extendedState));
+        $this->persist($state);
+        $channelId = $channel->getId();
+        $this->getEntityManager()->clear();
+
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV3('GET', "/api/channels/$channelId?include=state");
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame($extendedState, $client->getResponseBody()['state']['extendedState']);
+    }
+
+    public static function batteryExtendedStates(): array {
+        return [
+            'device state without percentage' => [['batteryState' => 'LOW', 'deviceBatteryState' => true]],
+            'channel state' => [['batteryState' => 'OK']],
+            'numeric device level' => [['batteryLevel' => 72, 'deviceBatteryLevel' => true, 'batteryPowered' => true, 'batteryHealth' => 95]],
+            'level and state' => [['batteryLevel' => 72, 'batteryState' => 'LOW']],
+            'unexpected state preserved' => [['batteryState' => 'UNKNOWN']],
+        ];
     }
 }

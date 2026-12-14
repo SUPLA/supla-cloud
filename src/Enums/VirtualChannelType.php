@@ -18,13 +18,12 @@
 namespace App\Enums;
 
 use MyCLabs\Enum\Enum;
-use OpenApi\Annotations as OA;
+use OpenApi\Spec as OAS;
 
 /**
- * @OA\Schema(schema="VirtualChannelType", type="string", example="OPEN_WEATHER")
- *
  * @method static VirtualChannelType OPEN_WEATHER()
  */
+#[OAS\Schema(component: 'VirtualChannelType', type: 'string', example: 'OPEN_WEATHER')]
 final class VirtualChannelType extends Enum {
     const OPEN_WEATHER = 'OPEN_WEATHER';
     const ENERGY_PRICE_FORECAST = 'ENERGY_PRICE_FORECAST';

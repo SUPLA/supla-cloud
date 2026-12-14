@@ -1,4 +1,10 @@
-export default [
+const errorRoute = {
+  path: '/:pathMatch(.*)*',
+  component: () => import('@/common/errors/error-page-status.vue'),
+  meta: {bodyClass: 'red', unrestricted: true},
+};
+
+const routes = [
   {path: '/me', redirect: '/'}, // backward compat
   {path: '/old-config', redirect: '/home'}, // backward compat
   {path: '/', component: () => import('@/home/my-supla-page.vue'), name: 'me'},
@@ -77,6 +83,12 @@ export default [
         component: () => import('@/devices/details/device-managed-notifications.vue'),
         name: 'device.notifications',
         props: true,
+      },
+      {
+        path: 'resource-access',
+        component: () => import('@/suplan/resource-access-list.vue'),
+        name: 'device.resourceAccess',
+        props: ({params}) => ({deviceId: Number.parseInt(params.id)}),
       },
       {
         path: 'unlock',
@@ -254,14 +266,10 @@ export default [
     meta: {unrestricted: true},
   },
   {
-    path: '/oauth-authorize',
-    component: () => import('@/login/login-page-oauth.vue'),
-    meta: {unrestricted: true, bodyClass: 'centered-form-page'},
-  },
-  {
     path: '/oauth/v2/auth',
+    name: 'oauthAuthorization',
     component: () => import('@/login/oauth-authorize-form.vue'),
-    meta: {unrestricted: true, bodyClass: 'centered-form-page'},
+    meta: {unrestricted: true},
   },
   {
     path: '/terms',
@@ -329,6 +337,11 @@ export default [
         name: 'safety.log',
       },
       {
+        path: 'resource-access',
+        component: () => import('@/account/safety/security-resource-access.vue'),
+        name: 'safety.resourceAccess',
+      },
+      {
         path: 'access-tokens',
         component: () => import('@/account/safety/security-access-tokens.vue'),
         name: 'safety.accessTokens',
@@ -385,9 +398,8 @@ export default [
     component: () => import('@/account/integrations/register-target-cloud-form.vue'),
     meta: {unrestricted: true, unavailableInMaintenance: true, bodyClass: 'register-slider-body'},
   },
-  {
-    path: '/:pathMatch(.*)*',
-    component: () => import('@/common/errors/error-page-status.vue'),
-    meta: {bodyClass: 'red', unrestricted: true},
-  },
+  errorRoute,
 ];
+
+// A server-rendered error must win even when its URL matches a normal page.
+export default window.errorDetails ? [errorRoute] : routes;

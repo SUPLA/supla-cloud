@@ -30,10 +30,12 @@ use App\Enums\VirtualChannelType;
 use App\EventListener\UnavailableInMaintenance;
 use App\Exception\ApiException;
 use App\Model\ApiVersions;
+use App\Model\CalcfgQueueEligibility;
 use App\Model\ChannelActionExecutor\ChannelActionExecutor;
 use App\Model\ChannelStateGetter\ChannelStateGetter;
 use App\Model\Dependencies\ChannelDependencies;
 use App\Model\Schedule\ScheduleManager;
+use App\Model\SupLan\SupLanAclConfigurationSynchronizer;
 use App\Model\Transactional;
 use App\Model\UserConfigTranslator\HiddenReadOnlyConfigFieldsUserConfigTranslator;
 use App\Model\UserConfigTranslator\SubjectConfigTranslator;
@@ -47,51 +49,49 @@ use App\Supla\SuplaServerAware;
 use App\Utils\ArrayUtils;
 use Assert\Assertion;
 use Assert\InvalidArgumentException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use FOS\RestBundle\Controller\Annotations as Rest;
-use OpenApi\Annotations as OA;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use OpenApi\Spec as OAS;
 
-/**
- * @OA\Schema(
- *   schema="Channel", type="object",
- *   @OA\Property(property="id", type="integer", description="Identifier"),
- *   @OA\Property(property="channelNumber", type="integer", description="Channel ordinal number in its IO Device"),
- *   @OA\Property(property="caption", type="string", description="Caption"),
- *   @OA\Property(property="altIcon", type="integer", description="Chosen alternative icon idenifier. Should not be greater than the `function.maxAlternativeIconIndex`."),
- *   @OA\Property(property="hidden", type="boolean", description="Whether this channel is shown on client apps or not"),
- *   @OA\Property(property="inheritedLocation", type="boolean", description="Whether this channel inherits its IO Device's location (`true`) or not (`false`)"),
- *   @OA\Property(property="iodeviceId", type="integer"),
- *   @OA\Property(property="iodevice", ref="#/components/schemas/Device", description="Only if requested by the `include` param."),
- *   @OA\Property(property="locationId", type="integer"),
- *   @OA\Property(property="location", description="Channel location, if requested by the `include` param", ref="#/components/schemas/Location"),
- *   @OA\Property(property="functionId", type="integer", example=60),
- *   @OA\Property(property="function", ref="#/components/schemas/ChannelFunction"),
- *   @OA\Property(property="possibleActions", type="array", description="What action can you execute on this subject?", @OA\Items(ref="#/components/schemas/ChannelFunctionAction")),
- *   @OA\Property(property="typeId", type="integer", example=1000),
- *   @OA\Property(property="type", ref="#/components/schemas/ChannelType"),
- *   @OA\Property(property="ownSubjectType", type="string", enum={"channel"}),
- *   @OA\Property(property="state", ref="#/components/schemas/ChannelState"),
- *   @OA\Property(property="config", ref="#/components/schemas/ChannelConfig"),
- *   @OA\Property(property="conflictDetails", type="object"),
- *   @OA\Property(property="userIconId", type="integer"),
- *   @OA\Property(property="userIcon", ref="#/components/schemas/UserIcon", description="User Icon, if requested by the `include` param"),
- *   @OA\Property(property="connected", type="boolean"),
- *   @OA\Property(property="deletable", type="boolean"),
- *   @OA\Property(property="relationsCount", description="Counts of related entities.",
- *     @OA\Property(property="channelGroups", type="integer"),
- *     @OA\Property(property="directLinks", type="integer"),
- *     @OA\Property(property="schedules", type="integer"),
- *     @OA\Property(property="scenes", type="integer"),
- *     @OA\Property(property="sceneOperations", type="integer"),
- *     @OA\Property(property="actionTriggers", type="integer"),
- * ),
- *   @OA\Property(property="supportedFunctions", nullable=true, type="array", @OA\Items(ref="#/components/schemas/ChannelFunction")),
- * )
- */
+#[OAS\Schema(
+    component: 'Channel',
+    type: 'object',
+    properties: [
+        'id' => new OAS\Schema(type: 'integer', description: 'Identifier'),
+        'channelNumber' => new OAS\Schema(type: 'integer', description: 'Channel ordinal number in its IO Device'),
+        'caption' => new OAS\Schema(type: 'string', description: 'Caption'),
+        'altIcon' => new OAS\Schema(type: 'integer', description: 'Chosen alternative icon idenifier. Should not be greater than the `function.maxAlternativeIconIndex`.'),
+        'hidden' => new OAS\Schema(type: 'boolean', description: 'Whether this channel is shown on client apps or not'),
+        'inheritedLocation' => new OAS\Schema(type: 'boolean', description: "Whether this channel inherits its IO Device's location (`true`) or not (`false`)"),
+        'iodeviceId' => OAS\Type::Integer,
+        'iodevice' => new OAS\Schema(ref: '#/components/schemas/Device', description: 'Only if requested by the `include` param.'),
+        'locationId' => OAS\Type::Integer,
+        'location' => new OAS\Schema(description: 'Channel location, if requested by the `include` param', ref: '#/components/schemas/Location'),
+        'functionId' => new OAS\Schema(type: 'integer', example: 60),
+        'function' => new OAS\Schema(ref: '#/components/schemas/ChannelFunction'),
+        'possibleActions' => new OAS\Schema(type: 'array', description: 'What action can you execute on this subject?', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionAction')),
+        'typeId' => new OAS\Schema(type: 'integer', example: 1000),
+        'type' => new OAS\Schema(ref: '#/components/schemas/ChannelType'),
+        'ownSubjectType' => new OAS\Schema(type: 'string', enum: ['channel']),
+        'state' => new OAS\Schema(ref: '#/components/schemas/ChannelState'),
+        'config' => new OAS\Schema(ref: '#/components/schemas/ChannelConfig'),
+        'conflictDetails' => OAS\Type::Object,
+        'userIconId' => OAS\Type::Integer,
+        'userIcon' => new OAS\Schema(ref: '#/components/schemas/UserIcon', description: 'User Icon, if requested by the `include` param'),
+        'connected' => OAS\Type::Boolean,
+        'deletable' => OAS\Type::Boolean,
+        'relationsCount' => new OAS\Schema(
+            description: 'Counts of related entities.',
+            properties: ['channelGroups' => OAS\Type::Integer, 'directLinks' => OAS\Type::Integer, 'schedules' => OAS\Type::Integer, 'scenes' => OAS\Type::Integer, 'sceneOperations' => OAS\Type::Integer, 'actionTriggers' => OAS\Type::Integer]
+        ),
+        'supportedFunctions' => new OAS\Schema(nullable: true, type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunction'))
+    ]
+)]
 class ChannelController extends RestController {
     use SuplaServerAware;
     use Transactional;
@@ -133,29 +133,26 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels", operationId="getChannels", summary="Get Channels", tags={"Channels"},
-     *     @OA\Parameter(name="function", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(ref="#/components/schemas/ChannelFunctionEnumNames"))),
-     *     @OA\Parameter(name="io", in="query", description="Return only `input` or `output` channels.", required=false, @OA\Schema(type="string", enum={"input", "output"})),
-     *     @OA\Parameter(name="hasFunction", in="query", description="Return only channels with (`true`) or without (`false`) chosen functions.", required=false, @OA\Schema(type="boolean")),
-     *     @OA\Parameter(name="skipIds", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(type="integer"))),
-     *     @OA\Parameter(name="deviceIds", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(type="integer"))),
-     *     @OA\Parameter(name="type", in="query", explode=false, required=false, @OA\Schema(type="array", @OA\Items(ref="#/components/schemas/ChannelTypeEnumNames"))),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "connected", "state", "supportedFunctions", "relationsCount", "actionTriggers", "userIcon"})),
-     *     ),
-     *     @OA\Parameter(
-     *         description="Select an integration that the channels should be returned for.",
-     *         in="query", name="forIntegration", required=false,
-     *         @OA\Schema(type="string", enum={"google-home", "alexa"}),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Channel"))),
-     * )
      * @Rest\Get("/channels", name="channels_list")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[OAS\Operation\Get(path: '/channels', operationId: 'getChannels', summary: 'Get Channels', tags: ['Channels'])]
+    #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
+    #[OAS\Parameter(name: 'io', in: 'query', description: 'Return only `input` or `output` channels.', required: false, schema: new OAS\Schema(type: 'string', enum: ['input', 'output']))]
+    #[OAS\Parameter(name: 'hasFunction', in: 'query', description: 'Return only channels with (`true`) or without (`false`) chosen functions.', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Parameter(name: 'skipIds', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
+    #[OAS\Parameter(name: 'deviceIds', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
+    #[OAS\Parameter(name: 'type', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelTypeEnumNames')))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'connected', 'state', 'supportedFunctions', 'relationsCount', 'actionTriggers', 'userIcon']))
+    )]
+    #[OAS\Parameter(description: 'Select an integration that the channels should be returned for.', in: 'query', name: 'forIntegration', required: false, schema: new OAS\Schema(type: 'string', enum: ['google-home', 'alexa']))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Channel')))]
     public function getChannelsAction(Request $request) {
         $filters = function (QueryBuilder $builder, string $alias) use ($request) {
             if (($function = $request->get('function')) !== null) {
@@ -218,13 +215,11 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/states", operationId="getChannelsStates", summary="Get Channels states", tags={"Channels"},
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="array", @OA\Items(type="object"))),
-     * )
      * @Rest\Get("/channels/states")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[OAS\Operation\Get(path: '/channels/states', operationId: 'getChannelsStates', summary: 'Get Channels states', tags: ['Channels'])]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(type: 'object')))]
     public function getChannelsStateAction(ChannelStateGetter $channelStateGetter, IODeviceRepository $deviceRepository) {
         [$channels, $devices] = $this->transactional(function () use ($deviceRepository, $channelStateGetter) {
             $channels = $this->channelRepository->findAllForUser($this->getUser())
@@ -257,19 +252,20 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Get(
-     *     path="/channels/{id}", operationId="getChannel", summary="Get Channel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(
-     *         description="List of extra fields to include in the response.",
-     *         in="query", name="include", required=false, explode=false,
-     *         @OA\Schema(type="array", @OA\Items(type="string", enum={"iodevice", "location", "connected", "state", "supportedFunctions", "relationsCount", "actionTriggers", "userIcon"})),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     * )
      * @Rest\Get("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Get(path: '/channels/{id}', operationId: 'getChannel', summary: 'Get Channel', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(
+        description: 'List of extra fields to include in the response.',
+        in: 'query',
+        name: 'include',
+        required: false,
+        explode: false,
+        schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['iodevice', 'location', 'connected', 'state', 'supportedFunctions', 'relationsCount', 'actionTriggers', 'userIcon']))
+    )]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]
     public function getChannelAction(Request $request, IODeviceChannel $channel) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             if (ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
@@ -291,158 +287,163 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Put(
-     *     path="/channels/{id}", operationId="updateChannel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Whether to perform actions that require data loss (e.g. delete schedules when changing channel function)", in="query", name="safe", required=false, @OA\Schema(type="boolean")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="functionId", ref="#/components/schemas/ChannelFunctionEnumNames"),
-     *          @OA\Property(property="caption", type="string"),
-     *          @OA\Property(property="altIcon", type="integer"),
-     *          @OA\Property(property="hidden", type="boolean"),
-     *          @OA\Property(property="locationId", type="integer"),
-     *          @OA\Property(property="inheritedLocation", type="boolean"),
-     *          @OA\Property(property="userIconId", type="integer"),
-     *          @OA\Property(property="config", ref="#/components/schemas/ChannelConfig"),
-     *          @OA\Property(property="configBefore", ref="#/components/schemas/ChannelConfig"),
-     *       ),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     *     @OA\Response(response="409", description="Channel update would result in data loss, and the safe parameter has been set to true."),
-     * )
      * @Rest\Put("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
+    #[OAS\Operation\Put(
+        path: '/channels/{id}',
+        operationId: 'updateChannel',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                properties: [
+                    'functionId' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionEnumNames'),
+                    'caption' => OAS\Type::String,
+                    'altIcon' => OAS\Type::Integer,
+                    'hidden' => OAS\Type::Boolean,
+                    'locationId' => OAS\Type::Integer,
+                    'inheritedLocation' => OAS\Type::Boolean,
+                    'userIconId' => OAS\Type::Integer,
+                    'config' => new OAS\Schema(ref: '#/components/schemas/ChannelConfig'),
+                    'configBefore' => new OAS\Schema(ref: '#/components/schemas/ChannelConfig')
+                ]
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Whether to perform actions that require data loss (e.g. delete schedules when changing channel function)', in: 'query', name: 'safe', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]
+    #[OAS\Response(response: '409', description: 'Channel update would result in data loss, and the safe parameter has been set to true.')]
     public function putChannelAction(
         Request $request,
         IODeviceChannel $channel,
         ChannelDependencies $channelDependencies,
         SubjectConfigTranslator $paramConfigTranslator,
+        SupLanAclConfigurationSynchronizer $supLanAclSynchronizer,
         LocationRepository $locationRepository,
         UserIconRepository $userIconRepository
     ) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             $requestData = $request->request->all();
-            $newFunction = false;
-            $functionHasBeenChanged = false;
-            $newConfigToSet = $requestData['config'] ?? [];
-            $changesConfirmed = ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)
-                ? !filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)
-                : $request->get('confirm');
-            if (ApiVersions::V3()->isRequestedEqualOrGreaterThan($request) && isset($requestData['config'])) {
-                Assertion::isArray($requestData['config'], null, 'config');
-                $currentConfig = json_decode(json_encode($paramConfigTranslator->getPublicConfig($channel)), true);
-                if (!$changesConfirmed || isset($requestData['configBefore'])) {
-                    Assertion::keyExists($requestData, 'configBefore', 'You need to provide a configuration that has been fetched.');
-                    Assertion::isArray($requestData['configBefore'], null, 'configBefore');
-                    $configBefore = $requestData['configBefore'];
-                } else {
-                    $configBefore = $currentConfig;
-                }
-                $newConfigToSet = ArrayUtils::mergeConfigs($configBefore, $newConfigToSet, $currentConfig);
-            }
-            if (isset($requestData['functionId'])) {
-                $function = ChannelFunction::fromString($requestData['functionId']);
-                $functionHasBeenChanged = $function->getId() !== $channel->getFunction()->getId();
-                if ($functionHasBeenChanged) {
-                    $newFunction = $function;
-                    Assertion::inArray(
-                        $newFunction->getId(),
-                        array_merge([ChannelFunction::NONE], EntityUtils::mapToIds(ChannelFunction::forChannel($channel))),
-                        'Invalid function for channel.' // i18n
-                    );
-                    Assertion::false($channel->isVirtual(), 'Cannot change virtual channel function.');
-                    if (!$changesConfirmed) {
-                        $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
-                        $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
-                        if (array_filter($visibleDependencies)) {
-                            $view = $this->view(
-                                ['conflictOn' => 'function', 'dependencies' => $visibleDependencies],
-                                Response::HTTP_CONFLICT
-                            );
-                            $this->setSerializationGroups(
-                                $view,
-                                $request,
-                                ['scene', 'reaction.owningChannel'],
-                                ['scene', 'reaction.owningChannel']
-                            );
-                            return $view;
-                        }
-                    }
-                    $cannotChangeMsg = 'Cannot change the channel function right now.'; // i18n
-                    Assertion::true($this->suplaServer->userAction('BEFORE-CHANNEL-FUNCTION-CHANGE', $channel->getId()), $cannotChangeMsg);
-                }
-            }
-            if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
-                $channelToReadConfig = new IODeviceChannel();
-                EntityUtils::setField($channelToReadConfig, 'id', $channel->getId());
-                EntityUtils::setField($channelToReadConfig, 'type', $channel->getType()->getId());
-                $functionId = $newFunction ? $newFunction->getId() : $channel->getFunction()->getId();
-                EntityUtils::setField($channelToReadConfig, 'function', $functionId);
-                $channelToReadConfig->setParam1($requestData['param1'] ?? 0);
-                $channelToReadConfig->setParam2($requestData['param2'] ?? 0);
-                $channelToReadConfig->setParam3($requestData['param3'] ?? 0);
-                $channelToReadConfig->setParam4($requestData['param4'] ?? 0);
-                $channelToReadConfig->setTextParam1($requestData['textParam1'] ?? null);
-                $channelToReadConfig->setTextParam2($requestData['textParam2'] ?? null);
-                $channelToReadConfig->setTextParam3($requestData['textParam3'] ?? null);
-                $newConfigToSet = $paramConfigTranslator->getConfig($channelToReadConfig);
-            }
-            $newLocation = false;
-            if (isset($requestData['inheritedLocation']) && $requestData['inheritedLocation']) {
-                if (!$channel->hasInheritedLocation()) {
-                    $newLocation = null;
-                }
-            } elseif (isset($requestData['locationId'])) {
-                Assertion::integer($requestData['locationId']);
-                if ($channel->hasInheritedLocation() || $channel->getLocation()->getId() !== $requestData['locationId']) {
-                    $location = $locationRepository->findForUser($channel->getUser(), $requestData['locationId']);
-                    $newLocation = $location;
-                }
-            }
-            if ($newLocation !== false && !$changesConfirmed) {
-                $dependencies = $channelDependencies->getItemsThatDependOnLocation($channel);
-                $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
-                if (array_filter($visibleDependencies)) {
-                    return $this->view(['conflictOn' => 'location', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
-                }
-            }
-            $hiddenChanged = isset($requestData['hidden']) && $requestData['hidden'] !== $channel->getHidden();
-            if ($hiddenChanged && !$changesConfirmed) {
-                $dependencies = $channelDependencies->getItemsThatDependOnVisibility($channel);
-                $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
-                if (array_filter($visibleDependencies)) {
-                    return $this->view(['conflictOn' => 'hidden', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
-                }
-            }
-            if (isset($requestData['caption'])) {
-                Assertion::string($requestData['caption']);
-                Assertion::maxLength($requestData['caption'], 100, 'Caption is too long.'); // i18n
-                $channel->setCaption($requestData['caption']);
-            }
-            /** @var IODeviceChannel $channel */
-            $channel = $this->transactional(function (EntityManagerInterface $em) use (
-                $userIconRepository,
-                $requestData,
-                $newFunction,
-                $newConfigToSet,
-                $paramConfigTranslator,
-                $channelDependencies,
+            $result = $this->transactionWithAccountLock($channel->getUser(), function (EntityManagerInterface $em) use (
                 $request,
+                $requestData,
                 $channel,
-                $functionHasBeenChanged,
-                $newLocation,
-                $hiddenChanged
+                $channelDependencies,
+                $paramConfigTranslator,
+                $supLanAclSynchronizer,
+                $locationRepository,
+                $userIconRepository
             ) {
+                $em->refresh($channel, LockMode::PESSIMISTIC_WRITE);
+                $previousConfig = $channel->getUserConfig();
+                $newFunction = false;
+                $functionHasBeenChanged = false;
+                $newConfigToSet = $requestData['config'] ?? [];
+                $changesConfirmed = ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)
+                    ? !filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)
+                    : $request->get('confirm');
+                if (ApiVersions::V3()->isRequestedEqualOrGreaterThan($request) && isset($requestData['config'])) {
+                    Assertion::isArray($requestData['config'], null, 'config');
+                    $currentConfig = json_decode(json_encode($paramConfigTranslator->getPublicConfig($channel)), true);
+                    if (!$changesConfirmed || isset($requestData['configBefore'])) {
+                        Assertion::keyExists($requestData, 'configBefore', 'You need to provide a configuration that has been fetched.');
+                        Assertion::isArray($requestData['configBefore'], null, 'configBefore');
+                        $configBefore = $requestData['configBefore'];
+                    } else {
+                        $configBefore = $currentConfig;
+                    }
+                    $newConfigToSet = ArrayUtils::mergeConfigs($configBefore, $newConfigToSet, $currentConfig);
+                }
+                if (isset($requestData['functionId'])) {
+                    $function = ChannelFunction::fromString($requestData['functionId']);
+                    $functionHasBeenChanged = $function->getId() !== $channel->getFunction()->getId();
+                    if ($functionHasBeenChanged) {
+                        $newFunction = $function;
+                        Assertion::inArray(
+                            $newFunction->getId(),
+                            array_merge([ChannelFunction::NONE], EntityUtils::mapToIds(ChannelFunction::forChannel($channel))),
+                            'Invalid function for channel.' // i18n
+                        );
+                        Assertion::false($channel->isVirtual(), 'Cannot change virtual channel function.');
+                        if (!$changesConfirmed) {
+                            $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
+                            $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
+                            if (array_filter($visibleDependencies)) {
+                                $view = $this->view(
+                                    ['conflictOn' => 'function', 'dependencies' => $visibleDependencies],
+                                    Response::HTTP_CONFLICT
+                                );
+                                $this->setSerializationGroups(
+                                    $view,
+                                    $request,
+                                    ['scene', 'reaction.owningChannel'],
+                                    ['scene', 'reaction.owningChannel']
+                                );
+                                return $view;
+                            }
+                        }
+                        $cannotChangeMsg = 'Cannot change the channel function right now.'; // i18n
+                        Assertion::true($this->suplaServer->userAction('BEFORE-CHANNEL-FUNCTION-CHANGE', $channel->getId()), $cannotChangeMsg);
+                    }
+                }
+                if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($request)) {
+                    $channelToReadConfig = new IODeviceChannel();
+                    EntityUtils::setField($channelToReadConfig, 'id', $channel->getId());
+                    EntityUtils::setField($channelToReadConfig, 'type', $channel->getType()->getId());
+                    $functionId = $newFunction ? $newFunction->getId() : $channel->getFunction()->getId();
+                    EntityUtils::setField($channelToReadConfig, 'function', $functionId);
+                    $channelToReadConfig->setParam1($requestData['param1'] ?? 0);
+                    $channelToReadConfig->setParam2($requestData['param2'] ?? 0);
+                    $channelToReadConfig->setParam3($requestData['param3'] ?? 0);
+                    $channelToReadConfig->setParam4($requestData['param4'] ?? 0);
+                    $channelToReadConfig->setTextParam1($requestData['textParam1'] ?? null);
+                    $channelToReadConfig->setTextParam2($requestData['textParam2'] ?? null);
+                    $channelToReadConfig->setTextParam3($requestData['textParam3'] ?? null);
+                    $newConfigToSet = $paramConfigTranslator->getConfig($channelToReadConfig);
+                }
+                $newLocation = false;
+                if (isset($requestData['inheritedLocation']) && $requestData['inheritedLocation']) {
+                    if (!$channel->hasInheritedLocation()) {
+                        $newLocation = null;
+                    }
+                } elseif (isset($requestData['locationId'])) {
+                    Assertion::integer($requestData['locationId']);
+                    if ($channel->hasInheritedLocation() || $channel->getLocation()->getId() !== $requestData['locationId']) {
+                        $location = $locationRepository->findForUser($channel->getUser(), $requestData['locationId']);
+                        $newLocation = $location;
+                    }
+                }
+                if ($newLocation !== false && !$changesConfirmed) {
+                    $dependencies = $channelDependencies->getItemsThatDependOnLocation($channel);
+                    $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
+                    if (array_filter($visibleDependencies)) {
+                        return $this->view(['conflictOn' => 'location', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
+                    }
+                }
+                $hiddenChanged = isset($requestData['hidden']) && $requestData['hidden'] !== $channel->getHidden();
+                if ($hiddenChanged && !$changesConfirmed) {
+                    $dependencies = $channelDependencies->getItemsThatDependOnVisibility($channel);
+                    $visibleDependencies = $channelDependencies->onlyDependenciesVisibleToUser($dependencies);
+                    if (array_filter($visibleDependencies)) {
+                        return $this->view(['conflictOn' => 'hidden', 'dependencies' => $visibleDependencies], Response::HTTP_CONFLICT);
+                    }
+                }
+                if (isset($requestData['caption'])) {
+                    Assertion::string($requestData['caption']);
+                    Assertion::maxLength($requestData['caption'], 100, 'Caption is too long.'); // i18n
+                    $channel->setCaption($requestData['caption']);
+                }
                 if ($newFunction) {
                     $paramConfigTranslator->clearConfig($channel);
+                    // The previous function's device-reported setting cannot establish support for the new function.
+                    unset($newConfigToSet['localAlarmIndication']);
                     try {
-                        $channelDependencies->clearDependencies($channel);
+                        $channelDependencies->clearDependencies($channel, false, $newFunction);
                     } catch (InvalidArgumentException $e) {
-                        $e = 'You cannot change this function becuase it is required by another channel.'; // i18n
+                        $e = 'You cannot change this function because it is required by another channel.'; // i18n
                         throw new ApiException($e);
                     }
                     $channel->setFunction($newFunction);
@@ -494,9 +495,15 @@ class ChannelController extends RestController {
                     $actionTrigger->setCaption($caption);
                     $em->persist($actionTrigger);
                 }
+                $supLanAclSynchronizer->synchronize($channel, $previousConfig, $newConfigToSet, $functionHasBeenChanged);
+                if ($functionHasBeenChanged) {
+                    $supLanAclSynchronizer->sourceFunctionChanged($channel);
+                }
                 return $channel;
             });
-            return $this->getChannelAction($request, $channel->clearRelationsCount());
+            return $result instanceof IODeviceChannel
+                ? $this->getChannelAction($request, $result->clearRelationsCount())
+                : $result;
         } else {
             $actionParams = json_decode($request->getContent(), true);
             $this->channelActionExecutor->executeAction($channel, ChannelFunctionAction::SET_RGBW_PARAMETERS(), $actionParams);
@@ -505,29 +512,32 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channels/{id}", operationId="executeAction", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          description="Defines an action to execute on channel. The `action` key is always required. The rest of the keys are params depending on the chosen action.",
-     *          externalDocs={"description": "Github Wiki", "url":"https://github.com/SUPLA/supla-cloud/wiki/Channel-Actions"},
-     *          allOf={
-     *            @OA\Schema(@OA\Property(property="action", ref="#/components/schemas/ChannelFunctionActionEnumNames")),
-     *            @OA\Schema(ref="#/components/schemas/ChannelActionParams"),
-     *         }
-     *       ),
-     *     ),
-     *     @OA\Response(response="202", description="Action has been committed."),
-     *     @OA\Response(response="400", description="Invalid request", @OA\JsonContent(
-     *          @OA\Property(property="status", type="integer", example="400"),
-     *          @OA\Property(property="message", type="string", example="Cannot execute requested action on this channel."),
-     *     )),
-     * )
      * @Rest\Patch("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_EA') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Patch(
+        path: '/channels/{id}',
+        operationId: 'executeAction',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(
+            required: true,
+            content: new OAS\MediaType\Json(
+                schema: new OAS\Schema(
+                    description: 'Defines an action to execute on channel. The `action` key is always required. '
+                        . 'The rest of the keys are params depending on the chosen action.',
+                    externalDocs: new OAS\ExternalDocumentation(description: 'Github Wiki', url: 'https://github.com/SUPLA/supla-cloud/wiki/Channel-Actions'),
+                    allOf: [new OAS\Schema(properties: ['action' => new OAS\Schema(ref: '#/components/schemas/ChannelFunctionActionEnumNames')]), new OAS\Schema(ref: '#/components/schemas/ChannelActionParams')]
+                )
+            )
+        )
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(response: '202', description: 'Action has been committed.')]
+    #[OAS\Response(
+        response: '400',
+        description: 'Invalid request',
+        content: new OAS\MediaType\Json(properties: ['status' => new OAS\Schema(type: 'integer', example: '400'), 'message' => new OAS\Schema(type: 'string', example: 'Cannot execute requested action on this channel.')])
+    )]
     public function patchChannelAction(Request $request, IODeviceChannel $channel) {
         $params = json_decode($request->getContent(), true);
         Assertion::keyExists($params, 'action', 'Missing action.');
@@ -540,20 +550,21 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channels/{id}/settings", operationId="configureChannel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="action", type="string", enum={"resetCounters", "recalibrate", "ocr:takePhoto"})
-     *       ),
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     * )
      * @Rest\Patch("/channels/{channel}/settings")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
+    #[OAS\Operation\Patch(
+        path: '/channels/{id}/settings',
+        operationId: 'configureChannel',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => new OAS\Schema(type: 'string', enum: ['resetCounters', 'recalibrate', 'ocr:takePhoto'])]))
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success. actionResult is included for API v3 and later.',
+        content: new OAS\MediaType\Json(schema: new OAS\Schema(allOf: [new OAS\Schema(ref: '#/components/schemas/Channel'), new OAS\Schema(properties: ['actionResult' => new OAS\Schema(ref: '#/components/schemas/CalcfgActionResult')])]))
+    )]
     public function patchChannelSettingsAction(
         Request $request,
         IODeviceChannel $channel,
@@ -564,7 +575,7 @@ class ChannelController extends RestController {
         $body = json_decode($request->getContent(), true);
         Assertion::keyExists($body, 'action', 'Missing action.');
         $channelConfig = $paramConfigTranslator->getConfig($channel);
-        $channel = $this->transactional(function (EntityManagerInterface $em) use (
+        [$channel, $actionResult] = $this->transactional(function (EntityManagerInterface $em) use (
             $channelStateGetter,
             $ocr,
             $body,
@@ -572,26 +583,35 @@ class ChannelController extends RestController {
             $channelConfig
         ) {
             $action = $body['action'];
+            $result = null;
             if ($action === 'resetCounters') {
                 Assertion::true($channelConfig['resetCountersAvailable'] ?? false, 'Cannot reset counters of this channel.');
                 $result = $this->suplaServer->channelAction($channel, 'RESET-COUNTERS');
-                Assertion::true($result, 'Could not reset the counters.');
+                Assertion::true($result->isAccepted(), 'Could not reset the counters.');
                 if ($channelConfig['ocr'] ?? false) {
                     $ocr->resetCounter($channel);
                 }
             } elseif ($action === 'recalibrate') {
                 Assertion::true($channelConfig['recalibrateAvailable'] ?? false, 'Cannot recalibrate this channel.');
                 $result = $this->suplaServer->channelAction($channel, 'RECALIBRATE');
-                Assertion::true($result, 'Could not recalibrate.');
+                Assertion::true($result->isAccepted(), 'Could not recalibrate.');
             } elseif ($action === 'muteAlarm') {
                 $state = $channelStateGetter->getState($channel);
-                Assertion::keyExists($state, 'soundAlarmOn', 'Cannot mute alarm for this channel.');
+                Assertion::true(
+                    array_key_exists('soundAlarmOn', $state)
+                        || CalcfgQueueEligibility::forChannel(
+                            $channel,
+                            CalcfgQueueEligibility::supportsMuteAlarm($channel),
+                            false
+                        )['muteAlarm'],
+                    'Cannot mute alarm for this channel.'
+                );
                 $result = $this->suplaServer->channelAction($channel, 'MUTE-ALARM-SOUND');
-                Assertion::true($result, 'Could not mute alarm.');
+                Assertion::true($result->isAccepted(), 'Could not mute alarm.');
             } elseif ($action === 'ocr:takePhoto') {
                 Assertion::keyExists($channelConfig, 'ocr', 'This channel does not support OCR.');
                 $result = $this->suplaServer->channelAction($channel, 'TAKE-OCR-PHOTO');
-                Assertion::true($result, 'Could not take OCR photo.');
+                Assertion::true($result->isAccepted(), 'Could not take OCR photo.');
             } elseif ($action === 'ocr:markLastMeasurementValid') {
                 Assertion::keyExists($channelConfig, 'ocr', 'This channel does not support OCR.');
                 Assertion::keyExists($body, 'imageId');
@@ -604,9 +624,9 @@ class ChannelController extends RestController {
                 throw new ApiException('Invalid action given.');
             }
             $em->persist($channel);
-            return $channel;
+            return [$channel, $result];
         });
-        return $this->getChannelAction($request, $channel->clearRelationsCount());
+        return $this->withActionResult($this->getChannelAction($request, $channel->clearRelationsCount()), $actionResult, $request);
     }
 
     /**
@@ -624,58 +644,64 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @OA\Delete(
-     *     path="/channels/{id}", operationId="deleteChannel", summary="Delete the channel", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="id", required=true, @OA\Schema(type="integer")),
-     *     @OA\Parameter(description="Whether to perform actions that require data loss (e.g. delete schedules when deleting the channel)", in="query", name="safe", required=false, @OA\Schema(type="boolean")),
-     *     @OA\Response(response="204", description="Success"),
-     *     @OA\Response(response="409", description="Channel deletion would result in data loss, and the safe parameter has been set to true."),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      * @Rest\Delete("/channels/{channel}")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
+    #[OAS\Operation\Delete(path: '/channels/{id}', operationId: 'deleteChannel', summary: 'Delete the channel', tags: ['Channels'])]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Parameter(description: 'Whether to perform actions that require data loss (e.g. delete schedules when deleting the channel)', in: 'query', name: 'safe', required: false, schema: new OAS\Schema(type: 'boolean'))]
+    #[OAS\Response(response: '204', description: 'Success')]
+    #[OAS\Response(response: '409', description: 'Channel deletion would result in data loss, and the safe parameter has been set to true.')]
     public function deleteChannelAction(
         IODeviceChannel $channel,
         Request $request,
         ChannelDependencies $channelDependencies,
-        HiddenReadOnlyConfigFieldsUserConfigTranslator $hiddenConfigTranslator
+        HiddenReadOnlyConfigFieldsUserConfigTranslator $hiddenConfigTranslator,
+        SupLanAclConfigurationSynchronizer $supLanAclSynchronizer
     ) {
         $this->entityManager->detach($channel);
         $channel = $this->entityManager->find(IODeviceChannel::class, $channel->getId());
-        if (!$channel->isDeletable()) {
-            throw new ApiException('Cannot delete this channel.', Response::HTTP_FORBIDDEN);
-        }
-        if (filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)) {
-            $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
-            $channelsToRemoveWith = $channelDependencies->getChannelsToRemoveWith($channel);
-            foreach ($channelsToRemoveWith as $channelToRemove) {
-                $dependencies = array_merge_recursive($dependencies, $channelDependencies->getItemsThatDependOnFunction($channelToRemove));
+        $result = $this->transactionWithAccountLock($channel->getUser(), function (EntityManagerInterface $em) use (
+            $channelDependencies,
+            $channel,
+            $hiddenConfigTranslator,
+            $supLanAclSynchronizer,
+            $request
+        ) {
+            $em->refresh($channel, LockMode::PESSIMISTIC_WRITE);
+            if (!$channel->isDeletable()) {
+                throw new ApiException('Cannot delete this channel.', Response::HTTP_FORBIDDEN);
             }
-            $dependencies = array_map(fn(array $deps) => EntityUtils::uniqueByIds($deps), $dependencies);
-            if ($dependencies['channels'] ?? []) {
-                $removedIds = EntityUtils::mapToIds($channelsToRemoveWith);
-                $dependencies['channels'] = array_values(array_filter(
-                    $dependencies['channels'],
-                    fn(IODeviceChannel $ch) => !in_array($ch->getId(), $removedIds)
-                ));
+            if (filter_var($request->get('safe', false), FILTER_VALIDATE_BOOLEAN)) {
+                $dependencies = $channelDependencies->getItemsThatDependOnFunction($channel);
+                $channelsToRemoveWith = $channelDependencies->getChannelsToRemoveWith($channel);
+                foreach ($channelsToRemoveWith as $channelToRemove) {
+                    $dependencies = array_merge_recursive($dependencies, $channelDependencies->getItemsThatDependOnFunction($channelToRemove));
+                }
+                $dependencies = array_map(fn(array $deps) => EntityUtils::uniqueByIds($deps), $dependencies);
+                if ($dependencies['channels'] ?? []) {
+                    $removedIds = EntityUtils::mapToIds($channelsToRemoveWith);
+                    $dependencies['channels'] = array_values(array_filter(
+                        $dependencies['channels'],
+                        fn(IODeviceChannel $ch) => !in_array($ch->getId(), $removedIds)
+                    ));
+                }
+                if (count(array_filter($dependencies)) || $channelsToRemoveWith) {
+                    $view = $this->view([
+                        'conflictOn' => 'deletion',
+                        'dependencies' => $dependencies,
+                        'channelsToRemove' => $channelsToRemoveWith,
+                    ], Response::HTTP_CONFLICT);
+                    $this->setSerializationGroups(
+                        $view,
+                        $request,
+                        ['scene', 'reaction.owningChannel'],
+                        ['scene', 'reaction.owningChannel']
+                    );
+                    return $view;
+                }
             }
-            if (count(array_filter($dependencies)) || $channelsToRemoveWith) {
-                $view = $this->view([
-                    'conflictOn' => 'deletion',
-                    'dependencies' => $dependencies,
-                    'channelsToRemove' => $channelsToRemoveWith,
-                ], Response::HTTP_CONFLICT);
-                $this->setSerializationGroups(
-                    $view,
-                    $request,
-                    ['scene', 'reaction.owningChannel'],
-                    ['scene', 'reaction.owningChannel']
-                );
-                return $view;
-            }
-        }
-        $this->transactional(function (EntityManagerInterface $em) use ($channelDependencies, $channel, $hiddenConfigTranslator) {
             $channelsToRemoveWith = $channelDependencies->getChannelsToRemoveWith($channel);
             $idsToRemove = EntityUtils::mapToIds($channelsToRemoveWith);
             $idsToRemove[] = $channel->getId();
@@ -699,28 +725,32 @@ class ChannelController extends RestController {
             $em->remove($channel);
             $device->onChannelRemoved();
             $em->persist($device);
+            $em->flush();
+            foreach ($idsToRemove as $removedId) {
+                $supLanAclSynchronizer->channelDeleted($channel->getUser()->getId(), $removedId);
+            }
             $this->suplaServer->userAction('ON-CHANNEL-DELETED', [$device->getId(), $channelId]);
         });
-        return new Response('', Response::HTTP_NO_CONTENT);
+        return $result ?? new Response('', Response::HTTP_NO_CONTENT);
     }
 
     /**
-     * @OA\Patch(
-     *     path="/channels/{channelId}/subdevice", operationId="executeSubDeviceAction", tags={"Channels"},
-     *     @OA\Parameter(description="ID", in="path", name="channelId", required=true, @OA\Schema(type="integer")),
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="action", type="string"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(type="object")),
-     *    ),
-     * )
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      * @Rest\Patch("/channels/{channel}/subdevice", requirements={"channel"="^\d+$"})
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
+    #[OAS\Operation\Patch(
+        path: '/channels/{channelId}/subdevice',
+        operationId: 'executeSubDeviceAction',
+        tags: ['Channels'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => OAS\Type::String]))
+    )]
+    #[OAS\Parameter(description: 'ID', in: 'path', name: 'channelId', required: true, schema: new OAS\Schema(type: 'integer'))]
+    #[OAS\Response(
+        response: '200',
+        description: 'Success. actionResult is included for API v3 and later.',
+        content: new OAS\MediaType\Json(schema: new OAS\Schema(allOf: [new OAS\Schema(ref: '#/components/schemas/Channel'), new OAS\Schema(properties: ['actionResult' => new OAS\Schema(ref: '#/components/schemas/CalcfgActionResult')])]))
+    )]
     public function patchSubdeviceAction(Request $request, IODeviceChannel $channel) {
         $body = json_decode($request->getContent(), true);
         Assertion::keyExists($body, 'action', 'Missing action.');
@@ -730,36 +760,27 @@ class ChannelController extends RestController {
                 'Device identification is unsupported in the firmware.' // i18n
             );
             $result = $this->suplaServer->channelAction($channel, 'IDENTIFY-SUBDEVICE');
-            Assertion::true($result, 'Could not send the identify command.'); // i18n
+            Assertion::true($result->isAccepted(), 'Could not send the identify command.'); // i18n
         } elseif ($body['action'] === 'restart') {
             Assertion::true(
                 ChannelFlags::RESTART_SUBDEVICE_AVAILABLE()->isOn($channel->getFlags()),
                 'Remote restart is unsupported in the firmware.' // i18n
             );
             $result = $this->suplaServer->channelAction($channel, 'RESTART-SUBDEVICE');
-            Assertion::true($result, 'Could not restart the device.'); // i18n
+            Assertion::true($result->isAccepted(), 'Could not restart the device.'); // i18n
         } else {
             throw new ApiException('Invalid action given.');
         }
-        return $this->getChannelAction($request, $channel->clearRelationsCount());
+        return $this->withActionResult($this->getChannelAction($request, $channel->clearRelationsCount()), $result, $request);
     }
 
     /**
-     * @OA\Post(
-     *     path="/channels", operationId="createVirtualChannel", tags={"Channels"},
-     *     @OA\RequestBody(
-     *       required=true,
-     *       @OA\JsonContent(
-     *          @OA\Property(property="virtualChannelType", type="integer"),
-     *       )
-     *     ),
-     *     @OA\Response(response="200", description="Success", @OA\JsonContent(ref="#/components/schemas/Channel")),
-     *    ),
-     * )
      * @Security("is_granted('ROLE_CHANNELS_RW')")
      * @Rest\Post("/channels")
-     * @UnavailableInMaintenance
      */
+    #[UnavailableInMaintenance]
+    #[OAS\Operation\Post(path: '/channels', operationId: 'createVirtualChannel', tags: ['Channels'], requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['virtualChannelType' => OAS\Type::Integer])))]
+    #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]
     public function createVirtualChannelAction(Request $request, VirtualChannelFactory $channelFactory) {
         $user = $this->getUser();
         Assertion::lessThan(

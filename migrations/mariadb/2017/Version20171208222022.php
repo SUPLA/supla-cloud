@@ -88,10 +88,10 @@ PROCEDURE
                 
                 SELECT u.`protocols`, u.`host`, u.`port`, u.`path` INTO @protocols, @host, @port, @path FROM supla_iodevice AS d, esp_update AS u WHERE d.id = @device_id AND u.`platform` = @platform AND u.`fparam1` = @fparam1 AND u.`fparam2` = @fparam2 AND u.`device_name` = d.name AND u.`latest_software_version` != d.`software_version` AND ( u.`device_id` = 0 OR u.`device_id` = device_id ) LIMIT 1;
                 
-                SET protocols = @protocols;
-                SET host = @host;
-                SET port = @port;
-                SET path = @path;
+                SET `protocols` = @protocols;
+                SET `host` = @host;
+                SET `port` = @port;
+                SET `path` = @path;
             END;
 PROCEDURE
             );
