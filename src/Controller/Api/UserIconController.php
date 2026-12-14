@@ -30,10 +30,10 @@ use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Gumlet\ImageResize;
 use Gumlet\ImageResizeException;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Cache;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use OpenApi\Spec as OAS;
 use Symfony\Component\Routing\Attribute\Route;
@@ -269,8 +269,8 @@ class UserIconController extends RestController {
 
     /**
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES')")
-     * @Cache(maxage="86400", smaxage=86400)
      */
+    #[Cache(maxage: 86400, smaxage: 86400)]
     #[Route('/user-icons/{userIcon}/{imageIndex}', methods: ['GET'])]
     #[OAS\Operation\Get(
         path: '/user-icons/{id}/{imageIndex}',

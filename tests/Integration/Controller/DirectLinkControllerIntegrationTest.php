@@ -99,6 +99,37 @@ class DirectLinkControllerIntegrationTest extends IntegrationTestCase {
         return $content;
     }
 
+    public function testUpdatingDirectLinkResolvesUrlEntityAndBodySeparately(): void {
+        $created = json_decode($this->createDirectLink()->getContent(), true);
+        $client = $this->createAuthenticatedClient($this->user);
+        $data = [
+            'caption' => 'Updated link',
+            'subjectType' => 'channel',
+            'subjectId' => $this->device->getChannels()[0]->getId(),
+            'allowedActions' => ['turn-on'],
+            'enabled' => true,
+        ];
+        $client->apiRequestV22('PUT', '/api/direct-links/' . $created['id'], $data);
+        $this->assertStatusCode(200, $client->getResponse());
+        $updated = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame($created['id'], $updated['id']);
+        $this->assertSame('Updated link', $updated['caption']);
+
+        $client->apiRequestV22('PUT', '/api/direct-links/999999999', $data);
+        $this->assertStatusCode(404, $client->getResponse());
+        $client->apiRequestV22('GET', '/api/direct-links/' . $created['id']);
+        $this->assertStatusCode(200, $client->getResponse());
+        $this->assertSame('Updated link', $client->getResponseBody()['caption']);
+    }
+
+    public function testForeignUserCannotReadDirectLink(): void {
+        $created = json_decode($this->createDirectLink()->getContent(), true);
+        $otherUser = $this->createConfirmedUser('other-direct-link-user@example.com');
+        $client = $this->createAuthenticatedClient($otherUser);
+        $client->apiRequestV22('GET', '/api/direct-links/' . $created['id']);
+        $this->assertStatusCode(403, $client->getResponse());
+    }
+
     /** @depends testCreatingDirectLink */
     public function testGettingDirectLinkDetails(array $directLinkData) {
         $id = $directLinkData['id'];

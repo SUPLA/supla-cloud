@@ -69,6 +69,17 @@ class UserIconControllerIntegrationTest extends IntegrationTestCase {
     }
 
     /** @depends testCreatingIconForThermometer */
+    public function testIconImageCacheHeaders(int $iconId): void {
+        $client = $this->createAuthenticatedClient($this->user);
+        $client->apiRequestV24('GET', '/api/user-icons/' . $iconId . '/0');
+        $response = $client->getResponse();
+        $this->assertStatusCode(200, $response);
+        $this->assertSame('image/png', $response->headers->get('Content-Type'));
+        $this->assertSame('86400', $response->headers->getCacheControlDirective('max-age'));
+        $this->assertSame('86400', $response->headers->getCacheControlDirective('s-maxage'));
+    }
+
+    /** @depends testCreatingIconForThermometer */
     public function testGettingThermometerIcon(int $iconId) {
         $client = $this->createAuthenticatedClient($this->user);
         $client->apiRequestV24('GET', '/api/user-icons/' . $iconId);

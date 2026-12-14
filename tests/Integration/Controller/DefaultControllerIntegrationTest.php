@@ -59,6 +59,26 @@ class DefaultControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStringContainsString('components/schemas/AccessIdentifier', $content);
     }
 
+    public function testSensioTemplatesAndHomepageCacheHeaders(): void {
+        self::ensureKernelShutdown();
+        $client = self::createClient();
+        foreach (
+            [
+            '/api-docs/docs.html?v=2.3.0' => '/api-docs/supla-api-docs.yaml',
+            '/api-docs/docs.html' => '/api-docs/supla-api-docs-v3.yaml',
+            '/api-docs/oauth2-redirect.html' => 'swaggerUIRedirectOauth2',
+            '/' => '<html',
+            ] as $path => $expected
+        ) {
+            $client->request('GET', $path);
+            $response = $client->getResponse();
+            $this->assertStatusCode(200, $response);
+            $this->assertStringContainsString($expected, $response->getContent());
+            $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+        }
+        $this->assertSame('Fri, 01 Jan 2016 00:00:00 GMT', $response->headers->get('Expires'));
+    }
+
     public function testGettingApiDocsV24() {
         self::ensureKernelShutdown();
         $client = self::createClient();
