@@ -1,0 +1,21 @@
+diff --git a/Model/Token.php b/Model/Token.php
+--- a/Model/Token.php
++++ b/Model/Token.php
+@@ -22,7 +22,7 @@ class Token implements TokenInterface
+      */
+     protected $id;
+ 
+-    protected ClientInterface $client;
++    protected ?ClientInterface $client;
+ 
+     protected string $token;
+ 
+@@ -154,7 +154,7 @@ class Token implements TokenInterface
+      * {@inheritdoc}
+      */
+-    public function getClient()
++    public function getClient(): ?ClientInterface
+     {
+         return $this->client;
+     }
+ }

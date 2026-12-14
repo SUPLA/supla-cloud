@@ -3,9 +3,20 @@
 The PHP 8.4 nullable-parameter patches are generated with the single Rector
 rule in `patches/rector-vendor-nullable.php`. They apply to
 `sensio/framework-extra-bundle` 6.2.10 and
-`klapaudius/oauth-server-bundle` 3.1.6. Vaimo Composer Patches applies them on
+`klapaudius/oauth-server-bundle` 4.0.8. Vaimo Composer Patches applies them on
 install, including `--no-dev --no-scripts`. As with any Composer plugin,
 `--no-plugins` disables patching.
+
+The OAuth bundle also receives a minimal patch because its 4.0.8 token model
+requires every token to have a client, while SUPLA Cloud supports personal
+access tokens whose `client_id` is NULL. Making the model property and getter
+nullable allows Doctrine to hydrate those existing rows without changing the
+schema or assigning a client. `AccessToken` preserves this nullable type in its
+entity mapping; refresh tokens continue to require a client. The
+`AccessTokenTest::testConstructorInitializesClientToNull` regression test
+ensures a newly created token also preserves the nullable-client contract.
+`OAuthControllerIntegrationTest` additionally covers creation, persistence,
+reload and authentication of both new and pre-existing personal tokens.
 
 To regenerate a patch after updating a dependency, work on two copies of the
 unmodified package outside `vendor/`, for example:

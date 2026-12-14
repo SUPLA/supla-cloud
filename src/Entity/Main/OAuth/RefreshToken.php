@@ -20,6 +20,7 @@ namespace App\Entity\Main\OAuth;
 use App\Auth\OAuthScope;
 use Doctrine\ORM\Mapping as ORM;
 use FOS\OAuthServerBundle\Entity\RefreshToken as BaseRefreshToken;
+use FOS\OAuthServerBundle\Model\ClientInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
@@ -39,7 +40,7 @@ class RefreshToken extends BaseRefreshToken {
      * @ORM\ManyToOne(targetEntity="ApiClient")
      * @ORM\JoinColumn(nullable=false, onDelete="CASCADE")
      */
-    protected $client;
+    protected ?ClientInterface $client;
 
     /**
      * @ORM\ManyToOne(targetEntity="App\Entity\Main\User")

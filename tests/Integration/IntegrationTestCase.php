@@ -64,7 +64,6 @@ abstract class IntegrationTestCase extends WebTestCase {
             define('INTEGRATION_TESTS_BOOTSTRAPPED', true);
             $this->executeCommand('doctrine:database:drop --if-exists --force');
             $this->executeCommand('doctrine:database:create --if-not-exists');
-            $this->executeCommand('messenger:setup-transports');
         }
         $this->clearDatabase();
     }
@@ -76,9 +75,10 @@ abstract class IntegrationTestCase extends WebTestCase {
             $logsEm = self::getContainer()->get(MeasurementLogsEntityManagerProvider::class)->getManagerName();
             $this->executeCommand('doctrine:schema:drop --force --full-database --em=default');
             $this->executeCommand('doctrine:schema:drop --force --full-database --em=' . $logsEm);
-            $this->getEntityManager()->getConnection()->executeQuery('DROP TABLE supla_email_notifications;');
+            $this->getEntityManager()->getConnection()->executeQuery('DROP TABLE IF EXISTS supla_email_notifications;');
             $this->executeCommand('doctrine:schema:create --em=default');
             $this->executeCommand('doctrine:schema:create --em=' . $logsEm);
+            $this->executeCommand('messenger:setup-transports');
             $this->executeCommand('supla:initialize:create-sql-procedures-and-views');
             $this->executeCommand('supla:initialize:create-webapp-client');
             $this->getEntityManager()->getConnection()->executeQuery('TRUNCATE supla_email_notifications;');

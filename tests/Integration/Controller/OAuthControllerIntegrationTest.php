@@ -25,6 +25,7 @@ use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
 use PHPUnit\Framework\Attributes\Depends;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /** @small */
 class OAuthControllerIntegrationTest extends IntegrationTestCase {
@@ -259,7 +260,7 @@ class OAuthControllerIntegrationTest extends IntegrationTestCase {
         $this->assertArrayNotHasKey('token', $content[0]);
     }
 
-    protected static function createClient(array $options = [], array $server = []) {
+    protected static function createClient(array $options = [], array $server = []): KernelBrowser {
         self::ensureKernelShutdown();
         return parent::createClient($options, $server);
     }

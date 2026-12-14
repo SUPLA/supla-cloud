@@ -21,6 +21,7 @@ use App\Model\ApiVersions;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /** @small */
 class ServerControllerIntegrationTest extends IntegrationTestCase {
@@ -148,7 +149,7 @@ class ServerControllerIntegrationTest extends IntegrationTestCase {
         $this->assertSame(1, $content['oauthAuthorizationApiVersion']);
     }
 
-    protected static function createClient(array $options = [], array $server = []) {
+    protected static function createClient(array $options = [], array $server = []): KernelBrowser {
         self::ensureKernelShutdown();
         return parent::createClient($options, $server);
     }
