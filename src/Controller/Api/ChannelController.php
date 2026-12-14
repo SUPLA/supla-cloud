@@ -52,11 +52,11 @@ use Assert\InvalidArgumentException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'Channel',
@@ -133,9 +133,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channels", name="channels_list")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[Route('/channels', name: 'channels_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels', operationId: 'getChannels', summary: 'Get Channels', tags: ['Channels'])]
     #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
     #[OAS\Parameter(name: 'io', in: 'query', description: 'Return only `input` or `output` channels.', required: false, schema: new OAS\Schema(type: 'string', enum: ['input', 'output']))]
@@ -215,9 +215,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channels/states")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[Route('/channels/states', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/states', operationId: 'getChannelsStates', summary: 'Get Channels states', tags: ['Channels'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(type: 'object')))]
     public function getChannelsStateAction(ChannelStateGetter $channelStateGetter, IODeviceRepository $deviceRepository) {
@@ -252,9 +252,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{id}', operationId: 'getChannel', summary: 'Get Channel', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -287,9 +287,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Put("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
         path: '/channels/{id}',
@@ -512,9 +512,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Patch("/channels/{channel}")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_EA') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/channels/{id}',
         operationId: 'executeAction',
@@ -550,9 +550,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Patch("/channels/{channel}/settings")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/settings', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/channels/{id}/settings',
         operationId: 'configureChannel',
@@ -630,9 +630,9 @@ class ChannelController extends RestController {
     }
 
     /**
-     * @Rest\Get("/iodevices/{ioDevice}/channels")
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', ioDevice)")
      */
+    #[Route('/iodevices/{ioDevice}/channels', methods: ['GET'])]
     public function getIodeviceChannelsAction(Request $request, IODevice $ioDevice) {
         $channels = $this->channelRepository->findAllForUser(
             $this->getUser(),
@@ -645,8 +645,8 @@ class ChannelController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @Rest\Delete("/channels/{channel}")
      */
+    #[Route('/channels/{channel}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/channels/{id}', operationId: 'deleteChannel', summary: 'Delete the channel', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -736,8 +736,8 @@ class ChannelController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
-     * @Rest\Patch("/channels/{channel}/subdevice", requirements={"channel"="^\d+$"})
      */
+    #[Route('/channels/{channel}/subdevice', requirements: ['channel' => '^\d+$'], methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Patch(
         path: '/channels/{channelId}/subdevice',
@@ -776,8 +776,8 @@ class ChannelController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_CHANNELS_RW')")
-     * @Rest\Post("/channels")
      */
+    #[Route('/channels', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(path: '/channels', operationId: 'createVirtualChannel', tags: ['Channels'], requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['virtualChannelType' => OAS\Type::Integer])))]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Channel'))]

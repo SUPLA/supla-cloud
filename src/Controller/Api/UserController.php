@@ -44,7 +44,6 @@ use DateTimeZone;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use InvalidArgumentException;
 use ReCaptcha\ReCaptcha;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
@@ -56,6 +55,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'User',
@@ -179,9 +179,7 @@ class UserController extends RestController {
         ];
     }
 
-    /**
-     * @Rest\Patch("/user-info")
-     */
+    #[Route('/user-info', methods: ['PATCH'])]
     public function getUserAction(Request $request, BrokerRequestSecurityVoter $brokerRequestSecurityVoter) {
         if (!$brokerRequestSecurityVoter->isRequestFromBroker($request)) {
             throw $this->createAccessDeniedException();
@@ -195,9 +193,9 @@ class UserController extends RestController {
     }
 
     /**
-     * @Rest\Get("/users/current")
      * @Security("is_granted('ROLE_ACCOUNT_R')")
      */
+    #[Route('/users/current', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/users/current', operationId: 'getCurrentUser', summary: 'Get info about user for the token.', tags: ['Users'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/User'))]
     public function currentUserAction(Request $request) {
@@ -211,9 +209,9 @@ class UserController extends RestController {
     }
 
     /**
-     * @Rest\Patch("/users/current")
      * @Security("is_granted('ROLE_ACCOUNT_RW')")
      */
+    #[Route('/users/current', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function patchUsersCurrentAction(Request $request) {
         $data = $request->request->all();
@@ -327,9 +325,9 @@ class UserController extends RestController {
     }
 
     /**
-     * @Rest\Get("/users/current/audit")
      * @Security("is_granted('ROLE_ACCOUNT_R')")
      */
+    #[Route('/users/current/audit', methods: ['GET'])]
     public function getUsersCurrentAuditAction(Request $request) {
         $events = $request->get('events', []);
         Assertion::isArray($events);
@@ -351,9 +349,7 @@ class UserController extends RestController {
         Assertion::isInstanceOf($user, User::class, 'You cannot perform this action as an API user.');
     }
 
-    /**
-     * @Rest\Post("/register-account")
-     */
+    #[Route('/register-account', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function routeAccountCreateAction(Request $request) {
         $server = $this->autodiscover->getRegisterServerForUser($request);
@@ -365,9 +361,7 @@ class UserController extends RestController {
         }
     }
 
-    /**
-     * @Rest\Post("/register")
-     */
+    #[Route('/register', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function accountCreateAction(Request $request) {
         if (!$this->accountsRegistrationEnabled) {
@@ -448,10 +442,8 @@ class UserController extends RestController {
         return $view;
     }
 
-    /**
-     * @Rest\Post("/register-resend", name="resend_activation_email_post")
-     * @Rest\Patch("/register-resend", name="resend_activation_email_patch")
-     */
+    #[Route('/register-resend', name: 'resend_activation_email_post', methods: ['POST'])]
+    #[Route('/register-resend', name: 'resend_activation_email_patch', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function resendActivationEmailAction(Request $request) {
         $data = $request->request->all();
@@ -477,9 +469,7 @@ class UserController extends RestController {
         return new Response(null, Response::HTTP_ACCEPTED);
     }
 
-    /**
-     * @Rest\Patch("/confirm/{token}")
-     */
+    #[Route('/confirm/{token}', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function confirmEmailAction(string $token) {
         $user = $this->userManager->confirm($token);
@@ -488,18 +478,14 @@ class UserController extends RestController {
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Rest\Get("/account-deletion/{token}")
-     */
+    #[Route('/account-deletion/{token}', methods: ['GET'])]
     #[UnavailableInMaintenance]
     public function confirmDeletingAccountTokenExistsAction(string $token) {
         $this->userManager->findByDeleteToken($token);
         return $this->view(['exists' => true], Response::HTTP_OK);
     }
 
-    /**
-     * @Rest\Put("/account-deletion")
-     */
+    #[Route('/account-deletion', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     public function requestUserDeletionAction(Request $request, BrokerRequestSecurityVoter $brokerRequestSecurityVoter) {
         $data = $request->request->all();
@@ -528,9 +514,7 @@ class UserController extends RestController {
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Rest\Patch("/account-deletion")
-     */
+    #[Route('/account-deletion', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function confirmDeletingAccountAction(Request $request) {
         $data = $request->request->all();
@@ -552,12 +536,10 @@ class UserController extends RestController {
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Rest\Patch("/forgotten-password", name="forgot_passwd_post")
-     * @Rest\Post("/forgotten-password", name="forgot_passwd_patch")
-     * @Rest\Head("/forgotten-password/{token}", name="forgot_passwd_head")
-     * @Rest\Put("/forgotten-password/{token}", name="forgot_passwd_put")
-     */
+    #[Route('/forgotten-password', name: 'forgot_passwd_post', methods: ['PATCH'])]
+    #[Route('/forgotten-password', name: 'forgot_passwd_patch', methods: ['POST'])]
+    #[Route('/forgotten-password/{token}', name: 'forgot_passwd_head', methods: ['HEAD'])]
+    #[Route('/forgotten-password/{token}', name: 'forgot_passwd_put', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     public function forgotPasswordAction(Request $request, ?string $token = null) {
         $data = json_decode($request->getContent(), true);

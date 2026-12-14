@@ -23,7 +23,6 @@ use Assert\Assertion;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,6 +31,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'ResourceAccessEntry',
@@ -54,9 +54,9 @@ class SupLanController extends RestController {
     }
 
     /**
-     * @Rest\Get("/resource-access", name="resourceAccess_list")
      * @Security("is_granted('ROLE_CHANNELS_R') and is_granted('ROLE_IODEVICES_R')")
      */
+    #[Route('/resource-access', name: 'resourceAccess_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/resource-access')]
     #[OAS\Parameter(name: 'deviceId', in: 'query', schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(name: 'status', in: 'query', schema: new OAS\Schema(type: 'string', enum: ['pending', 'accepted', 'rejected']))]
@@ -145,9 +145,14 @@ class SupLanController extends RestController {
     }
 
     /**
-     * @Rest\Post("/resource-access/{entry}/{action}", requirements={"entry"="\d+", "action"="approve|reject|remove"}, name="resourceAccess_action")
      * @Security("entry.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('ROLE_IODEVICES_RW')")
      */
+    #[Route(
+        '/resource-access/{entry}/{action}',
+        requirements: ['entry' => '\d+', 'action' => 'approve|reject|remove'],
+        name: 'resourceAccess_action',
+        methods: ['POST']
+    )]
     #[OAS\Operation\Post(
         path: '/resource-access/{entry}/{action}',
         requestBody: new OAS\RequestBody(

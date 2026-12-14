@@ -28,7 +28,6 @@ use App\Supla\SuplaServerAware;
 use Assert\Assertion;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Gumlet\ImageResize;
 use Gumlet\ImageResizeException;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Cache;
@@ -37,6 +36,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'UserIcon',
@@ -76,8 +76,8 @@ class UserIconController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_CHANNELS_RW')")
-     * @Rest\Post("/user-icons")
      */
+    #[Route('/user-icons', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(
         path: '/user-icons',
@@ -122,8 +122,8 @@ class UserIconController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_CHANNELS_RW')")
-     * @Rest\Post("/user-icons.base64")
      */
+    #[Route('/user-icons.base64', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(
         path: '/user-icons.base64',
@@ -234,9 +234,9 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @Rest\Get("/user-icons", name="user_icons_list")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[Route('/user-icons', name: 'user_icons_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/user-icons', operationId: 'getUserIcons', summary: 'List User Icons', tags: ['User Icons'])]
     #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
     #[OAS\Parameter(name: 'ids', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'integer')))]
@@ -256,9 +256,9 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @Rest\Get("/user-icons/{userIcon}")
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
      */
+    #[Route('/user-icons/{userIcon}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/user-icons/{id}', operationId: 'getUserIcon', summary: 'Get User Icon', tags: ['User Icons'])]
     #[OAS\Parameter(name: 'id', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(description: 'List of extra fields to include in the response.', in: 'query', name: 'include', required: false, explode: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string', enum: ['images'])))]
@@ -268,10 +268,10 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @Rest\Get("/user-icons/{userIcon}/{imageIndex}")
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES')")
      * @Cache(maxage="86400", smaxage=86400)
      */
+    #[Route('/user-icons/{userIcon}/{imageIndex}', methods: ['GET'])]
     #[OAS\Operation\Get(
         path: '/user-icons/{id}/{imageIndex}',
         operationId: 'getUserIconImage',
@@ -296,9 +296,9 @@ class UserIconController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/user-icons/{userIcon}")
      * @Security("userIcon.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
      */
+    #[Route('/user-icons/{userIcon}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/user-icons/{id}', operationId: 'deleteUserIcon', summary: 'Delete the User Icon', tags: ['User Icons'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]

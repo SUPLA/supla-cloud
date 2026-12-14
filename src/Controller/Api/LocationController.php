@@ -29,11 +29,11 @@ use App\Supla\SuplaServerAware;
 use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'Location',
@@ -101,9 +101,9 @@ class LocationController extends RestController {
     }
 
     /**
-     * @Rest\Get("/locations")
      * @Security("is_granted('ROLE_LOCATIONS_R')")
      */
+    #[Route('/locations', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/locations', operationId: 'getLocations', summary: 'Get locations', tags: ['Locations'])]
     #[OAS\Parameter(
         description: 'List of extra fields to include in the response.',
@@ -124,9 +124,9 @@ class LocationController extends RestController {
     }
 
     /**
-     * @Rest\Post("/locations")
      * @Security("is_granted('ROLE_LOCATIONS_RW')")
      */
+    #[Route('/locations', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(path: '/locations', operationId: 'createLocation', summary: 'Create a new location', tags: ['Locations'])]
     #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/Location'))]
@@ -147,9 +147,9 @@ class LocationController extends RestController {
     }
 
     /**
-     * @Rest\Get("/locations/{location}")
      * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_R') and is_granted('accessIdContains', location)")
      */
+    #[Route('/locations/{location}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/locations/{id}', operationId: 'getLocation', summary: 'Get location by ID', tags: ['Locations'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -166,9 +166,9 @@ class LocationController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/locations/{location}")
      * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', location)")
      */
+    #[Route('/locations/{location}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/locations/{id}', operationId: 'deleteLocation', summary: 'Delete the location', tags: ['Locations'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -208,9 +208,9 @@ class LocationController extends RestController {
     }
 
     /**
-     * @Rest\Put("/locations/{location}")
      * @Security("location.belongsToUser(user) and is_granted('ROLE_LOCATIONS_RW') and is_granted('accessIdContains', location)")
      */
+    #[Route('/locations/{location}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
         path: '/locations/{id}',

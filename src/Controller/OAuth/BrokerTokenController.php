@@ -24,7 +24,7 @@ use OAuth2\OAuth2;
 use OAuth2\OAuth2ServerException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
 
 #[OAS\Components]
@@ -37,11 +37,9 @@ class BrokerTokenController extends TokenController {
         $this->suplaCloudRequestForwarder = $suplaCloudRequestForwarder;
     }
 
-    /**
-     * @Route("/oauth/v2/token", name="fos_oauth_server_token", methods={"GET", "POST"})
-     * @Route("/api/{version}/oauth/v2/token", methods={"GET", "POST"})
-     * @Route("/api/oauth/v2/token", methods={"GET", "POST"})
-     */
+    #[Route('/oauth/v2/token', name: 'fos_oauth_server_token', methods: ['GET', 'POST'])]
+    #[Route('/api/{version}/oauth/v2/token', methods: ['GET', 'POST'])]
+    #[Route('/api/oauth/v2/token', methods: ['GET', 'POST'])]
     #[OAS\Schema(
         component: 'AccessTokenRequestBody',
         required: ['grant_type', 'client_id', 'client_secret'],

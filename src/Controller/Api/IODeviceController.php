@@ -42,12 +42,12 @@ use Assert\Assert;
 use Assert\Assertion;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'Device',
@@ -107,9 +107,9 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @Rest\Get("/iodevices")
      * @Security("is_granted('ROLE_IODEVICES_R')")
      */
+    #[Route('/iodevices', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/iodevices', operationId: 'getIoDevices', summary: 'Get Devices', tags: ['Devices'])]
     #[OAS\Parameter(
         description: 'List of extra fields to include in the response.',
@@ -181,9 +181,9 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @Rest\Get("/iodevices/{ioDevice}", requirements={"ioDevice"="^\d+$"})
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', ioDevice)")
      */
+    #[Route('/iodevices/{ioDevice}', requirements: ['ioDevice' => '^\d+$'], methods: ['GET'])]
     #[OAS\Operation\Get(path: '/iodevices/{id}', operationId: 'getIoDevice', summary: 'Get Device', tags: ['Devices'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(oneOf: [new OAS\Schema(type: 'integer'), new OAS\Schema(type: 'string')]))]
     #[OAS\Parameter(
@@ -247,8 +247,8 @@ class IODeviceController extends RestController {
     /**
      * Documented above (id oneOf).
      * @Security("is_granted('ROLE_IODEVICES_R')")
-     * @Rest\Get("/iodevices/{guid}")
      */
+    #[Route('/iodevices/{guid}', methods: ['GET'])]
     public function getIodeviceByGuidAction(Request $request, string $guid, IODeviceRepository $repository) {
         $ioDevice = $repository->findForUserByGuid($this->getUser(), $guid);
         $this->denyAccessUnlessGranted('accessIdContains', $ioDevice);
@@ -256,9 +256,9 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @Rest\Put("/iodevices/{ioDevice}")
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
      */
+    #[Route('/iodevices/{ioDevice}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
         path: '/iodevices/{id}',
@@ -353,8 +353,8 @@ class IODeviceController extends RestController {
 
     /**
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
-     * @Rest\Patch("/iodevices/{ioDevice}", requirements={"ioDevice"="^\d+$"})
      */
+    #[Route('/iodevices/{ioDevice}', requirements: ['ioDevice' => '^\d+$'], methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Patch(path: '/iodevices/{id}', operationId: 'executeDeviceAction', tags: ['Devices'], requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(properties: ['action' => OAS\Type::String])))]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -434,9 +434,9 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @Rest\Get("/subdevices")
      * @Security("is_granted('ROLE_IODEVICES_R')")
      */
+    #[Route('/subdevices', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/subdevices', operationId: 'getSubDevices', tags: ['Devices'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(type: 'object')))]
     public function getSubdevicesAction(Request $request) {
@@ -451,9 +451,9 @@ class IODeviceController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/iodevices/{ioDevice}")
      * @Security("ioDevice.belongsToUser(user) and is_granted('ROLE_IODEVICES_RW') and is_granted('accessIdContains', ioDevice)")
      */
+    #[Route('/iodevices/{ioDevice}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/iodevices/{id}', operationId: 'deleteDevice', summary: 'Delete the device', tags: ['Devices'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -516,9 +516,7 @@ class IODeviceController extends RestController {
         return new Response('', Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Rest\Patch("/confirm-device-unlock/{device}")
-     */
+    #[Route('/confirm-device-unlock/{device}', methods: ['PATCH'])]
     #[UnavailableInMaintenance]
     public function confirmDeviceUnlockAction(IODevice $device, Request $request, SuplaAutodiscover $ad) {
         if (!$device->isLocked()) {

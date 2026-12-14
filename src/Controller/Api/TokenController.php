@@ -26,11 +26,11 @@ use App\Repository\ApiClientRepository;
 use App\Repository\UserRepository;
 use App\Supla\SuplaAutodiscover;
 use Assert\Assertion;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use OAuth2\OAuth2;
 use OAuth2\OAuth2ServerException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use OpenApi\Spec as OAS;
@@ -74,7 +74,7 @@ class TokenController extends RestController {
         $this->userRepository = $userRepository;
     }
 
-    /** @Rest\Post("/webapp-auth") */
+    #[Route('/webapp-auth', methods: ['POST'])]
     public function webappAuthAction(Request $request) {
         $username = $request->get('username');
         $password = $request->get('password');
@@ -93,9 +93,7 @@ class TokenController extends RestController {
         }
     }
 
-    /**
-     * @Rest\Post("webapp-tokens")
-     */
+    #[Route('webapp-tokens', methods: ['POST'])]
     public function issueTokenForWebappAction(Request $request) {
         $webappClient = $this->apiClientRepository->getWebappClient();
         $grantType = $request->get('grant_type', 'password');
@@ -133,9 +131,7 @@ class TokenController extends RestController {
         }
     }
 
-    /**
-     * @Rest\Get("/token-info")
-     */
+    #[Route('/token-info', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/token-info', operationId: 'getTokenInfo', summary: 'Returns information about used access token', tags: ['Server'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(properties: ['userShortUniqueId' => OAS\Type::String, 'scope' => OAS\Type::String, 'expiresAt' => OAS\Type::Integer]))]
     public function tokenInfoAction(Request $request) {

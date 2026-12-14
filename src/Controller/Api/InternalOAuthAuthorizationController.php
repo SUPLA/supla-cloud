@@ -31,7 +31,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\DisabledException;
 use Symfony\Component\Security\Core\Exception\LockedException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
@@ -55,8 +55,8 @@ class InternalOAuthAuthorizationController {
      * broker can call it without an end-user bearer token. Access is instead
      * restricted to the existing broker-token verifier below.
      *
-     * @Route("/internal/oauth/authorize", methods={"POST"})
      */
+    #[Route('/internal/oauth/authorize', methods: ['POST'])]
     public function authorizeAction(Request $request): JsonResponse {
         try {
             $verifiedBroker = $this->brokerRequestSecurityVoter->isRequestFromBroker($request);

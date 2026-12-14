@@ -32,7 +32,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 
 class AuthorizeOAuthController extends AbstractController {
     /** @var SuplaAutodiscover */
@@ -64,8 +64,8 @@ class AuthorizeOAuthController extends AbstractController {
     /**
      * Valid GET requests are handled by OAuthBrowserAuthorizationListener.
      * This action retires stale form submissions and prevents fallback to the old flow.
-     * @Route("/oauth/v2/auth", name="fos_oauth_server_authorize", methods={"GET", "POST"})
      */
+    #[Route('/oauth/v2/auth', name: 'fos_oauth_server_authorize', methods: ['GET', 'POST'])]
     public function authorizeAction(Request $request): Response {
         if ($request->isMethod(Request::METHOD_POST)) {
             return new Response('This OAuth form is no longer supported. Restart authorization from the application.', Response::HTTP_GONE, [
@@ -80,19 +80,17 @@ class AuthorizeOAuthController extends AbstractController {
 
     /**
      * Compatibility endpoints for already-open legacy OAuth pages.
-     * @Route("/oauth-authorize", name="_oauth_login", methods={"GET", "POST"})
-     * @Route("/oauth/v2/auth_login", name="_oauth_login_check", methods={"GET", "POST"})
-     * @Route("/oauth/v2/broker_login", name="_oauth_broker_check", methods={"POST"})
      */
+    #[Route('/oauth-authorize', name: '_oauth_login', methods: ['GET', 'POST'])]
+    #[Route('/oauth/v2/auth_login', name: '_oauth_login_check', methods: ['GET', 'POST'])]
+    #[Route('/oauth/v2/broker_login', name: '_oauth_broker_check', methods: ['POST'])]
     public function oAuthLoginAction(): Response {
         return new Response('This OAuth login page is no longer available. Restart authorization from the application.', Response::HTTP_GONE, [
             'Cache-Control' => 'no-store',
         ]);
     }
 
-    /**
-     * @Route("/api/register-target-cloud", methods={"POST"})
-     */
+    #[Route('/api/register-target-cloud', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function registerTargetCloudAction(Request $request): Response {
         if (!$this->autodiscover->isBroker()) {
@@ -134,9 +132,7 @@ class AuthorizeOAuthController extends AbstractController {
         return $this->json(['token' => $token]);
     }
 
-    /**
-     * @Route("/api/remove-target-cloud", methods={"POST"})
-     */
+    #[Route('/api/remove-target-cloud', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function issueRemovalTokenForTargetCloudAction(Request $request, MessageBusInterface $messageBus): Response {
         if ($this->recaptchaEnabled) {
@@ -159,9 +155,7 @@ class AuthorizeOAuthController extends AbstractController {
         return new Response('', Response::HTTP_NO_CONTENT);
     }
 
-    /**
-     * @Route("/api/remove-target-cloud/{targetCloudId}/{token}", methods={"DELETE"})
-     */
+    #[Route('/api/remove-target-cloud/{targetCloudId}/{token}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     public function removeTargetCloudAction(int $targetCloudId, string $token): Response {
         $this->autodiscover->removeTargetCloud($targetCloudId, $token);

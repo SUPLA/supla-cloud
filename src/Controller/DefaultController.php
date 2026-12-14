@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
 use OpenApi\Specification;
 
@@ -88,9 +88,7 @@ class DefaultController extends AbstractController {
         $this->openApiCache = $openApiCache;
     }
 
-    /**
-     * @Route("/.well-known/oauth-authorization-server", methods={"GET"})
-     */
+    #[Route('/.well-known/oauth-authorization-server', methods: ['GET'])]
     public function oauthAuthorizationServerMetadataAction(): JsonResponse {
         $issuer = rtrim($this->getParameter('supla.broker_public_url'), '/');
         return new JsonResponse([
@@ -104,11 +102,9 @@ class DefaultController extends AbstractController {
         ]);
     }
 
-    /**
-     * @Route("/auth/create", name="_auth_create")
-     * @Route("/account/create", name="_account_create")
-     * @Route("/account/create_here/{locale}", name="_account_create_here")
-     */
+    #[Route('/auth/create', name: '_auth_create')]
+    #[Route('/account/create', name: '_account_create')]
+    #[Route('/account/create_here/{locale}', name: '_account_create_here')]
     #[UnavailableInMaintenance]
     public function createAction(Request $request, $locale = null) {
         if ($this->getUser()) {
@@ -118,25 +114,21 @@ class DefaultController extends AbstractController {
     }
 
     /**
-     * @Route("/api-docs/docs.html", methods={"GET"})
      * @Template()
      */
+    #[Route('/api-docs/docs.html', methods: ['GET'])]
     public function apiDocsAction(Request $request) {
         return ['supla_url' => $this->suplaUrl, 'yaml_suffix' => ($request->get('v') === '2.3.0' ? '' : '-v3')];
     }
 
-    /**
-     * @Route("/api-docs/supla-api-docs.yaml", methods={"GET"})
-     */
+    #[Route('/api-docs/supla-api-docs.yaml', methods: ['GET'])]
     public function getApiDocsSchemaAction() {
         $yaml = file_get_contents(Kernel::ROOT_PATH . '/config/supla-api-docs.yaml');
         $yaml = str_replace('https://cloud.supla.org', $this->suplaUrl, $yaml);
         return new Response($yaml, Response::HTTP_OK, ['Content-Type' => 'application/yaml']);
     }
 
-    /**
-     * @Route("/api-docs/supla-api-docs-v3.yaml", methods={"GET"})
-     */
+    #[Route('/api-docs/supla-api-docs-v3.yaml', methods: ['GET'])]
     public function getApiDocsSchemaActionV24(string $appEnv) {
         $version = $this->getParameter('supla.version');
         $cacheItem = $this->openApiCache->getItem('openApiSpec' . $version);
@@ -162,20 +154,20 @@ class DefaultController extends AbstractController {
     }
 
     /**
-     * @Route("/api-docs/oauth2-redirect.html", methods={"GET"})
      * @Template()
      */
+    #[Route('/api-docs/oauth2-redirect.html', methods: ['GET'])]
     public function apiDocsOAuth2RedirectAction() {
     }
 
     /**
-     * @Route("/", name="_homepage")
-     * @Route("/register", name="_register")
-     * @Route("/auth/login", name="_obsolete_login")
-     * @Route("/{suffix}", requirements={"suffix"="^(?!api|oauth/|direct/).*"}, methods={"GET"})
      * @Template()
      * @Cache(expires="2016-01-01")
      */
+    #[Route('/', name: '_homepage')]
+    #[Route('/register', name: '_register')]
+    #[Route('/auth/login', name: '_obsolete_login')]
+    #[Route('/{suffix}', requirements: ['suffix' => '^(?!api|oauth/|direct/).*'], methods: ['GET'])]
     public function spaBoilerplateAction($suffix = null) {
         if ($suffix && preg_match('#\..{2,4}$#', $suffix)) {
             throw new NotFoundHttpException("$suffix file could not be found");

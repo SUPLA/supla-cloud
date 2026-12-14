@@ -1,24 +1,24 @@
 oauthAuthorize:
   resource: '../src/Controller/OAuth'
-  type: annotation
+  type: attribute
 
 supla_default:
   resource: '../src/Controller/DefaultController.php'
-  type: annotation
+  type: attribute
 
 directLinksExecutore:
   resource: '../src/Controller/ExecuteDirectLinkController.php'
-  type: annotation
+  type: attribute
 
 supla_api:
-  type: annotation
+  type: attribute
   prefix: /api/{version}
   resource: '../src/Controller/Api'
   name_prefix: api_
   defaults: {_format: json}
 
 supla_api_default:
-  type: annotation
+  type: attribute
   prefix: /api
   resource: '../src/Controller/Api'
   name_prefix: api_default_

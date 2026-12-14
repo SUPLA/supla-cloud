@@ -33,12 +33,12 @@ use App\Supla\SuplaServerAware;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\OAuthServerBundle\Model\ClientManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use OAuth2\OAuth2;
 use OAuth2\OAuth2ServerException;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 
 class OAuthController extends RestController {
     use Transactional;
@@ -69,8 +69,8 @@ class OAuthController extends RestController {
      * Read-only OAuth request presentation. This result is never sufficient
      * authority for a later grant or code issuance.
      *
-     * @Rest\Get("/oauth/authorization-request")
      */
+    #[Route('/oauth/authorization-request', methods: ['GET'])]
     public function getAuthorizationRequestAction(Request $request) {
         $query = $request->query->all();
         if ($this->hasDuplicateAuthorizationParameter((string)$request->server->get('QUERY_STRING', ''))) {
@@ -185,8 +185,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_WEBAPP')")
-     * @Rest\Get("/oauth-clients")
      */
+    #[Route('/oauth-clients', methods: ['GET'])]
     public function getOAuthClientsAction(Request $request) {
         $applications = $this->getUser()->getApiClients();
         return $this->serializedView($applications, $request);
@@ -194,8 +194,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("client.belongsToUser(user) and is_granted('ROLE_WEBAPP')")
-     * @Rest\Get("/oauth-clients/{client}")
      */
+    #[Route('/oauth-clients/{client}', methods: ['GET'])]
     public function getOAuthClientAction(ApiClient $client, Request $request) {
         $view = $this->view($client, Response::HTTP_OK);
         $this->setSerializationGroups($view, $request, ['secret']);
@@ -204,8 +204,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_WEBAPP')")
-     * @Rest\Post("/oauth-clients")
      */
+    #[Route('/oauth-clients', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function postOAuthClientsAction(ApiClient $newClient, Request $request) {
         $user = $this->getUser();
@@ -218,8 +218,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("client.belongsToUser(user) && is_granted('ROLE_WEBAPP')")
-     * @Rest\Put("/oauth-clients/{client}")
      */
+    #[Route('/oauth-clients/{client}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     public function putOAuthClientAction(ApiClient $client, ApiClient $updatedClient, Request $request) {
         $client->setName($updatedClient->getName());
@@ -231,8 +231,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("client.belongsToUser(user) and is_granted('ROLE_WEBAPP')")
-     * @Rest\Delete("/oauth-clients/{client}")
      */
+    #[Route('/oauth-clients/{client}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     public function deleteOAuthClientAction(ApiClient $client) {
         return $this->transactional(function (EntityManagerInterface $em) use ($client) {
@@ -243,9 +243,9 @@ class OAuthController extends RestController {
     }
 
     /**
-     * @Rest\Get("/oauth-authorized-clients")
      * @Security("is_granted('ROLE_WEBAPP')")
      */
+    #[Route('/oauth-authorized-clients', methods: ['GET'])]
     public function getAuthorizedClientsAction(Request $request) {
         $apps = $this->getUser()->getApiClientAuthorizations();
         $view = $this->view($apps, Response::HTTP_OK);
@@ -254,9 +254,9 @@ class OAuthController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/oauth-authorized-clients/{authorizedApp}")
      * @Security("authorizedApp.belongsToUser(user) and is_granted('ROLE_WEBAPP')")
      */
+    #[Route('/oauth-authorized-clients/{authorizedApp}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     public function deleteAuthorizedClientsAction(ApiClientAuthorization $authorizedApp, Request $request) {
         return $this->transactional(function (EntityManagerInterface $em) use ($authorizedApp) {
@@ -266,18 +266,18 @@ class OAuthController extends RestController {
     }
 
     /**
-     * @Rest\Get("/oauth-personal-tokens")
      * @Security("is_granted('ROLE_WEBAPP')")
      */
+    #[Route('/oauth-personal-tokens', methods: ['GET'])]
     public function getPersonalTokensAction(Request $request) {
         $accessTokens = $this->accessTokenRepository->findPersonalTokens($this->getUser());
         return $this->serializedView($accessTokens, $request);
     }
 
     /**
-     * @Rest\Post("/oauth-personal-tokens")
      * @Security("is_granted('ROLE_WEBAPP')")
      */
+    #[Route('/oauth-personal-tokens', methods: ['POST'])]
     #[UnavailableInMaintenance]
     public function postPersonalTokensAction(Request $request) {
         $data = $request->request->all();
@@ -298,10 +298,10 @@ class OAuthController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/oauth-personal-tokens/{accessToken}", name="delete_personal_token")
-     * @Rest\Delete("/access-tokens/{accessToken}", name="delete_access_token")
      * @Security("accessToken.belongsToUser(user) and is_granted('ROLE_WEBAPP')")
      */
+    #[Route('/oauth-personal-tokens/{accessToken}', name: 'delete_personal_token', methods: ['DELETE'])]
+    #[Route('/access-tokens/{accessToken}', name: 'delete_access_token', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     public function deletePersonalTokenAction(AccessToken $accessToken) {
         return $this->transactional(function (EntityManagerInterface $em) use ($accessToken) {
@@ -312,8 +312,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_WEBAPP')")
-     * @Rest\Post("/logout")
      */
+    #[Route('/logout', methods: ['POST'])]
     public function logoutAction() {
         return $this->transactional(function (EntityManagerInterface $em) {
             $token = $this->getCurrentUserToken();
@@ -325,9 +325,7 @@ class OAuthController extends RestController {
         });
     }
 
-    /**
-     * @Rest\Get("/public-oauth-apps")
-     */
+    #[Route('/public-oauth-apps', methods: ['GET'])]
     public function getPublicOAuthAppsAction() {
         if ($this->autodiscover->isTarget()) {
             $clients = $this->autodiscover->getPublicClients();
@@ -342,8 +340,8 @@ class OAuthController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_WEBAPP')")
-     * @Rest\Get("/access-tokens")
      */
+    #[Route('/access-tokens', methods: ['GET'])]
     public function getAccessTokensAction(Request $request, TimeProvider $timeProvider) {
         $accessTokens = $this->accessTokenRepository->createQueryBuilder('at')
             ->where('at.user = :user')

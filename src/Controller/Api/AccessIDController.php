@@ -29,11 +29,11 @@ use App\Supla\SuplaServerAware;
 use App\Utils\PasswordStrengthValidator;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'ActiveHoursDef',
@@ -115,9 +115,9 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @Rest\Get("/accessids")
      * @Security("is_granted('ROLE_ACCESSIDS_R')")
      */
+    #[Route('/accessids', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/accessids', operationId: 'getAccessIdentifiers', summary: 'Get Access Identifiers', tags: ['Access Identifiers'])]
     #[OAS\Parameter(
         description: 'List of extra fields to include in the response.',
@@ -138,9 +138,9 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @Rest\Get("/accessids/{accessId}")
      * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_R')")
      */
+    #[Route('/accessids/{accessId}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/accessids/{id}', operationId: 'getAccessIdentifier', summary: 'Get AID by ID', tags: ['Access Identifiers'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -157,9 +157,9 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @Rest\Post("/accessids")
      * @Security("is_granted('ROLE_ACCESSIDS_RW')")
      */
+    #[Route('/accessids', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(path: '/accessids', operationId: 'createAccessIdentifier', summary: 'Create a new Access Identifier', tags: ['Access Identifiers'])]
     #[OAS\Response(response: '201', description: 'Success', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessIdentifier'))]
@@ -180,9 +180,9 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/accessids/{accessId}")
      * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_RW')")
      */
+    #[Route('/accessids/{accessId}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/accessids/{id}', operationId: 'deleteAccessIdentifier', summary: 'Delete the access identifier', tags: ['Access Identifiers'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -198,9 +198,9 @@ class AccessIDController extends RestController {
     }
 
     /**
-     * @Rest\Put("/accessids/{accessId}")
      * @Security("accessId.belongsToUser(user)")
      */
+    #[Route('/accessids/{accessId}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
         path: '/accessids/{id}',

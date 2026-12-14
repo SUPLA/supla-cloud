@@ -22,13 +22,12 @@ use App\Model\Transactional;
 use App\Repository\ApiClientAuthorizationRepository;
 use App\Utils\StringUtils;
 use Assert\Assertion;
-use FOS\RestBundle\Controller\Annotations\Get;
-use FOS\RestBundle\Controller\Annotations\Post;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\MessageDigestPasswordHasher;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 class MqttSettingsController extends RestController {
     use Transactional;
@@ -44,9 +43,9 @@ class MqttSettingsController extends RestController {
     }
 
     /**
-     * @Post("/integrations/mqtt-credentials")
      * @Security("is_granted('ROLE_MQTT_BROKER')")
      */
+    #[Route('/integrations/mqtt-credentials', methods: ['POST'])]
     #[OAS\Operation\Post(path: '/integrations/mqtt-credentials', operationId: 'createMqttBrokerCredentials', summary: 'Creates MQTT Broker credentials for the OAuth Client.', tags: ['Integrations'])]
     #[OAS\Response(
         response: '200',
@@ -88,7 +87,7 @@ class MqttSettingsController extends RestController {
         return $this->view(array_merge($parameters, $userSettings), 201);
     }
 
-    /** @Get("/settings/mqtt-broker") */
+    #[Route('/settings/mqtt-broker', methods: ['GET'])]
     public function getMqttBrokerSettingsAction() {
         $user = $this->getCurrentUserOrThrow();
         $parameters = [
