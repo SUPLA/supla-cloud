@@ -21,12 +21,11 @@ use App\EventListener\UnavailableInMaintenance;
 use App\Kernel;
 use OpenApi\Builder;
 use Psr\Cache\CacheItemPoolInterface;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Cache;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use OpenApi\Spec as OAS;
@@ -72,20 +71,13 @@ use OpenApi\Specification;
                 'schedules_rw' => 'Schedules (read and modify)',
                 'state_webhook' => 'Access to state webhooks',
                 'mqtt_broker' => 'MQTT Broker settings',
-                'offline_access' => 'Issue refresh token'
+                'offline_access' => 'Issue refresh token',
             ]
-        )
+        ),
     ]
 )]
 class DefaultController extends AbstractController {
-    /** @var string */
-    private $suplaUrl;
-    /** @var CacheItemPoolInterface */
-    private $openApiCache;
-
-    public function __construct(string $suplaUrl, CacheItemPoolInterface $openApiCache) {
-        $this->suplaUrl = $suplaUrl;
-        $this->openApiCache = $openApiCache;
+    public function __construct(private readonly string $suplaUrl, private readonly CacheItemPoolInterface $openApiCache) {
     }
 
     #[Route('/.well-known/oauth-authorization-server', methods: ['GET'])]
@@ -113,12 +105,12 @@ class DefaultController extends AbstractController {
         return $this->redirectToRoute('_register', ['lang' => $request->getLocale()]);
     }
 
-    /**
-     * @Template()
-     */
     #[Route('/api-docs/docs.html', methods: ['GET'])]
     public function apiDocsAction(Request $request) {
-        return ['supla_url' => $this->suplaUrl, 'yaml_suffix' => ($request->get('v') === '2.3.0' ? '' : '-v3')];
+        return $this->render('default/api_docs.html.twig', [
+            'supla_url' => $this->suplaUrl,
+            'yaml_suffix' => ($request->get('v') === '2.3.0' ? '' : '-v3'),
+        ]);
     }
 
     #[Route('/api-docs/supla-api-docs.yaml', methods: ['GET'])]
@@ -153,17 +145,12 @@ class DefaultController extends AbstractController {
         return new Response($yaml, Response::HTTP_OK, ['Content-Type' => 'application/yaml']);
     }
 
-    /**
-     * @Template()
-     */
     #[Route('/api-docs/oauth2-redirect.html', methods: ['GET'])]
     public function apiDocsOAuth2RedirectAction() {
+        return $this->render('default/api_docs_oauth2_redirect.html.twig');
     }
 
-    /**
-     * @Template()
-     * @Cache(expires="2016-01-01")
-     */
+    #[Cache(expires: '2016-01-01')]
     #[Route('/', name: '_homepage')]
     #[Route('/register', name: '_register')]
     #[Route('/auth/login', name: '_obsolete_login')]
@@ -172,5 +159,6 @@ class DefaultController extends AbstractController {
         if ($suffix && preg_match('#\..{2,4}$#', $suffix)) {
             throw new NotFoundHttpException("$suffix file could not be found");
         }
+        return $this->render('default/spa_boilerplate.html.twig', ['suffix' => $suffix]);
     }
 }

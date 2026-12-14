@@ -17,11 +17,16 @@
 
 namespace App\Tests\Integration\Controller;
 
+use App\Auth\OAuthScope;
+use App\Entity\EntityUtils;
+use App\Entity\Main\AccessID;
 use App\Entity\Main\IODeviceChannelGroup;
+use App\Entity\Main\OAuth\AccessToken;
 use App\Entity\Main\Scene;
 use App\Entity\Main\User;
 use App\Enums\ChannelFunction;
 use App\Enums\ChannelType;
+use App\Repository\ApiClientRepository;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\Traits\ResponseAssertions;
 use App\Tests\Integration\Traits\SuplaApiHelper;
@@ -139,6 +144,43 @@ class LocationControllerIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(201, $response);
         $content = json_decode($response->getContent(), true);
         $this->assertStringContainsString('Location #', $content['caption']);
+    }
+
+    public function testLocationAccessChecksOwnershipScopeAndAccessId(): void {
+        $allowed = $this->location;
+        $excluded = $this->createLocation($this->user);
+        $otherUser = $this->createConfirmedUser('other-location-user@example.com');
+        $foreign = $otherUser->getLocations()[0];
+
+        $accessId = new AccessID($this->user);
+        $accessId->setPassword('location-access-test');
+        $accessId->setCaption('Location access test');
+        $accessId->updateLocations([$allowed]);
+        $token = new AccessToken();
+        EntityUtils::setField($token, 'client', self::getContainer()->get(ApiClientRepository::class)->getWebappClient());
+        EntityUtils::setField($token, 'user', $this->user);
+        EntityUtils::setField($token, 'expiresAt', (new \DateTime('+1 year'))->getTimestamp());
+        EntityUtils::setField($token, 'token', 'location-access-' . bin2hex(random_bytes(8)));
+        EntityUtils::setField($token, 'scope', (string)(new OAuthScope('locations_r')));
+        EntityUtils::setField($token, 'accessId', $accessId);
+        $this->getEntityManager()->persist($accessId);
+        $this->getEntityManager()->persist($token);
+        $this->getEntityManager()->flush();
+
+        $client = $this->createInsulatedClient(['debug' => false], [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $token->getToken(),
+            'HTTPS' => true,
+        ]);
+        $client->apiRequestV24('GET', '/api/locations/' . $allowed->getId());
+        $this->assertStatusCode(200, $client->getResponse());
+        $client->apiRequestV24('GET', '/api/locations/' . $excluded->getId());
+        $this->assertStatusCode(403, $client->getResponse());
+        $client->apiRequestV24('GET', '/api/locations/' . $foreign->getId());
+        $this->assertStatusCode(403, $client->getResponse());
+        $client->apiRequestV24('PUT', '/api/locations/' . $allowed->getId(), ['caption' => 'Denied']);
+        $this->assertStatusCode(403, $client->getResponse());
+        $client->apiRequestV24('GET', '/api/locations/999999999');
+        $this->assertStatusCode(404, $client->getResponse());
     }
 
     public function testCreatingLocationWithPlLocale() {
