@@ -9,7 +9,7 @@ use App\Supla\SuplaAutodiscover;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 
 /** Creates a safe, explicit browser handoff to a registered private Cloud. */
 class PrivateOAuthCloudController {
@@ -21,7 +21,7 @@ class PrivateOAuthCloudController {
     ) {
     }
 
-    /** @Route("/api/oauth/private-cloud", methods={"POST"}) */
+    #[Route('/api/oauth/private-cloud', methods: ['POST'])]
     public function selectAction(Request $request): JsonResponse {
         $data = $request->request->all();
         $allowedFields = array_merge(['targetCloud'], self::AUTHORIZATION_FIELDS);

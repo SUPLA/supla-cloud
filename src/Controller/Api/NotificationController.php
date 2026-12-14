@@ -28,11 +28,11 @@ use App\Repository\AccessIdRepository;
 use Assert\Assertion;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'Notification',
@@ -57,9 +57,9 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @Rest\Get("/notifications/{notification}")
      * @Security("notification.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', notification.getChannel())")
      */
+    #[Route('/notifications/{notification}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/notifications/{id}', operationId: 'getNotification', summary: 'Get Notification', tags: ['Notifications'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -76,9 +76,9 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @Rest\Patch("/notifications")
      * @Security("is_granted('ROLE_CHANNELS_EA')")
      */
+    #[Route('/notifications', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/notifications',
         operationId: 'sendNotification',
@@ -98,9 +98,9 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @Rest\Put("/notifications/{notification}")
      * @Security("notification.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', notification.getChannel())")
      */
+    #[Route('/notifications/{notification}', methods: ['PUT'])]
     #[OAS\Operation\Put(
         path: '/notifications/{notification}',
         operationId: 'updateNotification',
@@ -152,9 +152,9 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channels/{channel}/notifications")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/notifications', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/notifications', operationId: 'getChannelNotifications', tags: ['Channels'])]
     #[OAS\Parameter(name: 'channel', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(name: 'onlyManaged', in: 'query', description: 'Return only notification managed by the device (i.e. originating from the firmware). Can be only set to `true`.', required: false, schema: new OAS\Schema(type: 'boolean'))]
@@ -179,9 +179,9 @@ class NotificationController extends RestController {
     }
 
     /**
-     * @Rest\Get("/iodevices/{device}/notifications")
      * @Security("device.belongsToUser(user) and is_granted('ROLE_IODEVICES_R') and is_granted('accessIdContains', device)")
      */
+    #[Route('/iodevices/{device}/notifications', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/iodevices/{device}/notifications', operationId: 'getIoDeviceNotifications', tags: ['Devices'])]
     #[OAS\Parameter(name: 'device', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -198,9 +198,7 @@ class NotificationController extends RestController {
         return $this->serializedView($notifications, $request);
     }
 
-    /**
-     * @Rest\Get("/notifications")
-     */
+    #[Route('/notifications', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/notifications', operationId: 'getNotifications', tags: ['Notifications'])]
     #[OAS\Response(response: '200', description: 'Success', content: new OAS\MediaType\Json(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Notification')))]
     public function getNotificationsAction(Request $request) {

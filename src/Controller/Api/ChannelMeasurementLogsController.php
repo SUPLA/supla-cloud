@@ -45,13 +45,13 @@ use App\Utils\StringUtils;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 class ChannelMeasurementLogsController extends RestController {
     use SuplaServerAware;
@@ -350,9 +350,9 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Rest\Get("/channels/{channel}/temperature-log-count")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/temperature-log-count', methods: ['GET'])]
     public function getObsoleteMeasurementTempLogsCountAction(IODeviceChannel $channel, Request $request) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -367,9 +367,9 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Rest\Get("/channels/{channel}/temperature-and-humidity-count")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/temperature-and-humidity-count', methods: ['GET'])]
     public function getObsoleteMeasurementHumLogsCountAction(IODeviceChannel $channel, Request $request) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -384,9 +384,9 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Rest\Get("/channels/{channel}/temperature-log-items")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/temperature-log-items', methods: ['GET'])]
     public function getTempLogItemsAction(Request $request, IODeviceChannel $channel) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -405,9 +405,9 @@ class ChannelMeasurementLogsController extends RestController {
 
     /**
      * @deprecated
-     * @Rest\Get("/channels/{channel}/temperature-and-humidity-items")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/temperature-and-humidity-items', methods: ['GET'])]
     public function getTempHumLogItemsAction(Request $request, IODeviceChannel $channel) {
         if (ApiVersions::V2_2()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -425,9 +425,9 @@ class ChannelMeasurementLogsController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channels/{channel}/measurement-logs")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/measurement-logs', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/measurement-logs', operationId: 'getChannelMeasurementLogs', summary: 'Get channel measurement logs.', tags: ['Channels'])]
     #[OAS\Parameter(name: 'channel', description: 'ID', in: 'path', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(name: 'afterTimestamp', description: 'Fetch log items created after this timestamp.', in: 'query', schema: new OAS\Schema(type: 'integer'))]
@@ -686,9 +686,9 @@ class ChannelMeasurementLogsController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/channels/{channel}/measurement-logs")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/measurement-logs', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/channels/{channel}/measurement-logs', operationId: 'deleteChannelMeasurementLogs', summary: 'Delete channel measurement logs.', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -748,9 +748,9 @@ class ChannelMeasurementLogsController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channels/{channel}/measurement-logs-csv")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_FILES') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/channels/{channel}/measurement-logs-csv', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/measurement-logs-csv', operationId: 'downloadChannelMeasurementLogs', summary: 'Get measurement logs as a zipped CSV file.', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(

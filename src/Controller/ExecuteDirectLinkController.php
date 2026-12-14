@@ -44,7 +44,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -82,9 +82,7 @@ class ExecuteDirectLinkController extends AbstractController {
         $this->normalizer = $normalizer;
     }
 
-    /**
-     * @Route("/direct/{directLinkId}/{slug}", methods={"GET"})
-     */
+    #[Route('/direct/{directLinkId}/{slug}', methods: ['GET'])]
     public function directLinkOptionsAction(Request $request) {
         return $this->returnDirectLinkErrorIfException($request, function () use ($request) {
             $directLink = $this->getDirectLink($request);
@@ -93,10 +91,8 @@ class ExecuteDirectLinkController extends AbstractController {
         });
     }
 
-    /**
-     * @Route("/direct/{directLinkId}", methods={"PATCH"})
-     * @Route("/direct/{directLinkId}/{slug}/{action}", methods={"GET", "PATCH"})
-     */
+    #[Route('/direct/{directLinkId}', methods: ['PATCH'])]
+    #[Route('/direct/{directLinkId}/{slug}/{action}', methods: ['GET', 'PATCH'])]
     public function executeDirectLinkAction(Request $request) {
         return $this->returnDirectLinkErrorIfException($request, function () use ($request) {
             [$slug, $action] = self::getSlugAndAction($request);

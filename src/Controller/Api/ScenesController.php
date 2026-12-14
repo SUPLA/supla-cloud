@@ -36,11 +36,11 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use OpenApi\Spec as OAS;
 
@@ -139,9 +139,9 @@ class ScenesController extends RestController {
     }
 
     /**
-     * @Rest\Get("/scenes", name="scenes_list")
      * @Security("is_granted('ROLE_SCENES_R')")
      */
+    #[Route('/scenes', name: 'scenes_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes', operationId: 'getScenes', summary: 'Get Scenes', tags: ['Scenes'])]
     #[OAS\Parameter(
         description: 'List of extra fields to include in the response.',
@@ -171,8 +171,8 @@ class ScenesController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     * @Rest\Get("/channels/{channel}/scenes")
      */
+    #[Route('/channels/{channel}/scenes', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/scenes', operationId: 'getChannelScenes', summary: 'Get channel scenes', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -192,8 +192,8 @@ class ScenesController extends RestController {
 
     /**
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R')")
-     * @Rest\Get("/channel-groups/{channelGroup}/scenes")
      */
+    #[Route('/channel-groups/{channelGroup}/scenes', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups/{channelGroup}/scenes', operationId: 'getChannelGroupScenes', summary: 'Get channel group scenes', tags: ['Channel Groups'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'channelGroup', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -213,8 +213,8 @@ class ScenesController extends RestController {
 
     /**
      * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_R')")
-     * @Rest\Get("/scenes/{scene}/scenes")
      */
+    #[Route('/scenes/{scene}/scenes', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes/{scene}/scenes', operationId: 'getSceneScenes', summary: 'Get scene scenes', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -233,9 +233,9 @@ class ScenesController extends RestController {
     }
 
     /**
-     * @Rest\Get("/scenes/{scene}")
      * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_R')")
      */
+    #[Route('/scenes/{scene}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/scenes/{scene}', operationId: 'getScene', summary: 'Get Scene', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -253,9 +253,9 @@ class ScenesController extends RestController {
     }
 
     /**
-     * @Rest\Post("/scenes")
      * @Security("is_granted('ROLE_SCENES_RW')")
      */
+    #[Route('/scenes', methods: ['POST'])]
     #[OAS\Operation\Post(
         path: '/scenes',
         operationId: 'createScene',
@@ -307,9 +307,9 @@ class ScenesController extends RestController {
     }
 
     /**
-     * @Rest\Put("/scenes/{scene}")
      * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_RW')")
      */
+    #[Route('/scenes/{scene}', methods: ['PUT'])]
     #[OAS\Operation\Put(
         path: '/scenes/{scene}',
         operationId: 'updateScene',
@@ -360,9 +360,9 @@ class ScenesController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/scenes/{scene}")
      * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_RW')")
      */
+    #[Route('/scenes/{scene}', methods: ['DELETE'])]
     #[OAS\Operation\Delete(path: '/scenes/{scene}', operationId: 'deleteScene', summary: 'Delete the scene', tags: ['Scenes'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'scene', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Response(response: '204', description: 'Success')]
@@ -385,9 +385,9 @@ class ScenesController extends RestController {
     }
 
     /**
-     * @Rest\Patch("/scenes/{scene}")
      * @Security("scene.belongsToUser(user) and is_granted('ROLE_SCENES_EA') and is_granted('accessIdContains', scene)")
      */
+    #[Route('/scenes/{scene}', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/scenes/{scene}',
         operationId: 'executeScene',

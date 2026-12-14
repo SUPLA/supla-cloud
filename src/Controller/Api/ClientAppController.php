@@ -23,11 +23,11 @@ use App\Model\ApiVersions;
 use App\Model\Transactional;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'ClientApp',
@@ -60,9 +60,9 @@ class ClientAppController extends RestController {
     }
 
     /**
-     * @Rest\Get("/client-apps")
      * @Security("is_granted('ROLE_CLIENTAPPS_R')")
      */
+    #[Route('/client-apps', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/client-apps', operationId: 'getClientApps', summary: 'Get Client Apps', tags: ['Client Apps'])]
     #[OAS\Parameter(
         description: 'List of extra fields to include in the response.',
@@ -83,9 +83,9 @@ class ClientAppController extends RestController {
     }
 
     /**
-     * @Rest\Put("/client-apps/{clientApp}")
      * @Security("clientApp.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')")
      */
+    #[Route('/client-apps/{clientApp}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
         path: '/client-apps/{id}',
@@ -128,9 +128,9 @@ class ClientAppController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/client-apps/{clientApp}")
      * @Security("clientApp.belongsToUser(user) and is_granted('ROLE_CLIENTAPPS_RW')")
      */
+    #[Route('/client-apps/{clientApp}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/client-apps/{id}', operationId: 'deleteClientApp', summary: 'Delete the client app', tags: ['Client Apps'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]

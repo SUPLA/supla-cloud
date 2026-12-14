@@ -31,11 +31,11 @@ use App\Supla\SuplaAutodiscover;
 use App\Supla\SuplaOcrClient;
 use App\Supla\SuplaServerAware;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
 
 class IntegrationsController extends RestController {
     use SuplaServerAware;
@@ -43,8 +43,8 @@ class IntegrationsController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_CHANNELS_EA')")
-     * @Rest\Put("/integrations/amazon-alexa")
      */
+    #[Route('/integrations/amazon-alexa', methods: ['PUT'])]
     public function putAmazonAlexaAction(Request $request, AmazonAlexa $source, AmazonAlexaRepository $amazonAlexaRepository) {
         if (!ApiVersions::V2_3()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -72,8 +72,8 @@ class IntegrationsController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_CHANNELS_EA')")
-     * @Rest\Put("/integrations/google-home")
      */
+    #[Route('/integrations/google-home', methods: ['PUT'])]
     public function putGoogleHomeAction(Request $request, GoogleHome $source, GoogleHomeRepository $googleHomeRepository) {
         if (!ApiVersions::V2_3()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -97,9 +97,9 @@ class IntegrationsController extends RestController {
     }
 
     /**
-     * @Rest\Get("/integrations/ocr/{channel}/images/latest")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/integrations/ocr/{channel}/images/latest', methods: ['GET'])]
     public function getLatestOcrImageAction(
         Request $request,
         IODeviceChannel $channel,
@@ -122,9 +122,9 @@ class IntegrationsController extends RestController {
     }
 
     /**
-     * @Rest\Get("/integrations/ocr/{channel}/images")
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R') and is_granted('accessIdContains', channel)")
      */
+    #[Route('/integrations/ocr/{channel}/images', methods: ['GET'])]
     public function getLatestOcrImagesAction(
         Request $request,
         IODeviceChannel $channel,
@@ -147,9 +147,9 @@ class IntegrationsController extends RestController {
     }
 
     /**
-     * @Rest\Get("/integrations/openweather/cities")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[Route('/integrations/openweather/cities', methods: ['GET'])]
     public function getAvailableOpenWeatherCitiesAction(Request $request, SuplaAutodiscover $ad) {
         if (!ApiVersions::V3()->isRequestedEqualOrGreaterThan($request)) {
             throw new NotFoundHttpException();
@@ -159,9 +159,9 @@ class IntegrationsController extends RestController {
     }
 
     /**
-     * @Rest\Get("/integrations/energy-price-forecast/parameters")
      * @Security("is_granted('ROLE_CHANNELS_R')")
      */
+    #[Route('/integrations/energy-price-forecast/parameters', methods: ['GET'])]
     public function getAvailableEnergyPriceParameters(
         Request $request,
         EntityManagerInterface $measurementLogsEntityManager,

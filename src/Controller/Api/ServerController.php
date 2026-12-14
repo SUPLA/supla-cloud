@@ -23,10 +23,10 @@ use App\Model\RealClientIpResolver;
 use App\Supla\SuplaServerAware;
 use App\Twig\FrontendConfig;
 use DateTime;
-use FOS\RestBundle\Controller\Annotations\Get;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 class ServerController extends RestController {
     use SuplaServerAware;
@@ -56,9 +56,7 @@ class ServerController extends RestController {
         $this->suplaVersionFull = $suplaVersionFull;
     }
 
-    /**
-     * @Get("/server-info")
-     */
+    #[Route('/server-info', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/server-info', operationId: 'getServerInfo', summary: 'Get the server info', security: [], tags: ['Server'])]
     #[OAS\Response(
         response: '200',
@@ -126,9 +124,7 @@ class ServerController extends RestController {
         return $this->view($result, Response::HTTP_OK);
     }
 
-    /**
-     * @Get("/server-status")
-     */
+    #[Route('/server-status', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/server-status', operationId: 'getSuplaServerStatus', summary: 'Get the SUPLA Server status', security: [], tags: ['Server'])]
     #[OAS\Response(response: '200', description: 'Supla Server is alive', content: new OAS\MediaType\Json(properties: ['status' => new OAS\Schema(type: 'string', example: 'OK')]))]
     #[OAS\Response(response: '503', description: 'Supla Server is down', content: new OAS\MediaType\Json(properties: ['status' => OAS\Type::String]))]

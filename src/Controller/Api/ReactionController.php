@@ -24,12 +24,12 @@ use App\Model\Transactional;
 use App\Serialization\RequestFiller\ValueBasedTriggerRequestFiller;
 use Assert\Assertion;
 use Doctrine\ORM\EntityManagerInterface;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'Reaction',
@@ -59,8 +59,8 @@ class ReactionController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     * @Rest\Post("/channels/{channel}/reactions")
      */
+    #[Route('/channels/{channel}/reactions', methods: ['POST'])]
     #[OAS\Operation\Post(
         path: '/channels/{channel}/reactions',
         operationId: 'createChannelReaction',
@@ -105,8 +105,8 @@ class ReactionController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     * @Rest\Put("/channels/{channel}/reactions/{vbt}")
      */
+    #[Route('/channels/{channel}/reactions/{vbt}', methods: ['PUT'])]
     #[OAS\Operation\Put(
         path: '/channels/{channel}/reactions/{reaction}',
         operationId: 'updateChannelReaction',
@@ -155,8 +155,8 @@ class ReactionController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     * @Rest\Get("/channels/{channel}/reactions")
      */
+    #[Route('/channels/{channel}/reactions', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/reactions', operationId: 'getChannelReactions', summary: 'Get channel reactions', tags: ['Channels'])]
     #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -175,8 +175,8 @@ class ReactionController extends RestController {
 
     /**
      * @Security("is_granted('ROLE_CHANNELS_R')")
-     * @Rest\Get("/reactions")
      */
+    #[Route('/reactions', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/reactions', operationId: 'getReactions', summary: 'Get reactions', tags: ['Channels'])]
     #[OAS\Parameter(
         description: 'List of extra fields to include in the response.',
@@ -195,8 +195,8 @@ class ReactionController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     * @Rest\Get("/channels/{channel}/reactions/{vbt}")
      */
+    #[Route('/channels/{channel}/reactions/{vbt}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{channel}/reactions/{reaction}', operationId: 'getChannelReaction', summary: 'Get channel reaction', tags: ['Channels'])]
     #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(description: 'Reaction ID', in: 'path', name: 'reaction', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -217,8 +217,8 @@ class ReactionController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_RW')")
-     * @Rest\Delete("/channels/{channel}/reactions/{vbt}")
      */
+    #[Route('/channels/{channel}/reactions/{vbt}', methods: ['DELETE'])]
     #[OAS\Operation\Delete(path: '/channels/{channel}/reactions/{reaction}', operationId: 'deleteChannelReaction', summary: 'Delete channel reaction', tags: ['Channels'])]
     #[OAS\Parameter(description: 'Channel ID', in: 'path', name: 'channel', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(description: 'Reaction ID', in: 'path', name: 'reaction', required: true, schema: new OAS\Schema(type: 'integer'))]

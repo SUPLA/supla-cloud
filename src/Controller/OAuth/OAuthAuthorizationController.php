@@ -26,7 +26,7 @@ use OAuth2\OAuth2ServerException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Browser-facing OAuth consent operation. The broker owns discovery and safe
@@ -56,7 +56,7 @@ class OAuthAuthorizationController {
     ) {
     }
 
-    /** @Route("/api/oauth/authorize", methods={"POST"}) */
+    #[Route('/api/oauth/authorize', methods: ['POST'])]
     public function authorizeAction(Request $request): JsonResponse {
         $data = $request->request->all();
         foreach ($data as $name => $value) {

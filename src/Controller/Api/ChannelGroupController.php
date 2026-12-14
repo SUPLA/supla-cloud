@@ -35,11 +35,11 @@ use Assert\Assertion;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use FOS\RestBundle\Controller\Annotations as Rest;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use OpenApi\Spec as OAS;
+use Symfony\Component\Routing\Attribute\Route;
 
 #[OAS\Schema(
     component: 'ChannelGroup',
@@ -102,9 +102,9 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @Rest\Get(path="/channel-groups", name="channelGroups_list")
      * @Security("is_granted('ROLE_CHANNELGROUPS_R')")
      */
+    #[Route(path: '/channel-groups', name: 'channelGroups_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups', operationId: 'getChannelGroups', summary: 'Get Channel Groups', tags: ['Channel Groups'])]
     #[OAS\Parameter(name: 'function', in: 'query', explode: false, required: false, schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/ChannelFunctionEnumNames')))]
     #[OAS\Parameter(
@@ -128,8 +128,8 @@ class ChannelGroupController extends RestController {
 
     /**
      * @Security("channel.belongsToUser(user) and is_granted('ROLE_CHANNELS_R')")
-     * @Rest\Get("/channels/{channel}/channel-groups", name="channels_channelGroups_list")
      */
+    #[Route('/channels/{channel}/channel-groups', name: 'channels_channelGroups_list', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channels/{id}/channel-groups', operationId: 'getChannelChannelGroups', summary: 'Get Channel Groups that the given channel belongs to', tags: ['Channels'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -150,9 +150,9 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @Rest\Get("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_R') and is_granted('accessIdContains', channelGroup)")
      */
+    #[Route('/channel-groups/{channelGroup}', methods: ['GET'])]
     #[OAS\Operation\Get(path: '/channel-groups/{id}', operationId: 'getChannelGroup', summary: 'Get Channel Group', tags: ['Channel Groups'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
     #[OAS\Parameter(
@@ -169,9 +169,9 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @Rest\Post("/channel-groups")
      * @Security("is_granted('ROLE_CHANNELGROUPS_RW')")
      */
+    #[Route('/channel-groups', methods: ['POST'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Post(
         path: '/channel-groups',
@@ -223,9 +223,9 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @Rest\Put("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', channelGroup)")
      */
+    #[Route('/channel-groups/{channelGroup}', methods: ['PUT'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(
         path: '/channel-groups/{id}',
@@ -263,9 +263,9 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @Rest\Delete("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_RW') and is_granted('accessIdContains', channelGroup)")
      */
+    #[Route('/channel-groups/{channelGroup}', methods: ['DELETE'])]
     #[UnavailableInMaintenance]
     #[OAS\Operation\Delete(path: '/channel-groups/{id}', operationId: 'deleteChannelGroup', summary: 'Delete the channel group', tags: ['Channel Groups'])]
     #[OAS\Parameter(description: 'ID', in: 'path', name: 'id', required: true, schema: new OAS\Schema(type: 'integer'))]
@@ -296,9 +296,9 @@ class ChannelGroupController extends RestController {
     }
 
     /**
-     * @Rest\Patch("/channel-groups/{channelGroup}")
      * @Security("channelGroup.belongsToUser(user) and is_granted('ROLE_CHANNELGROUPS_EA') and is_granted('accessIdContains', channelGroup)")
      */
+    #[Route('/channel-groups/{channelGroup}', methods: ['PATCH'])]
     #[OAS\Operation\Patch(
         path: '/channel-groups/{id}',
         operationId: 'executeActionOnChannelGroup',
