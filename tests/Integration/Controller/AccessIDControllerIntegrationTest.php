@@ -96,7 +96,7 @@ class AccessIDControllerIntegrationTest extends IntegrationTestCase {
 
     /** @dataProvider accessIdUpdateScopes */
     public function testUpdatingAccessIdRequiresWriteScope(string $scope, int $expectedStatus) {
-        $oauth = self::$container->get(SuplaOAuth2::class);
+        $oauth = self::getContainer()->get(SuplaOAuth2::class);
         $token = $oauth->createPersonalAccessToken($this->user, 'TEST', new OAuthScope($scope));
         $this->persist($token);
         self::ensureKernelShutdown();

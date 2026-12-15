@@ -31,6 +31,8 @@ class UserManagerIntegrationTest extends IntegrationTestCase {
         $userManager->create($user);
         $this->assertNotNull($user);
         $this->assertGreaterThan(0, $user->getId());
+        $this->assertMatchesRegularExpression('/^\$2[aby]\$04\$/', $user->getPassword());
+        $this->assertTrue($userManager->isPasswordValid($user, 'test'));
         return $user->getId();
     }
 

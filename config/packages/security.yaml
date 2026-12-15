@@ -100,6 +100,9 @@ security:
 when@test:
   security:
     password_hashers:
+      App\Entity\Main\User:
+        algorithm: bcrypt
+        cost: 4
       # By default, password hashers are resource intensive and take time. This is
       # important to generate secure password hashes. In tests however, secure hashes
       # are not important, waste resources and increase test times. The following
