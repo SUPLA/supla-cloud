@@ -23,7 +23,9 @@ use App\Model\Schedule\SchedulePlanners\CompositeSchedulePlanner;
 use App\Model\Schedule\SchedulePlanners\SunriseSunsetSchedulePlanner;
 use DateTime;
 use DateTimeZone;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 date_default_timezone_set('UTC');
 
@@ -109,5 +111,83 @@ class SunriseSunsetSchedulePlannerTest extends TestCase {
         $this->assertEquals('2020-11-04 06:36', $formatter($nextExecution));
         $nextExecution = $schedulePlanner->calculateNextScheduleExecution($schedule, $nextExecution->getPlannedTimestamp());
         $this->assertEquals('2020-11-05 06:40', $formatter($nextExecution));
+    }
+
+    /**
+     * @dataProvider invalidOffsetsProvider
+     */
+    public function testRejectsOffsetsOver24Hours($crontab) {
+        $sunPlanner = new SunriseSunsetSchedulePlanner();
+        $planner = new CompositeSchedulePlanner([$sunPlanner]);
+        $this->expectException(InvalidArgumentException::class);
+        $planner->validateCrontab($crontab);
+    }
+
+    public static function invalidOffsetsProvider() {
+        return [
+            ['SR-1441 * * * *'],
+            ['SR1441 * * * *'],
+            ['SS-1441 * * * *'],
+            ['SS1441 * * * *'],
+            ['SR-100000000000 * * * *'],
+            ['SS999999999999999999999999999999 * * * *'],
+        ];
+    }
+
+    public function testAcceptsOffsetsAt24HourBoundary() {
+        $planner = new CompositeSchedulePlanner([new SunriseSunsetSchedulePlanner()]);
+        foreach (['SR-1440', 'SR1440', 'SS-1440', 'SS1440'] as $expression) {
+            $planner->validateCrontab("$expression * * * *");
+        }
+        $this->addToAssertionCount(1);
+    }
+
+    public function testPreviewRejectsInvalidOffsetWithoutPriorValidation() {
+        $planner = new CompositeSchedulePlanner([new SunriseSunsetSchedulePlanner()]);
+        $schedule = new ScheduleWithTimezone('SR-4000000000 * * * *');
+        $start = new DateTime('2026-12-16 13:23:03', new DateTimeZone('Europe/Warsaw'));
+        $this->expectException(InvalidArgumentException::class);
+        $planner->calculateNextScheduleExecution($schedule, $start);
+    }
+
+    /**
+     * @dataProvider polarDatesProvider
+     */
+    public function testSkipsDatesWithoutSunriseOrSunset($start, $crontab, $expected) {
+        $planner = new CompositeSchedulePlanner([new SunriseSunsetSchedulePlanner()]);
+        $schedule = new ScheduleWithTimezone($crontab, 'Arctic/Longyearbyen');
+        $startDate = new DateTime($start, $schedule->getUserTimezone());
+        $actual = $planner->calculateNextScheduleExecution($schedule, $startDate);
+        $this->assertSame($expected, $actual->getPlannedTimestamp()->format('Y-m-d H:i'));
+    }
+
+    public static function polarDatesProvider() {
+        return [
+            ['2026-12-16 13:23', 'SR0 * * * *', '2027-02-15 11:30'],
+            ['2026-12-16 13:23', 'SS0 * * * *', '2027-02-15 12:51'],
+            ['2026-06-21 12:00', 'SR0 * * * *', '2026-08-24 01:35'],
+            ['2026-06-21 12:00', 'SS0 * * * *', '2026-08-25 00:22'],
+            ['2026-12-16 13:23', 'SR0 * * * 1', '2027-02-15 11:30'],
+            ['2026-12-16 13:23', 'SR0 * * * 2', '2027-02-16 11:01'],
+            ['2026-12-16 13:23', 'SR-1440 * * * *', '2027-02-14 11:30'],
+            ['2026-12-16 13:23', 'SS1440 * * * *', '2027-02-16 12:51'],
+            ['2026-04-18 23:00', 'SR0 * * * *', '2026-08-24 01:35'],
+            ['2026-04-19 23:00', 'SS0 * * * *', '2026-08-25 00:22'],
+            ['2026-08-24 23:00', 'SR0 * * * *', '2026-08-25 02:05'],
+        ];
+    }
+
+    public function testPolarScheduleWithoutPossibleEventTerminatesAndRestoresTimezone() {
+        $planner = new CompositeSchedulePlanner([new SunriseSunsetSchedulePlanner()]);
+        $schedule = new ScheduleWithTimezone('SR0 * 25 12 *', 'Arctic/Longyearbyen');
+        $start = new DateTime('2026-12-16 13:23', $schedule->getUserTimezone());
+        $timezone = date_default_timezone_get();
+        try {
+            $planner->calculateNextScheduleExecution($schedule, $start);
+            $this->fail('A schedule without a sunrise should not produce an execution.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Could not find a sunrise or sunset', $e->getMessage());
+            $this->assertSame($timezone, date_default_timezone_get());
+        }
     }
 }

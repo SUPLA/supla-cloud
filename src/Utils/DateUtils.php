@@ -25,9 +25,11 @@ final class DateUtils {
         $defaultTimezone = date_default_timezone_get();
         $timezoneName = $timezone instanceof \DateTimeZone ? $timezone->getName() : $timezone;
         date_default_timezone_set($timezoneName);
-        $result = $function();
-        date_default_timezone_set($defaultTimezone);
-        return $result;
+        try {
+            return $function();
+        } finally {
+            date_default_timezone_set($defaultTimezone);
+        }
     }
 
     public static function timestampToMysqlUtc(int $timestamp): string {
