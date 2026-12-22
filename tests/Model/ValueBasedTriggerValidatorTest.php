@@ -65,6 +65,8 @@ class ValueBasedTriggerValidatorTest extends TestCase {
             [ChannelFunction::GENERAL_PURPOSE_MEASUREMENT(), '{"on_change_to": {"gt": 20, "resume": {"le": 10}}}'],
             [ChannelFunction::GENERAL_PURPOSE_MEASUREMENT(), '{"on_change": {}}'],
             [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"eq": "desired text"}}'],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"eq": ""}}'],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"ne": "other text"}}'],
             [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change": {"duration_sec": 60}}'],
             [ChannelFunction::CONTROLLINGTHEROLLERSHUTTER(), '{"on_change": {}}'],
             [ChannelFunction::CONTROLLINGTHEROLLERSHUTTER(), '{"on_change_to": {"ge": 20, "resume": {"lt": 10}}}'],

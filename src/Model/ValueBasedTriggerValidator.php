@@ -426,29 +426,23 @@ class ValueBasedTriggerValidator {
 
     #[OAS\Schema(
         component: 'ReactionTriggerEq',
-        description: 'Reaction trigger based on numeric or binary state (equal).',
+        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (equal); text channels accept any string, including empty text.',
         properties: [
             'on_change_to' => new OAS\Schema(
                 type: 'object',
                 required: ['eq'],
-                properties: [
-                        'eq' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string', enum: ['hi', 'closed', 'on', 'lo', 'low', 'open', 'off'])]),
-                        'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')
-                    ]
+                properties: ['eq' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string')]), 'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')]
             )
         ]
     )]
     #[OAS\Schema(
         component: 'ReactionTriggerNe',
-        description: 'Reaction trigger based on numeric or binary state (not equal).',
+        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (not equal); text channels accept any string, including empty text.',
         properties: [
             'on_change_to' => new OAS\Schema(
                 type: 'object',
                 required: ['ne'],
-                properties: [
-                        'ne' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string', enum: ['hi', 'closed', 'on', 'lo', 'low', 'open', 'off'])]),
-                        'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')
-                    ]
+                properties: ['ne' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string')]), 'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')]
             )
         ]
     )]
