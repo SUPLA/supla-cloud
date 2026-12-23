@@ -59,7 +59,15 @@
           return this.modelValue?.on_change_to || {};
         },
         set(value) {
-          this.$emit('update:modelValue', value ? {on_change_to: {...value, name: this.field, duration_sec: this.duration}} : undefined);
+          if (value) {
+            const trigger = {...value, duration_sec: this.duration};
+            if (this.field) {
+              trigger.name = this.field;
+            }
+            this.$emit('update:modelValue', {on_change_to: trigger});
+          } else {
+            this.$emit('update:modelValue', undefined);
+          }
         },
       },
       validValue() {

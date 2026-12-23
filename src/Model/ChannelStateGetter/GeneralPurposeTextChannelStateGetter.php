@@ -38,7 +38,6 @@ class GeneralPurposeTextChannelStateGetter implements SingleChannelStateGetter {
         }
 
         $base64Prefix = 'VALUE-B64:';
-        $prefix = 'VALUE:';
         if (str_starts_with($response, $base64Prefix)) {
             $value = base64_decode(substr($response, strlen($base64Prefix)), true);
             if ($value === false) {
@@ -46,8 +45,6 @@ class GeneralPurposeTextChannelStateGetter implements SingleChannelStateGetter {
                     'Invalid Base64 response for general-purpose text channel.'
                 );
             }
-        } elseif (str_starts_with($response, $prefix)) {
-            $value = substr($response, strlen($prefix));
         } else {
             $value = null;
         }

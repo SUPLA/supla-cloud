@@ -6,7 +6,6 @@ describe('ReactionConditionText', () => {
     const wrapper = mount(ReactionConditionText, {
       props: {
         modelValue: undefined,
-        field: 'value',
         operators: ['eq', 'ne'],
       },
       global: {
@@ -18,12 +17,12 @@ describe('ReactionConditionText', () => {
     wrapper.vm.updateModel();
     await wrapper.vm.$nextTick();
     let emitted = wrapper.emitted('update:modelValue');
-    expect(emitted.at(-1)[0]).toEqual({on_change_to: {eq: 'hello', name: 'value', duration_sec: 0}});
+    expect(emitted.at(-1)[0]).toEqual({on_change_to: {eq: 'hello', duration_sec: 0}});
 
     wrapper.vm.nextOperator();
     await wrapper.vm.$nextTick();
     emitted = wrapper.emitted('update:modelValue');
-    expect(emitted.at(-1)[0]).toEqual({on_change_to: {ne: 'hello', name: 'value', duration_sec: 0}});
+    expect(emitted.at(-1)[0]).toEqual({on_change_to: {ne: 'hello', duration_sec: 0}});
 
     wrapper.vm.operator = 'eq';
     await wrapper.vm.$nextTick();
@@ -31,7 +30,7 @@ describe('ReactionConditionText', () => {
     wrapper.vm.updateModel();
     await wrapper.vm.$nextTick();
     emitted = wrapper.emitted('update:modelValue');
-    expect(emitted.at(-1)[0]).toEqual({on_change_to: {eq: '', name: 'value', duration_sec: 0}});
+    expect(emitted.at(-1)[0]).toEqual({on_change_to: {eq: '', duration_sec: 0}});
     expect(wrapper.find('input').attributes('required')).toBeUndefined();
   });
 });

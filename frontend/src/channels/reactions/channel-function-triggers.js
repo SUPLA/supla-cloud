@@ -719,16 +719,16 @@ const ChannelFunctionTriggers = {
   [ChannelFunction.GENERAL_PURPOSE_TEXT]: [
     {
       caption: () => 'When the text value is equal to a given value', // i18n
-      test: ({on_change_to = undefined}) => on_change_to && typeof on_change_to.eq === 'string',
+      test: ({on_change_to}) => typeof on_change_to?.eq === 'string' || typeof on_change_to?.ne === 'string',
       component: ReactionConditionText,
       props: {
-        operators: ['eq'],
+        operators: ['eq', 'ne'],
         labelI18n: () => 'When the text value will be', // i18n
       },
     },
     {
-      caption: () => "When the text value doesn't change", // i18n
-      test: ({on_change = undefined}) => Number.isFinite(on_change?.duration_sec),
+      caption: () => 'When the text value remains unchanged after a change', // i18n
+      test: ({on_change}) => Number.isFinite(on_change?.duration_sec) && on_change.duration_sec > 0,
       component: ReactionConditionDurationWrapper,
       props: {
         triggerType: 'on_change',
@@ -739,6 +739,10 @@ const ChannelFunctionTriggers = {
     },
     {
       caption: () => 'When the text value changes', // i18n
+      test: ({on_change}) =>
+        on_change !== undefined &&
+        on_change !== null &&
+        (Object.keys(on_change).length === 0 || (Object.keys(on_change).length === 1 && on_change.duration_sec === 0)),
       def: () => ({on_change: {}}),
     },
   ],
@@ -999,8 +1003,14 @@ export function reactionTriggerCaption(reaction) {
       const operator = Object.hasOwn(onChangeTo, 'ne') ? 'ne' : 'eq';
       const operatorLabel = {eq: '=', ne: '≠'}[operator];
       return i18n.global.t(triggerDef.props.labelI18n(onChangeTo.name)) + ` ${operatorLabel} ${onChangeTo[operator]}`;
-    } else if (triggerDef.component === ReactionConditionDurationWrapper && reaction.trigger?.on_change?.duration_sec) {
-      return i18n.global.t(triggerDef.caption(reaction.owningChannel));
+    } else if (
+      triggerDef.component === ReactionConditionDurationWrapper &&
+      Number.isFinite(reaction.trigger?.on_change?.duration_sec) &&
+      reaction.trigger.on_change.duration_sec > 0
+    ) {
+      const duration = reaction.trigger.on_change.duration_sec;
+      const caption = i18n.global.t(triggerDef.caption(reaction.owningChannel));
+      return i18n.global.t('{caption} ({duration} s)', {caption, duration});
     } else {
       return i18n.global.t(triggerDef.caption(reaction.owningChannel));
     }

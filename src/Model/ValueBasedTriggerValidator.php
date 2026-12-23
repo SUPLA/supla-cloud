@@ -69,6 +69,8 @@ use OpenApi\Spec as OAS;
 )]
 #[OAS\Components]
 class ValueBasedTriggerValidator {
+    private const GENERAL_PURPOSE_TEXT_MAX_BYTES = 250;
+
     private const FIELD_NAMES = [
         'temperature' => [ChannelFunction::THERMOMETER, ChannelFunction::HUMIDITYANDTEMPERATURE],
         'humidity' => [ChannelFunction::HUMIDITY, ChannelFunction::HUMIDITYANDTEMPERATURE],
@@ -426,7 +428,7 @@ class ValueBasedTriggerValidator {
 
     #[OAS\Schema(
         component: 'ReactionTriggerEq',
-        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (equal); text channels accept any string, including empty text.',
+        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (equal); text channels accept valid UTF-8 strings up to 250 bytes without NUL, including empty text.',
         properties: [
             'on_change_to' => new OAS\Schema(
                 type: 'object',
@@ -437,7 +439,7 @@ class ValueBasedTriggerValidator {
     )]
     #[OAS\Schema(
         component: 'ReactionTriggerNe',
-        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (not equal); text channels accept any string, including empty text.',
+        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (not equal); text channels accept valid UTF-8 strings up to 250 bytes without NUL, including empty text.',
         properties: [
             'on_change_to' => new OAS\Schema(
                 type: 'object',
@@ -453,6 +455,24 @@ class ValueBasedTriggerValidator {
         $fieldName = $onChangeTo['name'] ?? 'default';
         if ($channel->getFunction()->getId() === ChannelFunction::GENERAL_PURPOSE_TEXT) {
             Assertion::string($onChangeTo[$operator], 'Text comparison value must be a string.');
+            Assertion::true(
+                !array_key_exists('name', $onChangeTo),
+                'Text comparison does not support a field name.'
+            );
+            $textValue = $onChangeTo[$operator];
+            Assertion::true(
+                preg_match('//u', $textValue) === 1,
+                'Text comparison value must be valid UTF-8.'
+            );
+            Assertion::true(
+                !str_contains($textValue, "\0"),
+                'Text comparison value must not contain NUL bytes.'
+            );
+            Assertion::lessOrEqualThan(
+                strlen($textValue),
+                self::GENERAL_PURPOSE_TEXT_MAX_BYTES,
+                'Text comparison value must not exceed 250 bytes.'
+            );
         } elseif (in_array($channel->getFunction()->getId(), self::THRESHOLD_SUPPORT) && !in_array($fieldName, self::BOOLEAN_FIELD_NAMES)) {
             Assertion::numeric($onChangeTo[$operator], 'Threshold must be numeric.');
         } else {

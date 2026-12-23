@@ -14,7 +14,9 @@ describe('ChannelFunctionTriggers', () => {
       ['When the device is turned off', ChannelFunction.LIGHTSWITCH, {on_change_to: {eq: 'off'}}],
       ['When the voltage will be > 230V', ChannelFunction.ELECTRICITYMETER, {on_change_to: {gt: 230, name: 'voltage1'}}],
       ['When the text value will be = hello', ChannelFunction.GENERAL_PURPOSE_TEXT, {on_change_to: {eq: 'hello'}}],
-      ["When the text value doesn't change", ChannelFunction.GENERAL_PURPOSE_TEXT, {on_change: {duration_sec: 30}}],
+      ['When the text value will be ≠ hello', ChannelFunction.GENERAL_PURPOSE_TEXT, {on_change_to: {ne: 'hello'}}],
+      ['When the text value remains unchanged after a change (30 s)', ChannelFunction.GENERAL_PURPOSE_TEXT, {on_change: {duration_sec: 30}}],
+      ['When the text value changes', ChannelFunction.GENERAL_PURPOSE_TEXT, {on_change: {duration_sec: 0}}],
       ['When the condition is met', ChannelFunction.HUMIDITY, {}],
     ];
 
@@ -50,12 +52,17 @@ describe('ChannelFunctionTriggers', () => {
   describe('getTriggerDefinitionsForChannel', () => {
     it('adds delayed no-change trigger for general purpose text', () => {
       const definitions = getTriggerDefinitionsForChannel({functionId: ChannelFunction.GENERAL_PURPOSE_TEXT, config: {}});
-      const definition = definitions.find((trigger) => trigger.caption()?.includes("doesn't change"));
+      const definition = definitions.find((trigger) => trigger.caption()?.includes('remains unchanged'));
 
       expect(definition).toBeDefined();
       expect(definition.def()).toEqual({on_change: {duration_sec: 10}});
       expect(definition.test({on_change: {duration_sec: 5}})).toBe(true);
+      expect(definition.test({on_change: {duration_sec: 0}})).toBe(false);
+      expect(definition.test({on_change: null})).toBe(false);
       expect(definition.test({on_change: {}})).toBe(false);
+
+      const textComparison = definitions.find((trigger) => trigger.caption()?.includes('equal to a given value'));
+      expect(textComparison.test({on_change_to: {ne: 'hello'}})).toBe(true);
     });
   });
 });

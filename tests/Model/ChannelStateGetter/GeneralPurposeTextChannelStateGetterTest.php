@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 class GeneralPurposeTextChannelStateGetterTest extends TestCase {
     use UnitTestHelper;
 
-    public function testGettingStateWithPrefixedValue() {
+    public function testLegacyUnencodedValueIsNotAccepted() {
         $channel = $this->createEntityMock(IODeviceChannel::class, 111);
         $suplaServer = $this->createMock(SuplaServer::class);
         $suplaServer
@@ -40,7 +40,7 @@ class GeneralPurposeTextChannelStateGetterTest extends TestCase {
         $stateGetter->setSuplaServer($suplaServer);
 
         $state = $stateGetter->getState($channel);
-        $this->assertSame(['value' => 'Hello GPT!  '], $state);
+        $this->assertSame(['value' => null], $state);
     }
 
     public function testGettingStateWithBase64PrefixedValue() {
@@ -58,18 +58,6 @@ class GeneralPurposeTextChannelStateGetterTest extends TestCase {
 
         $state = $stateGetter->getState($channel);
         $this->assertSame(['value' => $value], $state);
-    }
-
-    public function testGettingStateWithLiteralBase64Prefix() {
-        $channel = $this->createEntityMock(IODeviceChannel::class, 111);
-        $suplaServer = $this->createMock(SuplaServer::class);
-        $suplaServer->method('getRawValue')->willReturn("VALUE:B64:literal\n");
-
-        $stateGetter = new GeneralPurposeTextChannelStateGetter();
-        $stateGetter->setSuplaServer($suplaServer);
-
-        $state = $stateGetter->getState($channel);
-        $this->assertSame(['value' => 'B64:literal'], $state);
     }
 
     public function testGettingStateWithUnexpectedValueFormat() {

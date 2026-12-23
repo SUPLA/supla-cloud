@@ -161,7 +161,7 @@
       if (this.supportsChart) {
         await this.initializeStorage();
       } else {
-        this.hasLogs = false;
+        this.hasLogs = true;
       }
       if (this.supportedChartModes.length > 0) {
         this.chartMode = this.supportedChartModes[0];
