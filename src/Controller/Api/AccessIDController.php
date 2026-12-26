@@ -199,7 +199,7 @@ class AccessIDController extends RestController {
 
     /**
      * @Rest\Put("/accessids/{accessId}")
-     * @Security("accessId.belongsToUser(user)")
+     * @Security("accessId.belongsToUser(user) and is_granted('ROLE_ACCESSIDS_RW')")
      */
     #[UnavailableInMaintenance]
     #[OAS\Operation\Put(

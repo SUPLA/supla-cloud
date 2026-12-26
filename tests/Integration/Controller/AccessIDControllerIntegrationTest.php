@@ -17,6 +17,8 @@
 
 namespace App\Tests\Integration\Controller;
 
+use App\Auth\OAuthScope;
+use App\Auth\SuplaOAuth2;
 use App\Entity\EntityUtils;
 use App\Entity\Main\IODevice;
 use App\Entity\Main\Location;
@@ -90,6 +92,28 @@ class AccessIDControllerIntegrationTest extends IntegrationTestCase {
         $this->assertEquals('Unicorn', $content['caption']);
         $this->assertTrue($content['enabled']);
         $this->assertArrayNotHasKey('password', $content);
+    }
+
+    /** @dataProvider accessIdUpdateScopes */
+    public function testUpdatingAccessIdRequiresWriteScope(string $scope, int $expectedStatus) {
+        $oauth = self::$container->get(SuplaOAuth2::class);
+        $token = $oauth->createPersonalAccessToken($this->user, 'TEST', new OAuthScope($scope));
+        $this->persist($token);
+        self::ensureKernelShutdown();
+        $client = self::createClient(
+            ['debug' => false],
+            ['HTTP_AUTHORIZATION' => 'Bearer ' . $token->getToken(), 'HTTPS' => true]
+        );
+        $client->apiRequestV24('PUT', '/api/accessids/1', ['caption' => 'Scoped update']);
+        $this->assertStatusCode($expectedStatus, $client->getResponse());
+    }
+
+    public static function accessIdUpdateScopes(): array {
+        return [
+            'read only' => ['accessids_r', 403],
+            'unrelated scope' => ['account_r', 403],
+            'read and write' => ['accessids_rw', 200],
+        ];
     }
 
     /** @depends testUpdatingAccessId */
