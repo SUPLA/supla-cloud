@@ -94,4 +94,66 @@ class SuplaBrokerHttpClientTest extends TestCase {
             'SUPLA-Broker-Token'
         );
     }
+
+    public function testWebappTokenErrorResponseRedactsPasswordAndMfaCodeFromLogs(): void {
+        $httpClient = $this->createMock(SuplaHttpClient::class);
+        $httpClient->method('request')
+            ->willReturn([true, '{"error":"invalid_mfa_code","mfa_code":"123456"}', 401]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('notice')
+            ->with('HTTP Request with error response', $this->callback(function (array $context): bool {
+                $this->assertSame('[redacted]', $context['payload']);
+                $this->assertSame('[redacted]', $context['response']);
+                $this->assertStringNotContainsString('password-secret', json_encode($context));
+                $this->assertStringNotContainsString('123456', json_encode($context));
+                return true;
+            }));
+
+        $client = new SuplaBrokerHttpClient(
+            $httpClient,
+            $this->createMock(SettingsStringRepository::class),
+            $logger
+        );
+        $client->requestTrustedWithStoredToken(
+            'https://target.example/api/v2.3.0/webapp-tokens',
+            ['username' => 'user@example.com', 'password' => 'password-secret', 'mfa_code' => '123456'],
+            $status,
+            [],
+            'POST',
+            'SUPLA-Broker-Token'
+        );
+    }
+
+    public function testWebappTokenTransportExceptionDoesNotExposePayloadOrExceptionMessage(): void {
+        $httpClient = $this->createMock(SuplaHttpClient::class);
+        $httpClient->method('request')
+            ->willThrowException(new \RuntimeException('Transport failed for password-secret and mfa_code 123456'));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('warning')
+            ->with('Target service does not respond.', $this->callback(function (array $context): bool {
+                $this->assertSame('[redacted]', $context['payload']);
+                $this->assertSame('[unavailable]', $context['response']);
+                $this->assertArrayNotHasKey('exception', $context);
+                $this->assertStringNotContainsString('password-secret', json_encode($context));
+                $this->assertStringNotContainsString('123456', json_encode($context));
+                return true;
+            }));
+        $client = new SuplaBrokerHttpClient(
+            $httpClient,
+            $this->createMock(SettingsStringRepository::class),
+            $logger
+        );
+
+        $this->expectException(ApiException::class);
+        $client->requestTrustedWithStoredToken(
+            'https://target.example/api/v2.3.0/webapp-tokens',
+            ['username' => 'user@example.com', 'password' => 'password-secret', 'mfa_code' => '123456'],
+            $status,
+            [],
+            'POST',
+            'SUPLA-Broker-Token'
+        );
+    }
 }

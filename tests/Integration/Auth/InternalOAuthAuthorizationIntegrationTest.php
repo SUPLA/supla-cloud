@@ -17,6 +17,8 @@ use App\Entity\Main\OAuth\ApiClient;
 use App\Entity\Main\OAuth\ApiClientAuthorization;
 use App\Entity\Main\OAuth\AuthCode;
 use App\Entity\Main\User;
+use App\Model\Mfa\Totp;
+use App\Model\Mfa\TotpMfa;
 use App\Enums\ApiClientType;
 use App\Enums\AuditedEvent;
 use App\Enums\AuthenticationFailureReason;
@@ -30,6 +32,8 @@ use App\Tests\Integration\Traits\SuplaApiHelper;
 use FOS\OAuthServerBundle\Model\ClientInterface;
 use FOS\OAuthServerBundle\Model\ClientManagerInterface;
 use OAuth2\OAuth2;
+use OTPHP\TOTP as OtpTotp;
+use Symfony\Component\Clock\NativeClock;
 
 class InternalOAuthAuthorizationIntegrationTest extends IntegrationTestCase {
     use ResponseAssertions;
@@ -92,6 +96,63 @@ class InternalOAuthAuthorizationIntegrationTest extends IntegrationTestCase {
         $tokenClient->apiRequest('POST', '/oauth/v2/token', $tokenRequest);
         $this->assertStatusCode(400, $tokenClient->getResponse());
         $this->assertSame('invalid_grant', $tokenClient->getResponseBody()['error']);
+    }
+
+    public function testPasswordBackedOauthPathsFailClosedForMfaUsers(): void {
+        $this->enableMfaForUser();
+
+        $authorizationClient = $this->authorize($this->authorizationRequest());
+        $this->assertStatusCode(401, $authorizationClient->getResponse());
+        $this->assertSame('mfa_required', $authorizationClient->getResponseBody()['errorCode']);
+        $this->assertSame([], $this->getDoctrine()->getRepository(AuthCode::class)->findByClient($this->oauthClient));
+
+        self::ensureKernelShutdown();
+        $this->oauthClient->setAllowedGrantTypes([OAuth2::GRANT_TYPE_USER_CREDENTIALS]);
+        self::getContainer()->get(ClientManagerInterface::class)->updateClient($this->oauthClient);
+        self::ensureKernelShutdown();
+        $tokenClient = $this->createClient();
+        $tokenClient->apiRequest('POST', '/oauth/v2/token', [
+            'grant_type' => OAuth2::GRANT_TYPE_USER_CREDENTIALS,
+            'client_id' => $this->oauthClient->getPublicId(),
+            'client_secret' => $this->oauthClient->getSecret(),
+            'username' => $this->user->getEmail(),
+            'password' => 'supla123',
+            'scope' => 'account_r',
+        ]);
+        $this->assertStatusCode(401, $tokenClient->getResponse());
+        $this->assertSame('invalid_grant', $tokenClient->getResponseBody()['error']);
+        $this->assertArrayNotHasKey('access_token', $tokenClient->getResponseBody());
+    }
+
+    public function testPasswordBackedOAuthAuthorizationCannotRaceMfaAvailabilitySetting(): void {
+        $this->enableMfaForUser();
+        $mfa = self::getContainer()->get(TotpMfa::class);
+        $disabledForSetup = new TotpMfa(
+            new Totp(),
+            $this->getEntityManager(),
+            'different-app-secret',
+            'dev',
+            false
+        );
+        $this->assertFalse($disabledForSetup->isAvailable());
+        $this->assertTrue($disabledForSetup->isProtected($this->user));
+
+        self::ensureKernelShutdown();
+        $this->oauthClient->setAllowedGrantTypes([OAuth2::GRANT_TYPE_USER_CREDENTIALS]);
+        self::getContainer()->get(ClientManagerInterface::class)->updateClient($this->oauthClient);
+        self::ensureKernelShutdown();
+        $tokenClient = $this->createClient();
+        $tokenClient->apiRequest('POST', '/oauth/v2/token', [
+            'grant_type' => OAuth2::GRANT_TYPE_USER_CREDENTIALS,
+            'client_id' => $this->oauthClient->getPublicId(),
+            'client_secret' => $this->oauthClient->getSecret(),
+            'username' => $this->user->getEmail(),
+            'password' => 'supla123',
+            'scope' => 'account_r',
+        ]);
+        $this->assertStatusCode(401, $tokenClient->getResponse());
+        $this->assertSame('invalid_grant', $tokenClient->getResponseBody()['error']);
+        $this->assertArrayNotHasKey('access_token', $tokenClient->getResponseBody());
     }
 
     public function testVerifiedTargetTokenReissuesSingleUseCodeForCompleteGrant(): void {
@@ -1139,6 +1200,14 @@ class InternalOAuthAuthorizationIntegrationTest extends IntegrationTestCase {
             'password' => 'supla123',
             'decision' => 'approve',
         ], $overrides);
+    }
+
+    private function enableMfaForUser(): void {
+        $now = time() + 120;
+        $mfa = self::getContainer()->get(TotpMfa::class);
+        $setup = $mfa->startSetup($this->user, $now);
+        $code = OtpTotp::createFromSecret($setup['secret'], new NativeClock())->at($now);
+        $this->assertTrue($mfa->activate($this->user, $code, $now));
     }
 
     private function authorize(array $authorizationRequest): TestClient {

@@ -41,8 +41,21 @@ class TargetSuplaCloudRequestForwarder {
         $this->trustedPeerDestinationSelector = $trustedPeerDestinationSelector;
     }
 
-    public function issueWebappToken(TargetSuplaCloud $target, string $username, string $password): array {
-        return $this->sendBrokerRequest($target, 'webapp-tokens', ['username' => $username, 'password' => $password]);
+    public function issueWebappToken(
+        TargetSuplaCloud $target,
+        string $username,
+        string $password,
+        ?string $challenge = null,
+        ?string $code = null
+    ): array {
+        $data = ['username' => $username, 'password' => $password];
+        if ($challenge !== null) {
+            $data['mfa_challenge'] = $challenge;
+        }
+        if ($code !== null) {
+            $data['mfa_code'] = $code;
+        }
+        return $this->sendBrokerRequest($target, 'webapp-tokens', $data);
     }
 
     public function issueOAuthToken(TargetSuplaCloud $target, Request $request, array $mappedClientData): array {

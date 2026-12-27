@@ -23,6 +23,7 @@ use App\Model\ApiVersions;
 use App\Repository\SettingsStringRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class SuplaBrokerHttpClient {
     private SettingsStringRepository $settingsStringRepository;
@@ -93,16 +94,37 @@ class SuplaBrokerHttpClient {
     ): ?array {
         $method = $method ?: ($payload ? 'POST' : 'GET');
         $headers['X-Cloud-Version'] = ApiVersions::LATEST;
-        [$responseSuccess, $rawResponse, $responseStatus] = $this->httpClient->request($fullUrl, $method, $payload, $headers, $trustedPeer);
         $requestPath = (string) parse_url($fullUrl, PHP_URL_PATH);
         $sensitiveOAuthRequest = str_ends_with($requestPath, '/api/internal/oauth/authorize')
             || str_ends_with($requestPath, '/oauth/v2/token');
+        $sensitiveWebappAuthRequest = str_ends_with($requestPath, '/webapp-tokens')
+            || str_ends_with($requestPath, '/webapp-auth');
+        $sensitiveRequest = $sensitiveOAuthRequest || $sensitiveWebappAuthRequest;
+        try {
+            [$responseSuccess, $rawResponse, $responseStatus] = $this->httpClient->request(
+                $fullUrl,
+                $method,
+                $payload,
+                $headers,
+                $trustedPeer
+            );
+        } catch (Throwable $exception) {
+            $this->logger->warning('Target service does not respond.', [
+                'address' => $fullUrl,
+                'method' => $method,
+                'payload' => $sensitiveRequest ? '[redacted]' : $payload,
+                'responseStatus' => null,
+                'response' => '[unavailable]',
+                'exceptionClass' => get_class($exception),
+            ]);
+            throw new ApiException('Service temporarily unavailable', Response::HTTP_SERVICE_UNAVAILABLE);
+        }
         $logDetails = [
             'address' => $fullUrl,
             'method' => $method,
-            'payload' => $sensitiveOAuthRequest ? '[redacted]' : $payload,
+            'payload' => $sensitiveRequest ? '[redacted]' : $payload,
             'responseStatus' => $responseStatus,
-            'response' => $sensitiveOAuthRequest ? '[redacted]' : var_export($rawResponse, true),
+            'response' => $sensitiveRequest ? '[redacted]' : var_export($rawResponse, true),
         ];
         if ($responseSuccess) {
             if ($responseStatus >= 200 && $responseStatus <= 399) {

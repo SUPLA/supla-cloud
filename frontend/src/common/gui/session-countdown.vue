@@ -18,7 +18,8 @@
         </i18n-t>
       </p>
       <div class="form-group">
-        <p>{{ $t('Enter your password to prevent automatic logout.') }}</p>
+        <p v-if="!mfaChallenge">{{ $t('Enter your password to prevent automatic logout.') }}</p>
+        <p v-else>{{ $t('Enter the authentication code to prevent automatic logout.') }}</p>
       </div>
       <form @submit.prevent="extendSession()">
         <div class="form-group text-left">
@@ -26,12 +27,37 @@
           <label>{{ $t('Your email') }}</label>
         </div>
         <div class="form-group text-left">
-          <input id="extend-password" v-model="password" v-focus="true" type="password" required class="form-control" />
-          <label for="extend-password">{{ $t('Password') }}</label>
+          <template v-if="!mfaChallenge">
+            <input id="extend-password" v-model="password" v-focus="true" type="password" required class="form-control" />
+            <label for="extend-password">{{ $t('Password') }}</label>
+          </template>
+          <template v-else>
+            <input
+              id="extend-mfa-code"
+              v-model="mfaCode"
+              v-focus="true"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              required
+              class="form-control"
+            />
+            <label for="extend-mfa-code">{{ $t('Authentication code') }}</label>
+          </template>
         </div>
         <button class="hidden" type="submit"></button>
       </form>
-      <div v-if="error" class="alert alert-danger">{{ $t('Incorrect password') }}</div>
+      <div v-if="error" class="alert alert-danger">
+        {{
+          error === 'locked'
+            ? $t('Too many attempts. Try again later.')
+            : error === 'expired'
+              ? $t('The authentication step expired. Enter your password to start again.')
+              : mfaChallenge
+                ? $t('The authentication code is incorrect.')
+                : $t('Incorrect password')
+        }}
+      </div>
       <template #footer>
         <button-loading-dots v-if="loading"></button-loading-dots>
         <div v-else>
@@ -67,6 +93,8 @@
         showDialog: false,
         loading: false,
         password: undefined,
+        mfaChallenge: null,
+        mfaCode: '',
         error: false,
         expirationTimestamp: undefined,
         interval: undefined,
@@ -108,6 +136,8 @@
       cancel() {
         this.showDialog = false;
         this.password = undefined;
+        this.mfaChallenge = null;
+        this.mfaCode = '';
         this.error = false;
       },
       show() {
@@ -117,11 +147,26 @@
       extendSession() {
         this.loading = true;
         this.error = false;
-        this.currentUserStore
-          .authenticate(this.currentUserStore.username, this.password)
-          .then(() => this.synchronizeExpirationTime())
-          .then(() => this.cancel())
-          .catch(() => (this.error = true))
+        return this.currentUserStore
+          .authenticate(this.currentUserStore.username, this.password, this.mfaChallenge, this.mfaCode)
+          .then((result) => {
+            if (result?.mfa_required) {
+              this.mfaChallenge = result.mfa_challenge;
+              this.mfaCode = '';
+              return;
+            }
+            this.synchronizeExpirationTime();
+            this.cancel();
+          })
+          .catch((error) => {
+            if (error?.body?.error === 'mfa_challenge_expired') {
+              this.mfaChallenge = null;
+              this.error = 'expired';
+            } else {
+              this.error = error?.status === 429 ? 'locked' : true;
+            }
+            this.mfaCode = '';
+          })
           .finally(() => (this.loading = false));
       },
       countdown() {

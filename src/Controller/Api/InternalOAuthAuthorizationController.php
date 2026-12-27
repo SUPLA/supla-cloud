@@ -20,6 +20,7 @@ use App\Auth\Voter\BrokerRequestSecurityVoter;
 use App\Entity\Main\OAuth\AccessToken;
 use App\Entity\Main\OAuth\ApiClient;
 use App\Entity\Main\User;
+use App\Exception\MfaRequiredException;
 use App\Exception\ApiException;
 use App\Exception\InsufficientGrantException;
 use Doctrine\DBAL\Exception as StorageException;
@@ -222,9 +223,12 @@ class InternalOAuthAuthorizationController {
                 $user,
                 $client,
                 $authorizationRequest['scope'] ?? '',
-                fn() => $this->oauth2Server->finishClientAuthorization(true, $user, $request, $authorizationRequest['scope'] ?? null)
+                fn() => $this->oauth2Server->finishClientAuthorization(true, $user, $request, $authorizationRequest['scope'] ?? null),
+                true
             );
             return $this->response('authorized', $response->headers->get('Location'));
+        } catch (MfaRequiredException $e) {
+            return $this->error('mfa_required', Response::HTTP_UNAUTHORIZED);
         } catch (OAuth2ServerException $e) {
             return $this->oauthError($e, $request);
         } catch (StorageException $e) {

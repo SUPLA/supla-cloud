@@ -23,6 +23,7 @@ use App\Entity\Main\OAuth\ApiClient;
 use App\Entity\Main\OAuth\ApiClientAuthorization;
 use App\Entity\Main\OAuth\AuthCode;
 use App\Entity\Main\User;
+use App\Model\Mfa\TotpMfa;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\TestClient;
 use App\Tests\Integration\Traits\ResponseAssertions;
@@ -30,6 +31,8 @@ use App\Tests\Integration\Traits\SuplaApiHelper;
 use App\Tests\Integration\Traits\SuplaAssertions;
 use FOS\OAuthServerBundle\Model\ClientManagerInterface;
 use OAuth2\OAuth2;
+use OTPHP\TOTP as OtpTotp;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Response;
 
 class OAuthAuthenticationIntegrationTest extends IntegrationTestCase {
@@ -90,6 +93,72 @@ class OAuthAuthenticationIntegrationTest extends IntegrationTestCase {
         $authorization = $user->getApiClientAuthorizations()[0];
         $this->assertEquals($this->client->getId(), $authorization->getApiClient()->getId());
         $this->assertEquals('account_r offline_access', $authorization->getScope());
+    }
+
+    public function testPasswordGrantGuardUsesTheSameParametersAsOAuthForPostRequests(): void {
+        $otherUser = $this->createConfirmedUser('other-user@supla.org', 'other-password');
+        $this->enableMfaForUser();
+        $otherUser->addApiClientAuthorization($this->client, 'account_r offline_access');
+        $this->persist($otherUser);
+
+        $this->client->setAllowedGrantTypes([
+            OAuth2::GRANT_TYPE_AUTH_CODE,
+            OAuth2::GRANT_TYPE_REFRESH_TOKEN,
+            OAuth2::GRANT_TYPE_USER_CREDENTIALS,
+        ]);
+        self::getContainer()->get(ClientManagerInterface::class)->updateClient($this->client);
+        self::ensureKernelShutdown();
+
+        $requestClient = $this->createClient();
+        $requestClient->apiRequest(
+            'POST',
+            '/oauth/v2/token?grant_type=refresh_token&username=' . rawurlencode('other-user@supla.org'),
+            [
+                'grant_type' => OAuth2::GRANT_TYPE_USER_CREDENTIALS,
+                'client_id' => $this->client->getPublicId(),
+                'client_secret' => $this->client->getSecret(),
+                'username' => $this->user->getEmail(),
+                'password' => 'supla123',
+                'scope' => 'account_r',
+            ]
+        );
+        $this->assertStatusCode(Response::HTTP_UNAUTHORIZED, $requestClient->getResponse());
+        $this->assertSame('invalid_grant', $requestClient->getResponseBody()['error']);
+        $this->assertArrayNotHasKey('access_token', $requestClient->getResponseBody());
+
+        self::ensureKernelShutdown();
+        $requestClient = $this->createClient();
+        $requestClient->apiRequest(
+            'POST',
+            '/oauth/v2/token?grant_type=password&username=' . rawurlencode($this->user->getEmail()),
+            [
+                'grant_type' => OAuth2::GRANT_TYPE_USER_CREDENTIALS,
+                'client_id' => $this->client->getPublicId(),
+                'client_secret' => $this->client->getSecret(),
+                'username' => $otherUser->getEmail(),
+                'password' => 'other-password',
+                'scope' => 'account_r offline_access',
+            ]
+        );
+        $this->assertStatusCode(Response::HTTP_OK, $requestClient->getResponse());
+        $this->assertArrayHasKey('access_token', $requestClient->getResponseBody());
+        $this->assertArrayHasKey('refresh_token', $requestClient->getResponseBody());
+        $refreshToken = $requestClient->getResponseBody()['refresh_token'];
+
+        self::ensureKernelShutdown();
+        $requestClient = $this->createClient();
+        $requestClient->apiRequest(
+            'POST',
+            '/oauth/v2/token?grant_type=password&username=' . rawurlencode($this->user->getEmail()),
+            [
+                'grant_type' => OAuth2::GRANT_TYPE_REFRESH_TOKEN,
+                'client_id' => $this->client->getPublicId(),
+                'client_secret' => $this->client->getSecret(),
+                'refresh_token' => $refreshToken,
+            ]
+        );
+        $this->assertStatusCode(Response::HTTP_OK, $requestClient->getResponse());
+        $this->assertArrayHasKey('access_token', $requestClient->getResponseBody());
     }
 
     public function testRedirectionAfterGrantingAccess() {
@@ -183,6 +252,14 @@ class OAuthAuthenticationIntegrationTest extends IntegrationTestCase {
         $this->assertStatusCode(200, $client->getResponse());
         $response = json_decode($client->getResponse()->getContent(), true);
         return $response;
+    }
+
+    private function enableMfaForUser(): void {
+        $now = time();
+        $mfa = self::getContainer()->get(TotpMfa::class);
+        $setup = $mfa->startSetup($this->user, $now);
+        $code = OtpTotp::createFromSecret($setup['secret'], new NativeClock())->at($now);
+        $this->assertTrue($mfa->activate($this->user, $code, $now));
     }
 
     public function testIssuingTokenBasedOnAuthCode() {

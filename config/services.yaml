@@ -8,6 +8,7 @@ parameters:
   env(GOOGLE_RECAPTCHA_SITE_KEY): ''
   env(CORS_ALLOW_ORIGIN): '^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$'
   env(SUPLA_TRUSTED_CLOUD_ORIGIN_VALIDATION): 'true'
+  env(SUPLA_WEBAPP_MFA_ENABLED): 'false'
 
 services:
   _defaults:
@@ -71,6 +72,11 @@ services:
 
   App\Controller\DefaultController:
     $openApiCache: '@openapi_docs_cache'
+
+  App\Model\Mfa\TotpMfa:
+    $appSecret: '%kernel.secret%'
+    $environment: '%kernel.environment%'
+    $enabledOutsideTest: '%env(bool:SUPLA_WEBAPP_MFA_ENABLED)%'
 
   App\Controller\Api\ServerController:
     $suplaServerHost: '%supla.host%'

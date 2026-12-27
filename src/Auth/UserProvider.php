@@ -24,6 +24,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\EntityUserProvider;
 use Symfony\Component\Security\Core\Exception\DisabledException;
 use Symfony\Component\Security\Core\Exception\LockedException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 class UserProvider extends EntityUserProvider {
@@ -47,8 +48,9 @@ class UserProvider extends EntityUserProvider {
             $user = $this->userRepository->findOneBy(['oauthCompatUserName' => $identifier]);
             if ($user) {
                 $user->setOAuthOldApiCompatEnabled();
+                return $user;
             }
-            return $user;
+            throw new UserNotFoundException();
         }
         if ($this->failedAuthAttemptsUserBlocker->isAuthenticationFailureLimitExceeded($identifier)) {
             throw new LockedException();

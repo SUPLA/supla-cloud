@@ -242,12 +242,18 @@ abstract class IntegrationTestCase extends WebTestCase {
 
     protected function flushMessagesQueue(?TestClient $client = null) {
         $maxIterations = 10;
-        $messagesQuery = 'SELECT COUNT(*) FROM supla_email_notifications WHERE queue_name != "supla-server"';
+        $messagesQuery = 'SELECT COUNT(*) FROM supla_email_notifications WHERE queue_name = "default"';
         while (($count = $this->getEntityManager()->getConnection()->fetchOne($messagesQuery)) > 0) {
             if (!$maxIterations--) {
                 $this->fail('Could not flush the messages queue. Error in handler?');
             }
-            $this->executeCommand("messenger:consume --time-limit 1 --limit $count --no-interaction -vv", $client);
+            $this->executeCommand("messenger:consume async --time-limit 1 --limit $count --no-interaction -vv", $client);
+        }
+        $failedCount = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM supla_email_notifications WHERE queue_name = "failed"'
+        );
+        if ($failedCount > 0) {
+            $this->fail("$failedCount message(s) moved to the Messenger failure queue while flushing async.");
         }
     }
 }

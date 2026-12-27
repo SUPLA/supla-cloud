@@ -49,6 +49,11 @@
       </div>
     </transition>
     <transition name="fade">
+      <div v-if="error === 'mfaExpired'" class="error">
+        {{ $t('The authentication step expired. Enter your password again to continue.') }}
+      </div>
+    </transition>
+    <transition name="fade">
       <div v-if="error === 'locked'" class="error locked">
         <strong>{{ $t('Your account has been locked.') }}</strong>
         {{ $t('Please wait a moment before the next login attempt.') }}

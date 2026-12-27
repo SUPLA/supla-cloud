@@ -18,23 +18,37 @@
 namespace App\Controller\OAuth;
 
 use App\Auth\ForwardRequestToTargetCloudException;
+use App\Entity\Main\User;
+use App\Model\Mfa\TotpMfa;
 use App\Model\TargetSuplaCloudRequestForwarder;
+use App\Auth\UserProvider;
 use FOS\OAuthServerBundle\Controller\TokenController;
 use OAuth2\OAuth2;
 use OAuth2\OAuth2ServerException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use OpenApi\Spec as OAS;
 
 #[OAS\Components]
 class BrokerTokenController extends TokenController {
     /** @var TargetSuplaCloudRequestForwarder */
     private $suplaCloudRequestForwarder;
+    private TotpMfa $totpMfa;
+    private UserProvider $userProvider;
 
-    public function __construct(OAuth2 $server, TargetSuplaCloudRequestForwarder $suplaCloudRequestForwarder) {
+    public function __construct(
+        OAuth2 $server,
+        TargetSuplaCloudRequestForwarder $suplaCloudRequestForwarder,
+        TotpMfa $totpMfa,
+        UserProvider $userProvider
+    ) {
         parent::__construct($server);
         $this->suplaCloudRequestForwarder = $suplaCloudRequestForwarder;
+        $this->totpMfa = $totpMfa;
+        $this->userProvider = $userProvider;
     }
 
     #[Route('/oauth/v2/token', name: 'fos_oauth_server_token', methods: ['GET', 'POST'])]
@@ -83,11 +97,38 @@ class BrokerTokenController extends TokenController {
         }
 
         try {
+            $parameters = $this->getOAuthParameters($request);
+            if (($parameters['grant_type'] ?? null) === 'password') {
+                try {
+                    $username = $parameters['username'] ?? null;
+                    $user = $this->userProvider->loadUserByIdentifier(is_string($username) ? $username : '');
+                } catch (AuthenticationException $e) {
+                    return parent::tokenAction($request);
+                }
+                if ($user instanceof User) {
+                    $decision = $this->totpMfa->issuePasswordGrant(
+                        $user,
+                        fn() => parent::tokenAction($request)
+                    );
+                    if ($decision['kind'] === 'mfa_required') {
+                        return new JsonResponse(['error' => OAuth2::ERROR_INVALID_GRANT], Response::HTTP_UNAUTHORIZED);
+                    }
+                    return $decision['value'];
+                }
+            }
             return parent::tokenAction($request);
         } catch (ForwardRequestToTargetCloudException $e) {
             $targetCloud = $e->getTargetCloud();
             [$resp, $status] = $this->suplaCloudRequestForwarder->issueOAuthToken($targetCloud, $request, $e->getMappedClientData());
             return new Response(is_array($resp) ? json_encode($resp) : $resp, $status);
         }
+    }
+
+    /**
+     * Keep MFA guard inputs aligned with OAuth2::grantAccessToken(): POST uses
+     * form parameters only, while GET uses query parameters only.
+     */
+    private function getOAuthParameters(Request $request): array {
+        return $request->isMethod('POST') ? $request->request->all() : $request->query->all();
     }
 }

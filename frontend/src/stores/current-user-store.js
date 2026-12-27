@@ -40,15 +40,16 @@ export const useCurrentUserStore = defineStore('currentUser', () => {
     getActivePinia()._s.forEach((store) => store.$reset());
   };
 
-  const authenticate = async (username, password) => {
-    const {body} = await api.post(
-      'webapp-auth',
-      {
-        username,
-        password,
-      },
-      {skipErrorHandler: [401, 409, 429]}
-    );
+  const authenticate = async (username, password, mfaChallenge = null, mfaCode = null) => {
+    const bodyData = {username, password};
+    if (mfaChallenge) {
+      bodyData.mfa_challenge = mfaChallenge;
+      bodyData.mfa_code = mfaCode;
+    }
+    const {body} = await api.post('webapp-auth', bodyData, {skipErrorHandler: [401, 409, 429, 202]});
+    if (body.mfa_required) {
+      return body;
+    }
     handleNewToken(body);
     clearStores();
     return await fetchUser();

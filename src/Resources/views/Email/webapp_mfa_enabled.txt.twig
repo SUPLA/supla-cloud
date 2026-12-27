@@ -1,0 +1,11 @@
+{% extends '@Supla/Email/template.txt.twig' %}
+
+{% block subject %}
+ {% trans into userLocale %}SUPLA - Two-factor authentication enabled{% endtrans %}
+{% endblock %}
+
+{% block body %}
+{% trans into userLocale %}Two-factor authentication has been enabled for your SUPLA account.{% endtrans %}
+
+{% trans into userLocale %}If you did not make this change, secure your account and contact support.{% endtrans %}
+{% endblock %}

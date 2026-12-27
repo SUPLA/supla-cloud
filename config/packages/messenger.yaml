@@ -1,5 +1,6 @@
 framework:
   messenger:
+    failure_transport: failed
     # reset services after consuming messages
     reset_on_message: true
 
@@ -8,23 +9,33 @@ framework:
 
     transports:
       # https://symfony.com/doc/current/messenger.html#transport-configuration
+      # External workers must explicitly consume `async` (messenger:consume async).
+      # Do not omit the receiver when `failed` is configured as the failure transport.
       async:
         dsn: 'doctrine://default'
         options:
           table_name: supla_email_notifications
+        retry_strategy:
+          max_retries: 5
+          delay: 1000
+          multiplier: 2
+          max_delay: 60000
+      failed:
+        dsn: 'doctrine://default?queue_name=failed'
+        options:
+          table_name: supla_email_notifications
 
     routing:
-    # Route your messages to the transports
-    # 'App\Message\YourMessage': async
+      App\Message\Emails\WebappMfaEnabledEmailNotification: async
 
 when@prod:
   framework:
     messenger:
       routing:
-        App\Message\AsyncMessage: 'async'
+        App\Message\AsyncMessage: async
 
 when@test:
   framework:
     messenger:
       routing:
-        App\Message\AsyncMessage: 'async'
+        App\Message\AsyncMessage: async

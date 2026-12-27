@@ -61,6 +61,39 @@ class TargetSuplaCloudRequestForwarderTest extends TestCase {
         );
     }
 
+    public function testBrokerRequestForwardsMfaChallengeAndCodeToTargetCloud(): void {
+        $httpClient = $this->createMock(SuplaBrokerHttpClient::class);
+        $httpClient->expects($this->once())
+            ->method('requestTrustedWithStoredToken')
+            ->willReturnCallback(function ($url, $payload, &$status) {
+                $this->assertSame('https://broker.example/api/v2.3.0/webapp-tokens', $url);
+                $this->assertSame([
+                    'username' => 'user@example.com',
+                    'password' => 'password',
+                    'mfa_challenge' => 'signed-challenge',
+                    'mfa_code' => '123456',
+                ], $payload);
+                $status = 200;
+                return ['access_token' => 'issued-after-mfa'];
+            });
+        $forwarder = new TargetSuplaCloudRequestForwarder(
+            $httpClient,
+            $this->createMock(RealClientIpResolver::class),
+            new TrustedPeerDestinationSelector()
+        );
+
+        $this->assertSame(
+            [['access_token' => 'issued-after-mfa'], 200],
+            $forwarder->issueWebappToken(
+                TargetSuplaCloud::trustedPeer('https://broker.example'),
+                'user@example.com',
+                'password',
+                'signed-challenge',
+                '123456'
+            )
+        );
+    }
+
     public function testRejectsTargetThatWasNotResolvedByTrustedPeerRegistry(): void {
         $httpClient = $this->createMock(SuplaBrokerHttpClient::class);
         $httpClient->expects($this->never())->method('requestTrusted');

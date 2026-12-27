@@ -23,6 +23,7 @@ use App\Enums\AuditedEvent;
 use App\Enums\AuthenticationFailureReason;
 use App\Model\Audit\Audit;
 use App\Model\TargetSuplaCloudRequestForwarder;
+use App\Model\UserManager;
 use App\Supla\SuplaAutodiscoverMock;
 use App\Tests\Integration\IntegrationTestCase;
 use App\Tests\Integration\TestClient;
@@ -36,6 +37,50 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
 
     const EMAIL = 'cooltester@supla.org';
     const PASSWORD = 'alamakota';
+
+    public function testWebappTokenEndpointAuditsDisabledLogin(): void {
+        $user = new User();
+        $user->setEmail(self::EMAIL);
+        $user->setPlainPassword(self::PASSWORD);
+        self::getContainer()->get(UserManager::class)->create($user);
+
+        $client = $this->createHttpsClient();
+        $client->request('POST', '/api/webapp-tokens', [
+            'username' => self::EMAIL,
+            'password' => self::PASSWORD,
+        ]);
+
+        $this->assertStatusCode(Response::HTTP_CONFLICT, $client->getResponse());
+        $entry = $this->getLatestAuditEntry();
+        $this->assertEquals(AuditedEvent::AUTHENTICATION_FAILURE(), $entry->getEvent());
+        $this->assertEquals(AuthenticationFailureReason::DISABLED, $entry->getIntParam());
+        $this->assertSame(self::EMAIL, $entry->getTextParam());
+        $this->assertNotNull($entry->getUser());
+    }
+
+    public function testWebappTokenEndpointAuditsBlockedLogin(): void {
+        $user = new User();
+        $user->setEmail(self::EMAIL);
+        $user->setPlainPassword(self::PASSWORD);
+        $userManager = self::getContainer()->get(UserManager::class);
+        $userManager->create($user);
+        $userManager->confirm($user->getToken());
+        $client = $this->createHttpsClient();
+        $this->assertFailedLoginRequest($client, self::EMAIL, 'wrong-password');
+        $this->assertFailedLoginRequest($client, self::EMAIL, 'wrong-password');
+        $this->assertFailedLoginRequest($client, self::EMAIL, 'wrong-password');
+
+        $client->request('POST', '/api/webapp-tokens', [
+            'username' => self::EMAIL,
+            'password' => self::PASSWORD,
+        ]);
+
+        $this->assertStatusCode(Response::HTTP_TOO_MANY_REQUESTS, $client->getResponse());
+        $entry = $this->getLatestAuditEntry();
+        $this->assertEquals(AuditedEvent::AUTHENTICATION_FAILURE(), $entry->getEvent());
+        $this->assertEquals(AuthenticationFailureReason::BLOCKED, $entry->getIntParam());
+        $this->assertSame(self::EMAIL, $entry->getTextParam());
+    }
 
     /** @var \App\Entity\Main\User */
     private $createdUser;
