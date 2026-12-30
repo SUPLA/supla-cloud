@@ -18,6 +18,7 @@
 namespace App\Entity\Main;
 
 use App\Enums\AuditedEvent;
+use App\Model\Audit\AuditIpAddress;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Annotation\Groups;
 
@@ -25,7 +26,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
  * @ORM\Entity(repositoryClass="App\Repository\AuditEntryRepository")
  * @ORM\Table(name="supla_audit", indexes={
  *     @ORM\Index(name="supla_audit_event_idx", columns={"event"}),
- *     @ORM\Index(name="supla_audit_ipv4_idx", columns={"ipv4"}),
+ *     @ORM\Index(name="supla_audit_ip_idx", columns={"ip"}),
  *     @ORM\Index(name="supla_audit_created_at_idx", columns={"created_at"}),
  *     @ORM\Index(name="supla_audit_int_param", columns={"int_param"})
  * })
@@ -57,10 +58,9 @@ class AuditEntry {
     private $createdAt;
 
     /**
-     * @ORM\Column(name="ipv4", type="ipaddress", nullable=true, options={"unsigned"=true})
-     * @Groups({"basic"})
+     * @ORM\Column(name="ip", type="binary", length=16, nullable=true, options={"fixed"=true})
      */
-    private $ipv4;
+    private $ip;
 
     /**
      * @ORM\Column(name="text_param", type="string", length=255, nullable=true)
@@ -74,10 +74,10 @@ class AuditEntry {
      */
     private $intParam;
 
-    public function __construct(\DateTime $createdAt, AuditedEvent $event, $user, $ipv4, $textParam, $intParam) {
+    public function __construct(\DateTime $createdAt, AuditedEvent $event, $user, $ip, $textParam, $intParam) {
         $this->event = $event->getId();
         $this->user = $user;
-        $this->ipv4 = $ipv4;
+        $this->ip = AuditIpAddress::pack($ip);
         $this->textParam = $textParam;
         $this->intParam = $intParam;
         $this->createdAt = $createdAt;
@@ -102,7 +102,12 @@ class AuditEntry {
 
     /** @return null|string */
     public function getIpv4() {
-        return $this->ipv4;
+        $ip = $this->getIp();
+        return $ip && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? $ip : null;
+    }
+
+    public function getIp(): ?string {
+        return AuditIpAddress::unpack($this->ip);
     }
 
     public function getTextParam() {

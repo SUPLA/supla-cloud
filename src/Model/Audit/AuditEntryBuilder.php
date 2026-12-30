@@ -20,7 +20,7 @@ class AuditEntryBuilder {
     private $entityManager;
     /** @var TimeProvider */
     private $timeProvider;
-    private $ipv4;
+    private $ip;
 
     public function __construct(EntityManagerInterface $entityManager, ?TimeProvider $timeProvider = null) {
         $this->entityManager = $entityManager;
@@ -38,9 +38,13 @@ class AuditEntryBuilder {
         return $this;
     }
 
-    public function setIpv4($ipv4): AuditEntryBuilder {
-        $this->ipv4 = filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ?: null;
+    public function setIp($ip): AuditEntryBuilder {
+        $this->ip = filter_var($ip, FILTER_VALIDATE_IP) ?: null;
         return $this;
+    }
+
+    public function setIpv4($ipv4): AuditEntryBuilder {
+        return $this->setIp($ipv4);
     }
 
     public function setTextParam(string $value): AuditEntryBuilder {
@@ -63,7 +67,7 @@ class AuditEntryBuilder {
             $this->timeProvider->getDateTime(),
             $this->event,
             $this->user,
-            $this->ipv4,
+            $this->ip,
             $this->textParam,
             $this->intParam
         );

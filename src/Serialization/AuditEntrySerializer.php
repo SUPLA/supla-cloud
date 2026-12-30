@@ -26,8 +26,15 @@ class AuditEntrySerializer extends AbstractSerializer {
      * @inheritdoc
      */
     protected function addExtraFields(array &$normalized, $auditEntry, array $context) {
-        if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($context)) {
-            $normalized['ipv4'] = ($normalized['ipv4'] ?? null) ? ip2long($normalized['ipv4']) : null;
+        if (ApiVersions::V3()->isRequestedEqualOrGreaterThan($context)) {
+            unset($normalized['ipv4']);
+            $normalized['ip'] = $auditEntry->getIp();
+        } else {
+            unset($normalized['ip']);
+            $normalized['ipv4'] = $auditEntry->getIpv4();
+            if (!ApiVersions::V2_4()->isRequestedEqualOrGreaterThan($context)) {
+                $normalized['ipv4'] = $normalized['ipv4'] ? ip2long($normalized['ipv4']) : null;
+            }
         }
     }
 

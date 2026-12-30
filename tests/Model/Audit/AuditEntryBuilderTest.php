@@ -91,4 +91,23 @@ class AuditEntryBuilderTest extends TestCase {
         $entry = $this->builder->setEvent(AuditedEvent::PASSWORD_RESET())->setIpv4('')->build();
         $this->assertNull($entry->getIpv4());
     }
+
+    /**
+     * @dataProvider ipAddresses
+     */
+    public function testIpAddresses($input, $expected, $expectedIpv4) {
+        $entry = $this->builder->setEvent(AuditedEvent::PASSWORD_RESET())->setIp($input)->build();
+        $this->assertSame($expected, $entry->getIp());
+        $this->assertSame($expectedIpv4, $entry->getIpv4());
+    }
+
+    public static function ipAddresses(): array {
+        return [
+            ['192.0.2.1', '192.0.2.1', '192.0.2.1'],
+            ['::ffff:192.0.2.1', '192.0.2.1', '192.0.2.1'],
+            ['2001:0DB8:0:0:0:0:0:1', '2001:db8::1', null],
+            ['invalid', null, null],
+            [null, null, null],
+        ];
+    }
 }

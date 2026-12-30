@@ -60,7 +60,7 @@ class UserLoginAttemptListener {
             ->setUser($user)
             ->buildAndFlush();
         if ($user) {
-            $this->messageBus->dispatch(new SuccessfulAuthAttemptNotification($user, $entry->getIpv4()));
+            $this->messageBus->dispatch(new SuccessfulAuthAttemptNotification($user, $entry->getIp()));
         }
     }
 
@@ -76,7 +76,7 @@ class UserLoginAttemptListener {
             'clientIp' => $this->requestStack->getCurrentRequest()->getClientIp(),
         ]);
         if ($user && $user->isEnabled() && $entry->getIntParam() != AuthenticationFailureReason::BLOCKED) {
-            $this->messageBus->dispatch(new FailedAuthAttemptNotification($user, $entry->getIpv4()));
+            $this->messageBus->dispatch(new FailedAuthAttemptNotification($user, $entry->getIp()));
         }
     }
 

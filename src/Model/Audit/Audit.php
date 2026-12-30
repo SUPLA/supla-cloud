@@ -37,7 +37,7 @@ class Audit {
     public function newEntry(AuditedEvent $event): AuditEntryBuilder {
         return (new AuditEntryBuilder($this->entityManager, $this->timeProvider))
             ->setUser($this->getCurrentUser())
-            ->setIpv4($this->clientIpResolver->getRealIp())
+            ->setIp($this->clientIpResolver->getRealIp())
             ->setEvent($event);
     }
 

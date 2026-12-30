@@ -30,7 +30,7 @@
               </span>
             </td>
             <td>{{ formatDateTime(logEntry.createdAt) }}</td>
-            <td>{{ logEntry.ipv4 }}</td>
+            <td>{{ logEntry.ip }}</td>
           </tr>
         </tbody>
       </table>
@@ -45,6 +45,7 @@
   import {faKey, faSignIn} from '@fortawesome/free-solid-svg-icons';
 
   export default {
+    compatConfig: {MODE: 3},
     components: {LoadingCover},
     data() {
       return {

@@ -4,6 +4,7 @@ namespace App\Model\Audit;
 use App\Entity\Main\AuditEntry;
 use App\Enums\AuditedEvent;
 use App\Enums\AuthenticationFailureReason;
+use App\Model\RealClientIpResolver;
 use App\Model\TimeProvider;
 use App\Repository\AuditEntryRepository;
 use Doctrine\Common\Collections\Criteria;
@@ -14,6 +15,8 @@ class FailedAuthAttemptsUserBlocker {
     private $timeProvider;
     /** @var RequestStack */
     private $requestStack;
+    /** @var RealClientIpResolver */
+    private $clientIpResolver;
     /** @var AuditEntryRepository */
     private $auditEntryRepository;
     private $enabled;
@@ -23,6 +26,7 @@ class FailedAuthAttemptsUserBlocker {
     public function __construct(
         TimeProvider $timeProvider,
         RequestStack $requestStack,
+        RealClientIpResolver $clientIpResolver,
         AuditEntryRepository $auditEntryRepository,
         bool $enabled,
         int $maxFailedAttempts,
@@ -30,6 +34,7 @@ class FailedAuthAttemptsUserBlocker {
     ) {
         $this->timeProvider = $timeProvider;
         $this->requestStack = $requestStack;
+        $this->clientIpResolver = $clientIpResolver;
         $this->auditEntryRepository = $auditEntryRepository;
         $this->enabled = $enabled;
         $this->maxFailedAttempts = $maxFailedAttempts;
@@ -58,7 +63,7 @@ class FailedAuthAttemptsUserBlocker {
             ->setMaxResults($this->maxFailedAttempts);
         $request = $this->requestStack->getCurrentRequest();
         if ($request) {
-            $criteria->andWhere(Criteria::expr()->eq('ipv4', $request->getClientIp()));
+            $criteria->andWhere(Criteria::expr()->eq('ip', AuditIpAddress::pack($this->clientIpResolver->getRealIp())));
         }
         $authEntries = $this->auditEntryRepository->matching($criteria)->toArray();
         if (count($authEntries) === $this->maxFailedAttempts) {
