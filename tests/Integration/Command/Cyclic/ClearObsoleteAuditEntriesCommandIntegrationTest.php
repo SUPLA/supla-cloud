@@ -51,14 +51,14 @@ class ClearObsoleteAuditEntriesCommandIntegrationTest extends IntegrationTestCas
         $this->assertCount(2, $this->auditEntryRepository->findAll());
     }
 
-    public function testNotDeletingAllAfterMonthButDeletesDirectLinkExecution() {
-        TestTimeProvider::setTime('+1 month');
+    public function testNotDeletingAllAfterEightDaysButDeletesDirectLinkExecution() {
+        TestTimeProvider::setTime('+8 days');
         $this->executeCommand('supla:clean:audit-entries');
         $this->assertCount(1, $this->auditEntryRepository->findAll());
     }
 
-    public function testDeletingAfter3Months() {
-        TestTimeProvider::setTime('+3 months');
+    public function testDeletingAfter361Days() {
+        TestTimeProvider::setTime('+361 days');
         $this->executeCommand('supla:clean:audit-entries');
         $this->assertCount(0, $this->auditEntryRepository->findAll());
     }

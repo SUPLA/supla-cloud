@@ -69,7 +69,7 @@ class Configuration implements ConfigurationInterface {
                 ->arrayNode('maintenance')->children()
                     ->integerNode('delete_non_confirmed_users_older_than_hours')->defaultValue(24)
                         ->info('How many hours should be allowed to activate an account.')->end()
-                    ->integerNode('delete_audit_entries_older_than_days')->defaultValue(60)
+                    ->integerNode('delete_audit_entries_older_than_days')->defaultValue(360)
                         ->info('How many days should the audit entries be kept in the database.')->end()
                     ->arrayNode('delete_audit_entries_older_than_days_custom')
                         ->info('Custom rules for keeping the audit entires.')->example('DIRECT_LINK_EXECUTION: 2')

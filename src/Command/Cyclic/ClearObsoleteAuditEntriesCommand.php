@@ -20,6 +20,7 @@ namespace App\Command\Cyclic;
 use App\Enums\AuditedEvent;
 use App\Model\TimeProvider;
 use App\Repository\AuditEntryRepository;
+use Assert\Assertion;
 use DateInterval;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -38,19 +39,26 @@ class ClearObsoleteAuditEntriesCommand extends AbstractCyclicCommand {
         AuditEntryRepository $auditEntryRepository,
         TimeProvider $timeProvider,
         int $deleteOlderThanDays,
-        array $deleteOlderThanDaysCustom
+        array $deleteOlderThanDaysCustom,
+        array $environmentRetentionByEvent = []
     ) {
         parent::__construct();
         $this->auditEntryRepository = $auditEntryRepository;
         $this->timeProvider = $timeProvider;
         $this->deleteOlderThanDays = $deleteOlderThanDays;
-        $this->deleteOlderThanDaysCustom = $deleteOlderThanDaysCustom;
+        foreach ($environmentRetentionByEvent as $event => $days) {
+            Assertion::string($event, 'Audit retention event names must be strings.');
+            Assertion::integer($days, 'Audit retention days must be integers.');
+            Assertion::greaterOrEqualThan($days, 0, 'Audit retention days must be non-negative.');
+        }
+        Assertion::greaterOrEqualThan($deleteOlderThanDays, 0, 'Audit retention days must be non-negative.');
+        $this->deleteOlderThanDaysCustom = array_replace($deleteOlderThanDaysCustom, $environmentRetentionByEvent);
     }
 
     protected function configure() {
         $this
             ->setName('supla:clean:audit-entries')
-            ->setDescription('Clear audit entries older than 60 days.');
+            ->setDescription('Clear audit entries according to the configured retention periods.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output) {
