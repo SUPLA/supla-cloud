@@ -22,9 +22,11 @@ class CheckDbConnectionCommand extends Command {
         $this->getApplication()->setCatchExceptions(true);
         $dbConnectionRetries = 10;
         $createDbCommand = new StringInput('doctrine:database:create --if-not-exists --no-interaction');
+        $previousConnectionSucceeded = false;
         do {
             $connectionStatus = $this->getApplication()->run($createDbCommand, $dbConnectionRetries ? new NullOutput() : $output);
             if ($connectionStatus !== 0) {
+                $previousConnectionSucceeded = false;
                 if ($dbConnectionRetries <= 0) {
                     throw new RuntimeException('Could not connect to to the database.');
                 } else {
@@ -32,8 +34,13 @@ class CheckDbConnectionCommand extends Command {
                     --$dbConnectionRetries;
                     sleep(15 - $dbConnectionRetries);
                 }
+            } elseif (!$previousConnectionSucceeded) {
+                $previousConnectionSucceeded = true;
+                sleep(5);
+            } else {
+                break;
             }
-        } while ($connectionStatus !== 0);
+        } while (true);
         $output->writeln("Database connection has been established.");
         return 0;
     }
