@@ -18,12 +18,14 @@
 namespace App\Auth;
 
 use App\Entity\Main\User;
+use App\Enums\AuthenticationFailureReason;
 use App\Model\Audit\FailedAuthAttemptsUserBlocker;
 use App\Repository\UserRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\EntityUserProvider;
 use Symfony\Component\Security\Core\Exception\DisabledException;
 use Symfony\Component\Security\Core\Exception\LockedException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 class UserProvider extends EntityUserProvider {
@@ -50,8 +52,15 @@ class UserProvider extends EntityUserProvider {
             }
             return $user;
         }
-        if ($this->failedAuthAttemptsUserBlocker->isAuthenticationFailureLimitExceeded($identifier)) {
-            throw new LockedException();
+        switch ($this->failedAuthAttemptsUserBlocker->authenticationFailureReason($identifier)) {
+            case AuthenticationFailureReason::BLOCKED:
+                throw new LockedException();
+            case AuthenticationFailureReason::NOT_EXISTS:
+                $exception = new UserNotFoundException();
+                $exception->setUserIdentifier($identifier);
+                throw $exception;
+            case AuthenticationFailureReason::DISABLED:
+                throw new DisabledException();
         }
         $user = parent::loadUserByIdentifier($identifier);
         if (!$user->isEnabled()) {

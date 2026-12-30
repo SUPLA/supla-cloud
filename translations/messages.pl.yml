@@ -598,6 +598,7 @@ ID: ID
 INACTIVE: NIEAKTYWNA
 IP: IP
 IP Address: Adres IP
+'IP: %ip%': 'Adres IP: %ip%'
 Icon: Ikona
 Identifier of a channel to copy state from (e.g. {example}): Identyfikator kanału do skopiowania stanu (np. {example})
 Identify device: Identyfikuj urządzenie
@@ -1018,6 +1019,7 @@ SUPLA Server was unable to execute the action.: Błąd przy wykonaniu akcji w SU
 SUPLA Server was unable to execute the scene.: SUPLA Server nie był w stanie wykonać sceny.
 SUPLA Server was unable to query for the scene state.: SUPLA Server nie mógł odczytać stanu sceny.
 SUPLA is available from anywhere at any time, so do not worry, if you forget to turn the lights off next time: SUPLA jest dostępna zawsze i wszędzie, więc nie martw się kiedy następnym razem zapomnisz wyłączyć światło
+SUPLA – %cloudHost% successful login: SUPLA - udane logowanie na %cloudHost%
 SUPLA – %cloudHost% unsuccessful login attempt notification: SUPLA – Powiadomienie o nieudanym logowaniu do %cloudHost%
 SUPLA – new client app has been added to your account: SUPLA – zarejestrowano nową aplikację kliencką
 SUPLA – new device has been added to your account: SUPLA - nowe urządzenie zostało dodane do Twojego konta
@@ -1125,6 +1127,7 @@ Subfunction: Podfunkcja
 Subject type: Typ podmiotu
 Success: Sukces
 Successful: Udane
+Successful login: Udane logowanie
 Summary for selected time range: Podsumowanie dla wybranego zakresu
 Sundays: Niedziele
 Switch cycle count: Przełączenia
@@ -1186,6 +1189,7 @@ The latest execution: Ostatnie wykonanie
 The light will not turn on if you adjust the color only.: Światło nie włączy się, jeśli zmienisz tylko kolor.
 The link result is presented as a website response, because you (or your browser) asked for HTML output.: Rezultat wykonania jest zaprezentowany jako strona internetowa, ponieważ Ty (lub Twoja przeglądarka) poprosiła o odpowiedź w formacie HTML.
 The linked entry is not in this Resource access list. It may have been removed or may be outside the current device scope.: Powiązanego wpisu nie ma na tej liście dostępu do zasobów. Mógł zostać usunięty lub dotyczyć innego urządzenia.
+The login was detected at %datetime%.: 'Czas logowania: %datetime%.'
 The master termostat you chose already has a master.: Wybrany przez ciebie termostat nadrzędny ma już inny termostat nadrzędny
 The measurement history has been deleted.: Historia pomiarów została usunięta.
 The new password will replace the existing one. Some of the current integrations may not work anymore. Proceed?: Nowe hasło zastąpi to, którego używasz obecnie. Niektóre integracje mogą przestać działać po jego zmianie. Kontynuować?
@@ -1558,6 +1562,7 @@ Your account has been deleted. We hope you will come back to us soon.: Konto zos
 Your account has been locked.: Twoje konto zostało zablokowane.
 Your account has not been confirmed yet.: Twoje konto nie zostało jeszcze potwierdzone.
 Your account limits: Twoje limity
+Your account was successfully logged in to SUPLA Cloud (%cloudHost%).: Twoje konto zostało pomyślnie zalogowane do SUPLA Cloud (%cloudHost%).
 Your channel groups are allowed to have a maximum of {max} channels.: Twoje grupy kanałów mogą mieć maksymalnie {max} kanałów.
 Your chart is being drawn...: Twój wykres jest rysowany...
 Your data are being collected. Please be patient.: Gromadzimy Twoje dane, cierpliwości.

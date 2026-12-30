@@ -33,6 +33,9 @@ const DESCRIPTIONS = {
   SUPLA_API_RATE_LIMIT_USER_DEFAULT_LIMIT: 'Default per-user limit for API requests (if used). Use format `requests/seconds`.',
   SUPLA_BRUTE_FORCE_AUTH_PREVENTION_ENABLED:
     'Whether to enable brute force prevention for authentication (blocking user for some time after unsuccessful login attempts). Use `true` or `false`.',
+  SUPLA_AUDIT_RETENTION_DAYS: 'Default number of days to retain audit entries.',
+  SUPLA_AUDIT_RETENTION_DAYS_BY_EVENT:
+    'JSON object mapping audit event names to retention days, overriding configured per-event rules. Example: `{"DIRECT_LINK_EXECUTION": 7, "AUTHENTICATION_FAILURE": 30}`.',
   SUPLA_MQTT_BROKER_ENABLED: 'Whether to enable MQTT broker. Use `true` or `false`.',
   SUPLA_MQTT_BROKER_HOST: 'MQTT broker host.',
   SUPLA_MQTT_BROKER_PORT: 'MQTT broker port.',

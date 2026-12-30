@@ -19,8 +19,11 @@ namespace App\Command\Cyclic;
 
 use App\Entity\Main\ClientApp;
 use App\Entity\Main\IODevice;
+use App\Entity\Main\User;
+use App\Message\Common\FailedAuthAttemptNotification;
 use App\Message\Common\NewClientAppNotification;
 use App\Message\Common\NewIoDeviceNotification;
+use App\Message\Common\SuccessfulAuthAttemptNotification;
 use App\Message\EmailFromTemplateAsync;
 use App\Message\UserOptOutNotifications;
 use Assert\Assertion;
@@ -51,7 +54,10 @@ class SendSuplaServerMessagesCommand extends AbstractCyclicCommand {
 
     protected function execute(InputInterface $input, OutputInterface $output) {
         $messagesQuery = $this->entityManager->getConnection()
-            ->executeQuery('SELECT id, body, available_at FROM supla_email_notifications WHERE queue_name = "supla-server" LIMIT 100');
+            ->executeQuery(
+                'SELECT id, body, available_at, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds ' .
+                'FROM supla_email_notifications WHERE queue_name = "supla-server" LIMIT 100'
+            );
         while ($suplaServerMessage = $messagesQuery->fetchAssociative()) {
             $decodedBody = json_decode($suplaServerMessage['body'], true);
             $type = $decodedBody['type'] ?? 'email';
@@ -64,8 +70,10 @@ class SendSuplaServerMessagesCommand extends AbstractCyclicCommand {
                 $this->logger->warning('No template or user id in the message!', $suplaServerMessage);
             } elseif ($type === 'email') {
                 try {
-                    $message = $this->getMessage($template, $data, $userId);
-                    $this->messageBus->dispatch($message);
+                    $message = $this->getMessage($template, $data, $userId, max(0, (int) $suplaServerMessage['age_seconds']));
+                    if ($message) {
+                        $this->messageBus->dispatch($message);
+                    }
                 } catch (\Throwable $e) {
                     $output->writeln('<error>Invalid message data.</error>');
                     $output->writeln($suplaServerMessage['body']);
@@ -84,8 +92,21 @@ class SendSuplaServerMessagesCommand extends AbstractCyclicCommand {
         return 0;
     }
 
-    private function getMessage(string $template, array $data, int $userId) {
+    private function getMessage(string $template, array $data, int $userId, int $ageSeconds) {
         switch ($template) {
+            case UserOptOutNotifications::FAILED_AUTH_ATTEMPT:
+            case UserOptOutNotifications::SUCCESSFUL_AUTH_ATTEMPT:
+                $user = $this->entityManager->find(User::class, $userId);
+                if (!$user || !$user->isEnabled() || $ageSeconds >= 3600) {
+                    return null;
+                }
+                $ip = $data['ip'] ?? null;
+                if ($ip !== null) {
+                    Assertion::string($ip);
+                }
+                return $template === UserOptOutNotifications::FAILED_AUTH_ATTEMPT
+                    ? new FailedAuthAttemptNotification($user, $ip, 3600 - $ageSeconds)
+                    : new SuccessfulAuthAttemptNotification($user, $ip, 3600 - $ageSeconds);
             case UserOptOutNotifications::NEW_IO_DEVICE:
                 $ioDevice = $this->entityManager->find(IODevice::class, $data['ioDeviceId'] ?? 0);
                 Assertion::notNull($ioDevice);

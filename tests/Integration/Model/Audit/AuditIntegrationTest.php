@@ -20,7 +20,9 @@ namespace App\Tests\Integration\Model\Audit;
 use App\Entity\Main\AuditEntry;
 use App\Enums\AuditedEvent;
 use App\Model\Audit\Audit;
+use App\Model\Audit\AuditIpAddress;
 use App\Tests\Integration\IntegrationTestCase;
+use Doctrine\Common\Collections\Criteria;
 
 class AuditIntegrationTest extends IntegrationTestCase {
     /** @var Audit */
@@ -39,5 +41,32 @@ class AuditIntegrationTest extends IntegrationTestCase {
         $entry = current($entries);
         $this->assertEquals(AuditedEvent::AUTHENTICATION_SUCCESS(), $entry->getEvent());
         $this->assertEquals('aaa', $entry->getTextParam());
+    }
+
+    public function testSavingAndFindingIpv6() {
+        $this->audit->newEntry(AuditedEvent::AUTHENTICATION_FAILURE())
+            ->setIp('2001:0db8:0:0:0:0:0:1')
+            ->buildAndFlush();
+        $this->getEntityManager()->clear();
+        $criteria = Criteria::create()->where(Criteria::expr()->eq('ip', AuditIpAddress::pack('2001:db8::1')));
+        $entries = $this->audit->getRepository()->matching($criteria)->toArray();
+        $this->assertCount(1, $entries);
+        $this->assertSame('2001:db8::1', current($entries)->getIp());
+    }
+
+    public function testSavingAndFindingIpv4() {
+        $this->audit->newEntry(AuditedEvent::AUTHENTICATION_FAILURE())
+            ->setIp('192.0.2.1')
+            ->buildAndFlush();
+        $this->assertSame(
+            '00000000000000000000FFFFC0000201',
+            $this->getEntityManager()->getConnection()->fetchOne('SELECT HEX(ip) FROM supla_audit')
+        );
+        $this->getEntityManager()->clear();
+        $criteria = Criteria::create()->where(Criteria::expr()->eq('ip', AuditIpAddress::pack('::ffff:192.0.2.1')));
+        $entries = $this->audit->getRepository()->matching($criteria)->toArray();
+        $this->assertCount(1, $entries);
+        $this->assertSame('192.0.2.1', current($entries)->getIp());
+        $this->assertSame('192.0.2.1', current($entries)->getIpv4());
     }
 }

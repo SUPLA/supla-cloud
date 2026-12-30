@@ -16,7 +16,7 @@
         <div class="text-muted small">
           {{ formatDateTime(entry.createdAt) }}
           {{ $t('from IP') }}
-          {{ entry.ipv4 }}
+          {{ entry.ip }}
         </div>
       </div>
     </div>
@@ -42,6 +42,7 @@
   import {toRef} from 'vue';
 
   export default {
+    compatConfig: {MODE: 3},
     components: {EmptyListPlaceholder, LoadingCover},
     props: ['directLink'],
     data() {

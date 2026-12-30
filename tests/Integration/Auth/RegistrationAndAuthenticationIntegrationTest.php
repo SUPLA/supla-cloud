@@ -437,6 +437,18 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
         $this->assertEquals($this->createdUser->getId(), $entry->getUser()->getId());
     }
 
+    public function testSendsSuccessfulAuthenticationNotification() {
+        $this->testConfirmingWithGoodToken();
+        $client = $this->createHttpsClient();
+        $this->assertSuccessfulLoginRequest($client);
+        $this->executeCommand('supla:cyclic:send-server-messages', $client);
+        $this->flushMessagesQueue($client);
+        $messages = TestMailerTransport::getMessages();
+        $message = end($messages);
+        $this->assertStringContainsString('successful login', $message->getSubject());
+        $this->assertStringContainsString('1.2.3.4', $message->getHtmlBody());
+    }
+
     public function testCannotLoginWithInvalidPassword() {
         $this->testConfirmingWithGoodToken();
         $client = $this->createHttpsClient();
@@ -447,6 +459,7 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
         $this->assertNotNull($entry->getUser());
         $this->assertEquals($this->createdUser->getId(), $entry->getUser()->getId());
         $this->assertEquals(AuthenticationFailureReason::BAD_CREDENTIALS, $entry->getIntParam());
+        $this->executeCommand('supla:cyclic:send-server-messages', $client);
         $this->flushMessagesQueue($client);
     }
 
@@ -643,13 +656,14 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
     }
 
     public function testAccountIsUnlockedAfterTimePasses() {
-        TestTimeProvider::setTime('-25 minutes');
         $this->testConfirmingWithGoodToken();
         $client = $this->createHttpsClient();
         $this->assertFailedLoginRequest($client);
         $this->assertFailedLoginRequest($client);
         $this->assertFailedLoginRequest($client);
-        TestTimeProvider::reset();
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE supla_audit SET created_at = DATE_SUB(created_at, INTERVAL 25 MINUTE) WHERE event = 2'
+        );
         $this->assertSuccessfulLoginRequest($client);
     }
 

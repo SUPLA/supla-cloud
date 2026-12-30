@@ -29,6 +29,8 @@ parameters:
 
   env(SUPLA_BRUTE_FORCE_AUTH_PREVENTION_ENABLED): 'true'
   env(SUPLA_STATE_WEBHOOKS_ONLY_FOR_PUBLIC_APPS): 'false'
+  env(SUPLA_AUDIT_RETENTION_DAYS): '360'
+  env(SUPLA_AUDIT_RETENTION_DAYS_BY_EVENT): '{}'
 
   env(SUPLA_MQTT_BROKER_ENABLED): 'false'
   env(SUPLA_MQTT_BROKER_TLS): 'true'
@@ -65,9 +67,9 @@ supla:
       manual: 86400 # 24 hours
   maintenance:
     delete_non_confirmed_users_older_than_hours: 24
-    delete_audit_entries_older_than_days: 60
+    delete_audit_entries_older_than_days: '%env(int:SUPLA_AUDIT_RETENTION_DAYS)%'
     delete_audit_entries_older_than_days_custom:
-      DIRECT_LINK_EXECUTION: 2
+      DIRECT_LINK_EXECUTION: 7
   measurement_logs_retention:
     em_voltage_aberrations: '%env(int:SUPLA_MEASUREMENT_LOGS_RETENTION_DAYS_EM_VOLTAGE_ABERRATIONS)%'
     em_voltage: '%env(int:SUPLA_MEASUREMENT_LOGS_RETENTION_DAYS_EM_VOLTAGE)%'

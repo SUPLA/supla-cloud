@@ -61,6 +61,7 @@ services:
   App\Command\Cyclic\ClearObsoleteAuditEntriesCommand:
     $deleteOlderThanDays: '%supla.maintenance.delete_audit_entries_older_than_days%'
     $deleteOlderThanDaysCustom: '%supla.maintenance.delete_audit_entries_older_than_days_custom%'
+    $environmentRetentionByEvent: '%env(json:SUPLA_AUDIT_RETENTION_DAYS_BY_EVENT)%'
   App\Command\Initialization\InitializeCommand:
     - !tagged supla.initialization_command
   App\Command\Initialization\ConfigurationValidator:
