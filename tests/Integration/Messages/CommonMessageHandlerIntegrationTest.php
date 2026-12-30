@@ -83,6 +83,9 @@ class CommonMessageHandlerIntegrationTest extends IntegrationTestCase {
     }
 
     public function testDoesNotSendFailedAuthAttemptToPushIfNoRecipients() {
+        $this->user->setPreference(UserPreferences::ACCOUNT_PUSH_NOTIFICATIONS_ACCESS_IDS_IDS, []);
+        $this->user = $this->persist($this->user);
+        $this->assertSame([], $this->user->getPreference(UserPreferences::ACCOUNT_PUSH_NOTIFICATIONS_ACCESS_IDS_IDS, []));
         $handler = $this->handler;
         $handler(new FailedAuthAttemptNotification($this->user, '1.2.3.4'));
         $this->flushMessagesQueue();
