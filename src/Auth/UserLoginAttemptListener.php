@@ -17,66 +17,52 @@
 
 namespace App\Auth;
 
-use App\Enums\AuditedEvent;
 use App\Enums\AuthenticationFailureReason;
-use App\Message\Common\FailedAuthAttemptNotification;
-use App\Message\Common\SuccessfulAuthAttemptNotification;
-use App\Model\Audit\AuditAware;
-use App\Repository\UserRepository;
+use App\Model\RealClientIpResolver;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Event\AuthenticationFailureEvent;
 use Symfony\Component\Security\Http\Event\InteractiveLoginEvent;
 
 class UserLoginAttemptListener {
-    use AuditAware;
-
-    /** @var UserRepository */
-    private $userRepository;
     /** @var LoggerInterface */
     private $logger;
     /** @var RequestStack */
     private $requestStack;
-    /** @var MessageBusInterface */
-    private $messageBus;
-
     public function __construct(
-        UserRepository $userRepository,
-        MessageBusInterface $messageBus,
+        private readonly EntityManagerInterface $entityManager,
+        private readonly RealClientIpResolver $clientIpResolver,
         LoggerInterface $logger,
         RequestStack $requestStack
     ) {
-        $this->userRepository = $userRepository;
-        $this->messageBus = $messageBus;
         $this->logger = $logger;
         $this->requestStack = $requestStack;
     }
 
     public function onAuthenticationSuccess(string $username) {
-        $user = $this->userRepository->findOneByEmail($username);
-        $entry = $this->auditEntry(AuditedEvent::AUTHENTICATION_SUCCESS())
-            ->setTextParam($username)
-            ->setUser($user)
-            ->buildAndFlush();
-        if ($user) {
-            $this->messageBus->dispatch(new SuccessfulAuthAttemptNotification($user, $entry->getIp()));
-        }
+        $this->recordAttempt('CALL supla_authentication_success(?, ?)', [$username, $this->clientIpResolver->getRealIp()]);
     }
 
     public function onAuthenticationFailure(string $username, AuthenticationFailureReason $reason) {
-        $user = $this->userRepository->findOneByEmail($username);
-        $entry = $this->auditEntry(AuditedEvent::AUTHENTICATION_FAILURE())
-            ->setTextParam($username)
-            ->setIntParam($reason->getValue())
-            ->setUser($user)
-            ->buildAndFlush();
+        $this->recordAttempt('CALL supla_authentication_failure(?, ?, ?)', [
+            $username, $this->clientIpResolver->getRealIp(), $reason->getValue(),
+        ]);
         $this->logger->debug('Invalid user auth', [
             // Do not log bearer/broker tokens, cookies, or request credentials.
-            'clientIp' => $this->requestStack->getCurrentRequest()->getClientIp(),
+            'clientIp' => $this->requestStack->getCurrentRequest()?->getClientIp(),
         ]);
-        if ($user && $user->isEnabled() && $entry->getIntParam() != AuthenticationFailureReason::BLOCKED) {
-            $this->messageBus->dispatch(new FailedAuthAttemptNotification($user, $entry->getIp()));
+    }
+
+    private function recordAttempt(string $sql, array $parameters): void {
+        $connection = $this->entityManager->getConnection();
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement($sql, $parameters);
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
         }
     }
 

@@ -63,10 +63,7 @@ class SendSuplaServerMessagesCommandIntegrationTest extends IntegrationTestCase 
 
     /** @dataProvider authenticationResults */
     public function testAuthenticationNotificationFromProcedure(int $success, string $subject) {
-        $this->getEntityManager()->getConnection()->executeStatement(
-            'CALL supla_notify_auth_attempt(?, ?, ?)',
-            [$this->user->getId(), '12.23.34.45', $success]
-        );
+        $this->recordAuthentication($success);
         $this->executeCommand('supla:cyclic:send-server-messages');
         $this->flushMessagesQueue();
         $this->assertCount(1, TestMailerTransport::getMessages());
@@ -84,10 +81,7 @@ class SendSuplaServerMessagesCommandIntegrationTest extends IntegrationTestCase 
         $this->user = $this->freshEntity($this->user);
         $this->user->setPreference(UserPreferences::ACCOUNT_PUSH_NOTIFICATIONS_ACCESS_IDS_IDS, [$this->user->getAccessIDS()[0]->getId()]);
         $this->persist($this->user);
-        $this->getEntityManager()->getConnection()->executeStatement(
-            'CALL supla_notify_auth_attempt(?, ?, ?)',
-            [$this->user->getId(), '12.23.34.45', $success]
-        );
+        $this->recordAuthentication($success);
         $this->executeCommand('supla:cyclic:send-server-messages');
         $this->flushMessagesQueue();
         $pushes = array_filter(SuplaServerMock::$executedCommands, fn(string $cmd) => str_starts_with($cmd, 'SEND-PUSH:'));
@@ -96,11 +90,20 @@ class SendSuplaServerMessagesCommandIntegrationTest extends IntegrationTestCase 
 
     public function testExpiredAuthenticationNotificationFromServerIsDiscarded() {
         $connection = $this->getEntityManager()->getConnection();
-        $connection->executeStatement('CALL supla_notify_auth_attempt(?, ?, ?)', [$this->user->getId(), '12.23.34.45', 1]);
+        $this->recordAuthentication(1);
         $connection->executeStatement("UPDATE supla_email_notifications SET created_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE queue_name = 'supla-server'");
         $this->executeCommand('supla:cyclic:send-server-messages');
         $this->flushMessagesQueue();
         $this->assertCount(0, TestMailerTransport::getMessages());
+    }
+
+    private function recordAuthentication(int $success): void {
+        $connection = $this->getEntityManager()->getConnection();
+        if ($success) {
+            $connection->executeStatement('CALL supla_authentication_success(?, ?)', [$this->user->getEmail(), '12.23.34.45']);
+        } else {
+            $connection->executeStatement('CALL supla_authentication_failure(?, ?, ?)', [$this->user->getEmail(), '12.23.34.45', 2]);
+        }
     }
 
     public function testNewIoDeviceNotification() {
