@@ -96,7 +96,7 @@ class OAuthAuthorizationController {
 
         try {
             if (!$this->autodiscover->userExists($data['username'])) {
-                return $this->error('unknown_target', Response::HTTP_NOT_FOUND);
+                return $this->error('invalid_credentials', Response::HTTP_UNAUTHORIZED);
             }
             $target = $this->autodiscover->getAuthServerForUser($data['username']);
             if ($target->isLocal()) {

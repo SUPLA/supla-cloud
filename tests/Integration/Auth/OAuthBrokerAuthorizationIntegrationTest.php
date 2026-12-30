@@ -356,25 +356,33 @@ class OAuthBrokerAuthorizationIntegrationTest extends IntegrationTestCase {
         $this->assertSame('account_r channels_rw channels_r', $authorization->getScope());
     }
 
-    public function testDoesNotForwardAuthorizationForUnknownTargetOrClientMapping() {
+    public function testUnknownUserReturnsSameErrorAsWrongPasswordWithoutForwarding() {
+        $oauthClient = $this->clientManager->createClient();
+        $oauthClient->setRedirectUris(['https://cool.app/callback']);
+        $oauthClient->setAllowedGrantTypes([OAuth2::GRANT_TYPE_AUTH_CODE, OAuth2::GRANT_TYPE_REFRESH_TOKEN]);
+        $this->clientManager->updateClient($oauthClient);
         $forwarded = false;
         TargetSuplaCloudRequestForwarder::$requestExecutor = function () use (&$forwarded) {
             $forwarded = true;
             return [[], Response::HTTP_OK];
         };
         $client = $this->createHttpsClient();
-        $client->request('POST', '/api/oauth/authorize', [
-            'client_id' => '1_public',
+        $request = [
+            'client_id' => $oauthClient->getPublicId(),
             'redirect_uri' => 'https://cool.app/callback',
             'response_type' => 'code',
             'scope' => 'account_r',
             'decision' => 'approve',
-            'username' => 'not-registered@supla.org',
             'password' => 'fresh-password',
-        ]);
-        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-        $result = json_decode($client->getResponse()->getContent(), true);
-        $this->assertSame('unknown_target', $result['errorCode']);
+        ];
+        $client->request('POST', '/api/oauth/authorize', $request + ['username' => 'not-registered@supla.org']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $unknownUserResponse = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame(['outcome' => 'error', 'errorCode' => 'invalid_credentials'], $unknownUserResponse);
+
+        $client->request('POST', '/api/oauth/authorize', $request + ['username' => $this->user->getUsername()]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $this->assertSame($unknownUserResponse, json_decode($client->getResponse()->getContent(), true));
         $this->assertFalse($forwarded);
     }
 
