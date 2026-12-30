@@ -1,0 +1,10 @@
+{% extends '@Supla/PushMessage/template.twig' %}
+
+{% block title %}
+    {% trans into userLocale %} Successful login {% endtrans %}
+{% endblock %}
+
+{% block body %}
+    {% trans with {'%cloudHost%': cloudHost()} into userLocale %} Your account was successfully logged in to SUPLA-CLOUD (%cloudHost%). {% endtrans %}
+    {% if ip %} {% trans with {'%ip%': ip} into userLocale %} The IP used for login is: %ip% {% endtrans %} {% endif %}
+{% endblock %}

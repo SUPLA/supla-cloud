@@ -20,6 +20,7 @@ namespace App\Tests\Integration\Messages;
 use App\Entity\Main\User;
 use App\Enums\UserPreferences;
 use App\Message\Common\FailedAuthAttemptNotification;
+use App\Message\Common\SuccessfulAuthAttemptNotification;
 use App\Message\CommonMessageHandler;
 use App\Message\UserOptOutNotifications;
 use App\Supla\SuplaServerMock;
@@ -40,6 +41,7 @@ class CommonMessageHandlerIntegrationTest extends IntegrationTestCase {
 
     /** @before */
     public function initServices() {
+        SuplaServerMock::$executedCommands = [];
         $this->handler = self::$container->get(CommonMessageHandler::class);
     }
 
@@ -53,6 +55,31 @@ class CommonMessageHandlerIntegrationTest extends IntegrationTestCase {
         $this->assertStringContainsString('<a href="mailto:security', $message->getHtmlBody());
         $this->assertStringContainsString('The incident was detected at ' . date('n/j/y'), $message->getHtmlBody());
         $this->assertStringContainsString('account?optOutNotification=failed_auth_attempt', $message->getHtmlBody());
+    }
+
+    public function testSuccessfulAuthAttemptEmailAndPush() {
+        $this->user = $this->freshEntity($this->user);
+        $this->user->setPreference(UserPreferences::ACCOUNT_PUSH_NOTIFICATIONS_ACCESS_IDS_IDS, [$this->user->getAccessIDS()[0]->getId()]);
+        $this->persist($this->user);
+        $handler = $this->handler;
+        $handler(new SuccessfulAuthAttemptNotification($this->user, '1.2.3.4'));
+        $this->flushMessagesQueue();
+        $this->assertCount(1, TestMailerTransport::getMessages());
+        $this->assertStringContainsString('1.2.3.4', TestMailerTransport::getMessages()[0]->getHtmlBody());
+        $this->assertStringContainsString('1.2.3.4', $this->getSentPushNotifications()[0]['body']);
+    }
+
+    public function testSuccessfulAuthAttemptOptOut() {
+        $this->user = $this->freshEntity($this->user);
+        $this->user->setPreference(UserPreferences::ACCOUNT_PUSH_NOTIFICATIONS_ACCESS_IDS_IDS, [$this->user->getAccessIDS()[0]->getId()]);
+        $this->user->setPreference(UserPreferences::OPT_OUT_NOTIFICATIONS_EMAIL, [UserOptOutNotifications::SUCCESSFUL_AUTH_ATTEMPT]);
+        $this->user->setPreference(UserPreferences::OPT_OUT_NOTIFICATIONS_PUSH, [UserOptOutNotifications::SUCCESSFUL_AUTH_ATTEMPT]);
+        $this->persist($this->user);
+        $handler = $this->handler;
+        $handler(new SuccessfulAuthAttemptNotification($this->user, '1.2.3.4'));
+        $this->flushMessagesQueue();
+        $this->assertCount(0, TestMailerTransport::getMessages());
+        $this->assertCount(0, $this->getSentPushNotifications());
     }
 
     public function testDoesNotSendFailedAuthAttemptToPushIfNoRecipients() {

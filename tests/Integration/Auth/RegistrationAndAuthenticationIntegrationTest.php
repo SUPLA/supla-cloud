@@ -413,6 +413,17 @@ class RegistrationAndAuthenticationIntegrationTest extends IntegrationTestCase {
         $this->assertEquals($this->createdUser->getId(), $entry->getUser()->getId());
     }
 
+    public function testSendsSuccessfulAuthenticationNotification() {
+        $this->testConfirmingWithGoodToken();
+        $client = $this->createHttpsClient();
+        $this->assertSuccessfulLoginRequest($client);
+        $this->flushMessagesQueue($client);
+        $messages = TestMailerTransport::getMessages();
+        $message = end($messages);
+        $this->assertStringContainsString('successful login', $message->getSubject());
+        $this->assertStringContainsString('1.2.3.4', $message->getHtmlBody());
+    }
+
     public function testCannotLoginWithInvalidPassword() {
         $this->testConfirmingWithGoodToken();
         $client = $this->createHttpsClient();

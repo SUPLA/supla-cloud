@@ -38,7 +38,7 @@
 
       <div class="form-group">
         <label>{{ $t('Recipients for push notifications') }}</label>
-        <AccessIdsDropdown v-model="accessIds" />
+        <AccessIdsDropdown :value="accessIds" @input="accessIds = $event" />
       </div>
 
       <button class="hidden" type="submit"></button>
@@ -55,12 +55,17 @@
   import {useFrontendConfigStore} from '@/stores/frontend-config-store.js';
 
   export default {
+    compatConfig: {MODE: 3},
     components: {ModalConfirm, AccessIdsDropdown},
     props: ['user'],
     data() {
       return {
         loading: false,
         possibleNotifications: [
+          {
+            id: 'successful_auth_attempt',
+            label: 'Successful login', // i18n
+          },
           {
             id: 'failed_auth_attempt',
             label: 'Unsuccessful login attempt', // i18n
@@ -92,8 +97,8 @@
       this.possibleNotifications.forEach(({id}) => {
         const issetEmail = this.user.preferences?.optOutNotifications?.includes(id);
         const issetPush = this.user.preferences?.optOutNotificationsPush?.includes(id);
-        this.$set(this.selectedNotificationsEmail, id, !issetEmail);
-        this.$set(this.selectedNotificationsPush, id, !issetPush);
+        this.selectedNotificationsEmail[id] = !issetEmail;
+        this.selectedNotificationsPush[id] = !issetPush;
       });
       this.user.preferences?.accountPushNotificationsAccessIdsIds?.forEach((id) => this.accessIds.push({id}));
     },

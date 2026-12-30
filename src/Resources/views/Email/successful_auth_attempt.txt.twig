@@ -1,0 +1,15 @@
+{% extends '@Supla/Email/template.txt.twig' %}
+
+{% block subject %}
+    {% trans with {'%cloudHost%': cloudHost()} into userLocale %} SUPLA – %cloudHost% successful login notification {% endtrans %}
+{% endblock %}
+
+{% block body %}
+{% trans into userLocale %} Welcome! {% endtrans %}
+
+{% trans with {'%cloudHost%': cloudHost()} into userLocale %} Your account was successfully logged in to SUPLA-CLOUD (%cloudHost%). {% endtrans %}
+{% trans with {'%datetime%': eventTime|format_datetime('short', 'short', locale=userLocale)} into userLocale %} The login was detected at %datetime%. {% endtrans %}
+{% if ip %}
+{% trans with {'%ip%': ip} into userLocale %} The IP used for login is: %ip% {% endtrans %}
+{% endif %}
+{% endblock %}

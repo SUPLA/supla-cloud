@@ -20,6 +20,7 @@ namespace App\Auth;
 use App\Enums\AuditedEvent;
 use App\Enums\AuthenticationFailureReason;
 use App\Message\Common\FailedAuthAttemptNotification;
+use App\Message\Common\SuccessfulAuthAttemptNotification;
 use App\Model\Audit\AuditAware;
 use App\Repository\UserRepository;
 use Psr\Log\LoggerInterface;
@@ -53,10 +54,14 @@ class UserLoginAttemptListener {
     }
 
     public function onAuthenticationSuccess(string $username) {
-        $this->auditEntry(AuditedEvent::AUTHENTICATION_SUCCESS())
+        $user = $this->userRepository->findOneByEmail($username);
+        $entry = $this->auditEntry(AuditedEvent::AUTHENTICATION_SUCCESS())
             ->setTextParam($username)
-            ->setUser($this->userRepository->findOneByEmail($username))
+            ->setUser($user)
             ->buildAndFlush();
+        if ($user) {
+            $this->messageBus->dispatch(new SuccessfulAuthAttemptNotification($user, $entry->getIpv4()));
+        }
     }
 
     public function onAuthenticationFailure(string $username, AuthenticationFailureReason $reason) {
