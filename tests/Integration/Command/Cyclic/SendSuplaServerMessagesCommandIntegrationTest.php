@@ -100,9 +100,9 @@ class SendSuplaServerMessagesCommandIntegrationTest extends IntegrationTestCase 
     private function recordAuthentication(int $success): void {
         $connection = $this->getEntityManager()->getConnection();
         if ($success) {
-            $connection->executeStatement('CALL supla_authentication_success(?, ?)', [$this->user->getEmail(), '12.23.34.45']);
+            $connection->executeStatement('CALL supla_on_authentication_success(?, ?)', [$this->user->getEmail(), '12.23.34.45']);
         } else {
-            $connection->executeStatement('CALL supla_authentication_failure(?, ?, ?)', [$this->user->getEmail(), '12.23.34.45', 2]);
+            $connection->executeStatement('CALL supla_on_authentication_failure(?, ?, ?)', [$this->user->getEmail(), '12.23.34.45', 2]);
         }
     }
 

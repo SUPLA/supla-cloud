@@ -17,7 +17,7 @@ readonly class FailedAuthAttemptsUserBlocker {
 
     public function authenticationFailureReason(string $username): ?int {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('CALL supla_check_authentication(?, ?, ?, ?, ?, @auth_reason)', [
+        $connection->executeStatement('CALL supla_check_authentication_allowed(?, ?, ?, ?, ?, @auth_reason)', [
             $username,
             $this->clientIpResolver->getRealIp(),
             (int) $this->enabled,

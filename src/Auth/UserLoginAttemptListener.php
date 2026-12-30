@@ -41,11 +41,11 @@ class UserLoginAttemptListener {
     }
 
     public function onAuthenticationSuccess(string $username) {
-        $this->recordAttempt('CALL supla_authentication_success(?, ?)', [$username, $this->clientIpResolver->getRealIp()]);
+        $this->recordAttempt('CALL supla_on_authentication_success(?, ?)', [$username, $this->clientIpResolver->getRealIp()]);
     }
 
     public function onAuthenticationFailure(string $username, AuthenticationFailureReason $reason) {
-        $this->recordAttempt('CALL supla_authentication_failure(?, ?, ?)', [
+        $this->recordAttempt('CALL supla_on_authentication_failure(?, ?, ?)', [
             $username, $this->clientIpResolver->getRealIp(), $reason->getValue(),
         ]);
         $this->logger->debug('Invalid user auth', [

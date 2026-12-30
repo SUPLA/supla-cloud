@@ -5,7 +5,7 @@
 --
 -- Host: 127.0.0.1    Database: supla
 -- ------------------------------------------------------
--- Server version	11.7.2-MariaDB-ubu2404
+-- Server version	12.3.3-MariaDB-ubu2404
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -146,15 +146,15 @@ CREATE TABLE `supla_audit`
     `user_id`    int(11) DEFAULT NULL,
     `event`      smallint(5) unsigned NOT NULL,
     `created_at` datetime NOT NULL COMMENT '(DC2Type:utcdatetime)',
-    `ip`         binary(16) DEFAULT NULL,
     `text_param` varchar(255) DEFAULT NULL,
     `int_param`  int(11) DEFAULT NULL,
+    `ip`         binary(16) DEFAULT NULL,
     PRIMARY KEY (`id`),
     KEY          `IDX_EFE348F4A76ED395` (`user_id`),
     KEY          `supla_audit_event_idx` (`event`),
-    KEY          `supla_audit_ip_idx` (`ip`),
     KEY          `supla_audit_created_at_idx` (`created_at`),
     KEY          `supla_audit_int_param` (`int_param`),
+    KEY          `supla_audit_ip_idx` (`ip`),
     CONSTRAINT `FK_EFE348F4A76ED395` FOREIGN KEY (`user_id`) REFERENCES `supla_user` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1372,6 +1372,7 @@ CREATE TABLE `supla_suplan_peer_state`
     `source_removed`              tinyint(1) NOT NULL DEFAULT 0,
     `destination_removed`         tinyint(1) NOT NULL DEFAULT 0,
     `dirty`                       tinyint(1) NOT NULL DEFAULT 0,
+    `canonical_bindings`          varbinary(560) DEFAULT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `suplan_peer_pair` (`source_device_id`,`destination_device_id`),
     KEY                           `IDX_F87ABC4AA76ED395` (`user_id`),
@@ -1727,6 +1728,30 @@ character_set_client = utf8mb4;
   1 AS `protocol_version`,
   1 AS `client_id`,
   1 AS `channel_hidden` */;
+SET
+character_set_client = @saved_cs_client;
+
+--
+-- Temporary table structure for view `supla_v_suplan_valid_acl`
+--
+
+DROP TABLE IF EXISTS `supla_v_suplan_valid_acl`;
+/*!50001 DROP VIEW IF EXISTS `supla_v_suplan_valid_acl`*/;
+SET
+@saved_cs_client     = @@character_set_client;
+SET
+character_set_client = utf8mb4;
+/*!50001 CREATE VIEW `supla_v_suplan_valid_acl` AS SELECT
+ 1 AS `id`,
+  1 AS `user_id`,
+  1 AS `source_device_id`,
+  1 AS `destination_device_id`,
+  1 AS `source_channel_id`,
+  1 AS `permissions`,
+  1 AS `origin`,
+  1 AS `configuration_channel_id`,
+  1 AS `configuration_key`,
+  1 AS `binding_target_channel_id` */;
 SET
 character_set_client = @saved_cs_client;
 
@@ -2473,6 +2498,83 @@ DELIMITER ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 DROP PROCEDURE IF EXISTS `supla_check_authentication_allowed` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_uca1400_ai_ci */ ;
+DELIMITER ;;
+CREATE
+DEFINER=`root`@`%` PROCEDURE `supla_check_authentication_allowed`(
+    IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45), IN `_brute_force_prevention_enabled` BOOLEAN,
+    IN `_max_attempts` INT, IN `_block_seconds` INT, OUT `_reason` INT
+)
+    READS SQL DATA
+BEGIN
+    DECLARE
+_packed_ip BINARY(16);
+    DECLARE
+_attempts INT DEFAULT 0;
+    DECLARE
+_failures INT DEFAULT 0;
+    DECLARE
+_user_id INT DEFAULT NULL;
+    DECLARE
+_user_enabled BOOLEAN DEFAULT NULL;
+
+    IF
+_username IS NULL OR _brute_force_prevention_enabled IS NULL OR _brute_force_prevention_enabled NOT IN (0, 1)
+        OR _max_attempts IS NULL OR _max_attempts < 1
+        OR _block_seconds IS NULL OR _block_seconds < 1
+        OR (_ip IS NOT NULL AND INET6_ATON(_ip) IS NULL) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid authentication check parameters';
+END IF;
+    SET
+_packed_ip = IF(INET_ATON(_ip) IS NOT NULL,
+        CONCAT(UNHEX('00000000000000000000FFFF'), INET6_ATON(_ip)), INET6_ATON(_ip));
+    SET
+_reason = NULL;
+    IF
+_brute_force_prevention_enabled THEN
+SELECT COUNT(*), COALESCE(SUM(recent.event = 2), 0)
+INTO _attempts, _failures
+FROM (SELECT event
+      FROM supla_audit
+      WHERE text_param = _username
+        AND event IN (1, 2, 3)
+        AND created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL _block_seconds SECOND)
+        AND (int_param IS NULL OR int_param <> 3)
+        AND (_ip IS NULL OR ip = _packed_ip)
+      ORDER BY created_at DESC, id DESC LIMIT _max_attempts) recent;
+IF
+_attempts = _max_attempts AND _failures = _max_attempts THEN
+            SET _reason = 3; -- BLOCKED
+END IF;
+END IF;
+    IF
+_reason IS NULL THEN
+SELECT id, enabled
+INTO _user_id, _user_enabled
+FROM supla_user
+WHERE email = _username LIMIT 1;
+IF
+_user_id IS NULL THEN
+            SET _reason = 1; -- NOT_EXISTS
+        ELSEIF
+NOT _user_enabled THEN
+            SET _reason = 4; -- DISABLED
+END IF;
+END IF;
+END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
 /*!50003 DROP PROCEDURE IF EXISTS `supla_delete_calcfg_queue` */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -2871,6 +2973,97 @@ IF
    (@client_id, _user_id, _token, _expires_at, 'channels_r channels_files', _access_id);
 SELECT LAST_INSERT_ID()
 INTO _id;
+END IF;
+END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 DROP PROCEDURE IF EXISTS `supla_on_authentication_failure` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_uca1400_ai_ci */ ;
+DELIMITER ;;
+CREATE
+DEFINER=`root`@`%` PROCEDURE `supla_on_authentication_failure`(
+    IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45), IN `_reason` INT
+)
+    MODIFIES SQL DATA
+BEGIN
+    DECLARE
+_user_id INT DEFAULT NULL;
+    DECLARE
+_user_enabled BOOLEAN DEFAULT NULL;
+    DECLARE
+_packed_ip BINARY(16);
+    IF
+_username IS NULL OR _reason IS NULL OR _reason NOT IN (0, 1, 2, 3, 4)
+        OR (_ip IS NOT NULL AND INET6_ATON(_ip) IS NULL) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid authentication result parameters';
+END IF;
+    SET
+_packed_ip = IF(INET_ATON(_ip) IS NOT NULL,
+        CONCAT(UNHEX('00000000000000000000FFFF'), INET6_ATON(_ip)), INET6_ATON(_ip));
+SELECT id, enabled
+INTO _user_id, _user_enabled
+FROM supla_user
+WHERE email = _username LIMIT 1;
+INSERT INTO supla_audit (user_id, event, created_at, ip, text_param, int_param)
+VALUES (_user_id, 2, UTC_TIMESTAMP(), _packed_ip, _username, _reason);
+IF
+_user_id IS NOT NULL AND _user_enabled AND _reason <> 3 THEN
+        INSERT INTO supla_email_notifications (body, headers, queue_name, created_at, available_at)
+        VALUES (JSON_OBJECT('template', 'failed_auth_attempt', 'userId', _user_id,
+                    'data', JSON_OBJECT('ip', _ip)), '[]', 'supla-server', NOW(), NOW());
+END IF;
+END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 DROP PROCEDURE IF EXISTS `supla_on_authentication_success` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_uca1400_ai_ci */ ;
+DELIMITER ;;
+CREATE
+DEFINER=`root`@`%` PROCEDURE `supla_on_authentication_success`(IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45))
+    MODIFIES SQL DATA
+BEGIN
+    DECLARE
+_user_id INT DEFAULT NULL;
+    DECLARE
+_packed_ip BINARY(16);
+    IF
+_username IS NULL OR (_ip IS NOT NULL AND INET6_ATON(_ip) IS NULL) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid authentication result parameters';
+END IF;
+    SET
+_packed_ip = IF(INET_ATON(_ip) IS NOT NULL,
+        CONCAT(UNHEX('00000000000000000000FFFF'), INET6_ATON(_ip)), INET6_ATON(_ip));
+SELECT id
+INTO _user_id
+FROM supla_user
+WHERE email = _username LIMIT 1;
+INSERT INTO supla_audit (user_id, event, created_at, ip, text_param, int_param)
+VALUES (_user_id, 1, UTC_TIMESTAMP(), _packed_ip, _username, NULL);
+IF
+_user_id IS NOT NULL THEN
+        INSERT INTO supla_email_notifications (body, headers, queue_name, created_at, available_at)
+        VALUES (JSON_OBJECT('template', 'successful_auth_attempt', 'userId', _user_id,
+                    'data', JSON_OBJECT('ip', _ip)), '[]', 'supla-server', NOW(), NOW());
 END IF;
 END ;;
 DELIMITER ;
@@ -4068,6 +4261,16 @@ v_channel INT;
     DECLARE
 v_permissions INT;
     DECLARE
+v_target INT;
+    DECLARE
+v_pair BINARY(8);
+    DECLARE
+v_previous BINARY(8);
+    DECLARE
+v_bindings VARBINARY(560) DEFAULT NULL;
+    DECLARE
+v_old_bindings VARBINARY(560);
+    DECLARE
 v_current INT DEFAULT 0;
     DECLARE
 v_union INT DEFAULT 0;
@@ -4080,7 +4283,7 @@ v_member BOOLEAN;
     DECLARE
 v_channels VARBINARY(512);
     DECLARE
-v_root BIGINT UNSIGNED DEFAULT 0;
+v_root BIGINT UNSIGNED DEFAULT NULL;
     DECLARE
 v_acl VARBINARY(534) DEFAULT X'';
     DECLARE
@@ -4095,36 +4298,19 @@ v_revision BIGINT UNSIGNED;
 v_provisioned BIGINT UNSIGNED;
     DECLARE
 entries CURSOR FOR
-SELECT a.source_channel_id, a.permissions
-FROM supla_suplan_acl a
-         JOIN supla_dev_channel c ON c.id = a.source_channel_id AND c.user_id = a.user_id
-    AND c.iodevice_id = a.source_device_id AND c.type = a.source_type
-    AND c.func = a.source_function AND c.func <> 0 AND c.is_virtual = 0
+SELECT a.source_channel_id, a.permissions, a.binding_target_channel_id
+FROM supla_v_suplan_valid_acl a
+         JOIN supla_dev_channel c ON c.id = a.source_channel_id AND c.is_virtual = 0
          JOIN supla_iodevice s ON s.id = a.source_device_id AND s.user_id = a.user_id
     AND s.is_virtual = 0 AND (s.flags & 524288) <> 0
          JOIN supla_iodevice d ON d.id = a.destination_device_id AND d.user_id = a.user_id
     AND d.is_virtual = 0 AND (d.flags & 524288) <> 0
-         LEFT JOIN supla_dev_channel b ON b.id = a.binding_target_channel_id
-    AND b.user_id = a.user_id AND b.iodevice_id = a.destination_device_id
-         LEFT JOIN supla_dev_channel cfg ON cfg.id = a.configuration_channel_id AND cfg.user_id = a.user_id
 WHERE a.user_id = p_user
   AND a.source_device_id = p_source
   AND a.destination_device_id = p_destination
-  AND a.status = 2
-  AND a.permissions BETWEEN 1 AND 7
-  AND ((a.origin = 2 AND a.configuration_channel_id IS NULL AND a.configuration_key IS NULL
-    AND a.binding_target_channel_id IS NULL)
-    OR (a.origin = 1 AND a.permissions = 1 AND a.configuration_key IS NOT NULL
-        AND ((a.binding_target_channel_id IS NULL AND cfg.iodevice_id = a.destination_device_id)
-            OR (a.binding_target_channel_id IS NOT NULL AND cfg.id = a.source_channel_id))))
   AND v_source_removed = 0
   AND v_destination_removed = 0
-  AND (a.binding_target_channel_id IS NULL OR
-       (b.type = 2900 AND ((a.configuration_key = 'pumpSwitchChannelId' AND b.func = 960)
-           OR (a.configuration_key = 'heatOrColdSourceSwitchChannelId' AND b.func = 970))))
-  AND ((a.permissions & 4) = 0 OR (c.type = 11000 AND c.func = 700
-    AND COALESCE(JSON_LENGTH(JSON_EXTRACT(c.properties, '$.actionTriggerCapabilities')), 0) > 0))
-ORDER BY a.source_channel_id, a.id FOR UPDATE;
+ORDER BY a.source_channel_id, a.binding_target_channel_id, a.id FOR UPDATE;
 DECLARE
 CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
 
@@ -4162,7 +4348,7 @@ v_done = FALSE;
 OPEN entries;
 entry_loop
 : LOOP
-        FETCH entries INTO v_channel, v_permissions;
+        FETCH entries INTO v_channel, v_permissions, v_target;
         IF
 v_done THEN LEAVE entry_loop;
 END IF;
@@ -4193,6 +4379,20 @@ v_acl = CONCAT(v_acl, X'01', UNHEX(LPAD(HEX(v_current), 8, '0')),
                 SET
 v_union = 0;
 END IF;
+            IF
+v_target IS NOT NULL THEN
+                SET v_pair = UNHEX(CONCAT(LPAD(HEX(v_channel), 8, '0'), LPAD(HEX(v_target), 8, '0')));
+                IF
+NOT (v_previous <=> v_pair) THEN
+                    IF OCTET_LENGTH(v_bindings) >= 560 THEN
+                        SIGNAL SQLSTATE '45001' SET MESSAGE_TEXT = 'SupLAN binding capacity exceeded';
+END IF;
+                    SET
+v_bindings = CONCAT(IFNULL(v_bindings, X''), v_pair);
+                    SET
+v_previous = v_pair;
+END IF;
+END IF;
             SET
 v_current = v_channel;
             SET
@@ -4221,12 +4421,26 @@ VALUES (p_user, p_source, p_destination, X'');
 SET
 v_id = LAST_INSERT_ID();
 END IF;
-SELECT lifecycle, peer_generation, acl_revision, canonical_acl, provisioned_root_epoch
-INTO v_lifecycle, v_generation, v_revision, v_old, v_provisioned
+SELECT lifecycle, peer_generation, acl_revision, canonical_acl, canonical_bindings, provisioned_root_epoch
+INTO v_lifecycle, v_generation, v_revision, v_old, v_old_bindings, v_provisioned
 FROM supla_suplan_peer_state
 WHERE id = v_id FOR UPDATE;
+-- NULL means never managed. Keep an explicit withdrawal for offline Destinations.
 IF
-v_acl = v_old THEN LEAVE proc;
+v_bindings IS NULL AND v_old_bindings IS NOT NULL AND OCTET_LENGTH(v_acl) > 0 THEN
+        SET v_bindings = X'';
+END IF;
+    IF
+v_acl = v_old THEN
+        IF NOT (v_bindings <=> v_old_bindings) THEN
+UPDATE supla_suplan_peer_state
+SET canonical_bindings = v_bindings,
+    dirty              = 1,
+    change_revision    = change_revision + 1
+WHERE id = v_id;
+END IF;
+        LEAVE
+proc;
 END IF;
     IF
 OCTET_LENGTH(v_acl) > 0 AND v_lifecycle <> 1 THEN
@@ -4256,11 +4470,12 @@ SET lifecycle               = v_lifecycle,
     peer_generation         = v_generation,
     acl_revision            = v_revision,
     canonical_acl           = v_acl,
+    canonical_bindings      = v_bindings,
     dirty                   = 1,
     change_revision         = change_revision + 1,
     source_empty_acked      = 0,
     destination_empty_acked = 0,
-    provisioned_root_epoch  = IF(OCTET_LENGTH(v_acl) = 0 AND v_root IS NOT NULL, v_root, provisioned_root_epoch)
+    provisioned_root_epoch  = IF(OCTET_LENGTH(v_acl) = 0 AND v_root BETWEEN 1 AND 4294967294, v_root, provisioned_root_epoch)
 WHERE id = v_id;
 END ;;
 DELIMITER ;
@@ -4333,65 +4548,6 @@ END IF;
 CALL supla_suplan_project(p_user, v_source, v_destination, FALSE);
 END LOOP;
 CLOSE pairs;
-END ;;
-DELIMITER ;
-/*!50003 SET sql_mode              = @saved_sql_mode */ ;
-/*!50003 SET character_set_client  = @saved_cs_client */ ;
-/*!50003 SET character_set_results = @saved_cs_results */ ;
-/*!50003 SET collation_connection  = @saved_col_connection */ ;
-/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
-/*!50003 DROP PROCEDURE IF EXISTS `supla_suplan_share_demand` */;
-/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
-/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
-/*!50003 SET @saved_col_connection = @@collation_connection */ ;
-/*!50003 SET character_set_client  = utf8mb4 */ ;
-/*!50003 SET character_set_results = utf8mb4 */ ;
-/*!50003 SET collation_connection  = utf8mb4_uca1400_ai_ci */ ;
-DELIMITER ;;
-CREATE
-DEFINER=`root`@`%` PROCEDURE `supla_suplan_share_demand`(
-    IN p_user INT, IN p_destination INT, IN p_source_channel INT, IN p_target_channel INT
-)
-    MODIFIES SQL DATA
-BEGIN
-    DECLARE
-v_lock INT DEFAULT NULL;
-    DECLARE
-v_entry INT DEFAULT NULL;
-    IF
-@@in_transaction = 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SupLAN requires caller transaction';
-END IF;
-SELECT id
-INTO v_lock
-FROM supla_user
-WHERE id = p_user FOR UPDATE;
-IF
-v_lock IS NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Unknown SupLAN account';
-END IF;
-SELECT a.id
-INTO v_entry
-FROM supla_suplan_acl a
-         JOIN supla_dev_channel b ON b.id = a.binding_target_channel_id AND b.user_id = a.user_id
-    AND b.iodevice_id = a.destination_device_id AND b.type = 2900
-         JOIN supla_dev_channel c ON c.id = a.source_channel_id AND c.user_id = a.user_id
-    AND c.iodevice_id = a.source_device_id AND c.type = a.source_type AND c.func = a.source_function
-WHERE a.user_id = p_user
-  AND a.destination_device_id = p_destination
-  AND a.source_channel_id = p_source_channel
-  AND a.origin = 1
-  AND a.status = 2
-  AND a.permissions = 1
-  AND a.configuration_channel_id = a.source_channel_id
-  AND a.binding_target_channel_id = p_target_channel
-  AND ((a.configuration_key = 'pumpSwitchChannelId' AND b.func = 960)
-    OR (a.configuration_key = 'heatOrColdSourceSwitchChannelId' AND b.func = 970))
-    LIMIT 1 FOR
-UPDATE;
-IF
-v_entry IS NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No exact SupLAN binding';
-END IF;
-CALL supla_suplan_peer_demand(p_user, p_destination, p_source_channel);
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -5127,6 +5283,24 @@ DELIMITER ;
 /*!50001 SET collation_connection      = @saved_col_connection */;
 
 --
+-- Final view structure for view `supla_v_suplan_valid_acl`
+--
+
+/*!50001 DROP VIEW IF EXISTS `supla_v_suplan_valid_acl`*/;
+/*!50001 SET @saved_cs_client          = @@character_set_client */;
+/*!50001 SET @saved_cs_results         = @@character_set_results */;
+/*!50001 SET @saved_col_connection     = @@collation_connection */;
+/*!50001 SET character_set_client      = utf8mb4 */;
+/*!50001 SET character_set_results     = utf8mb4 */;
+/*!50001 SET collation_connection      = utf8mb4_uca1400_ai_ci */;
+/*!50001 CREATE ALGORITHM=MERGE */
+/*!50013 DEFINER=`root`@`%` SQL SECURITY DEFINER */
+/*!50001 VIEW `supla_v_suplan_valid_acl` AS select `a`.`id` AS `id`,`a`.`user_id` AS `user_id`,`a`.`source_device_id` AS `source_device_id`,`a`.`destination_device_id` AS `destination_device_id`,`a`.`source_channel_id` AS `source_channel_id`,`a`.`permissions` AS `permissions`,`a`.`origin` AS `origin`,`a`.`configuration_channel_id` AS `configuration_channel_id`,`a`.`configuration_key` AS `configuration_key`,`a`.`binding_target_channel_id` AS `binding_target_channel_id` from (((((`supla_suplan_acl` `a` join `supla_dev_channel` `c` on(`c`.`id` = `a`.`source_channel_id` and `c`.`user_id` = `a`.`user_id` and `c`.`iodevice_id` = `a`.`source_device_id` and `c`.`type` = `a`.`source_type` and `c`.`func` = `a`.`source_function` and `c`.`func` <> 0)) join `supla_iodevice` `s` on(`s`.`id` = `a`.`source_device_id` and `s`.`user_id` = `a`.`user_id`)) join `supla_iodevice` `d` on(`d`.`id` = `a`.`destination_device_id` and `d`.`user_id` = `a`.`user_id`)) left join `supla_dev_channel` `b` on(`b`.`id` = `a`.`binding_target_channel_id` and `b`.`user_id` = `a`.`user_id` and `b`.`iodevice_id` = `a`.`destination_device_id`)) left join `supla_dev_channel` `cfg` on(`cfg`.`id` = `a`.`configuration_channel_id` and `cfg`.`user_id` = `a`.`user_id`)) where `a`.`status` = 2 and `a`.`permissions` between 1 and 7 and (`a`.`origin` = 2 and `a`.`configuration_channel_id` is null and `a`.`configuration_key` is null and `a`.`binding_target_channel_id` is null or `a`.`origin` = 1 and `a`.`permissions` = 1 and `a`.`configuration_key` is not null and (`a`.`binding_target_channel_id` is null and `cfg`.`iodevice_id` = `a`.`destination_device_id` or `a`.`binding_target_channel_id` is not null and `cfg`.`id` = `a`.`source_channel_id`)) and (`a`.`binding_target_channel_id` is null or `b`.`type` = 2900 and (`a`.`configuration_key` = 'pumpSwitchChannelId' and `b`.`func` = 960 or `a`.`configuration_key` = 'heatOrColdSourceSwitchChannelId' and `b`.`func` = 970)) and (`a`.`permissions` & 4 = 0 or `c`.`type` = 11000 and `c`.`func` = 700 and coalesce(json_length(json_extract(`c`.`properties`,'$.actionTriggerCapabilities')),0) > 0) */;
+/*!50001 SET character_set_client      = @saved_cs_client */;
+/*!50001 SET character_set_results     = @saved_cs_results */;
+/*!50001 SET collation_connection      = @saved_col_connection */;
+
+--
 -- Final view structure for view `supla_v_user_channel_group`
 --
 
@@ -5153,4 +5327,4 @@ DELIMITER ;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
--- Dump completed on 2026-12-07 17:12:45
+-- Dump completed on 2026-12-30 23:38:12

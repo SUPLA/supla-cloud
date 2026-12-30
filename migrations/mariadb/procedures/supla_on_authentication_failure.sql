@@ -1,9 +1,9 @@
-DROP PROCEDURE IF EXISTS `supla_authentication_failure`;
+DROP PROCEDURE IF EXISTS `supla_on_authentication_failure`;
 
 -- The caller owns the transaction covering the audit and notification writes.
 -- Audit event: 2 = AUTHENTICATION_FAILURE.
 -- Failure reasons: 0 = UNKNOWN, 1 = NOT_EXISTS, 2 = BAD_CREDENTIALS, 3 = BLOCKED, 4 = DISABLED.
-CREATE PROCEDURE `supla_authentication_failure`(
+CREATE PROCEDURE `supla_on_authentication_failure`(
     IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45), IN `_reason` INT
 )
     MODIFIES SQL DATA

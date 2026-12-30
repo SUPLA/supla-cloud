@@ -1,10 +1,10 @@
-DROP PROCEDURE IF EXISTS `supla_check_authentication`;
+DROP PROCEDURE IF EXISTS `supla_check_authentication_allowed`;
 
 -- NULL means authentication may proceed; other results match AuthenticationFailureReason.
 -- Audit events: 1 = AUTHENTICATION_SUCCESS, 2 = AUTHENTICATION_FAILURE, 3 = PASSWORD_RESET.
 -- Failure reasons: 1 = NOT_EXISTS, 3 = BLOCKED, 4 = DISABLED.
 -- A NULL IP checks attempts from all IP addresses.
-CREATE PROCEDURE `supla_check_authentication`(
+CREATE PROCEDURE `supla_check_authentication_allowed`(
     IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45), IN `_brute_force_prevention_enabled` BOOLEAN,
     IN `_max_attempts` INT, IN `_block_seconds` INT, OUT `_reason` INT
 )

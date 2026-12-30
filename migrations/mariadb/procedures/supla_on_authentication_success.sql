@@ -1,8 +1,8 @@
-DROP PROCEDURE IF EXISTS `supla_authentication_success`;
+DROP PROCEDURE IF EXISTS `supla_on_authentication_success`;
 
 -- The caller owns the transaction covering the audit and notification writes.
 -- Audit event: 1 = AUTHENTICATION_SUCCESS.
-CREATE PROCEDURE `supla_authentication_success`(IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45))
+CREATE PROCEDURE `supla_on_authentication_success`(IN `_username` VARCHAR(255), IN `_ip` VARCHAR(45))
     MODIFIES SQL DATA
 BEGIN
     DECLARE _user_id INT DEFAULT NULL;
