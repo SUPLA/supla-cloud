@@ -54,7 +54,10 @@ class SendSuplaServerMessagesCommand extends AbstractCyclicCommand {
 
     protected function execute(InputInterface $input, OutputInterface $output) {
         $messagesQuery = $this->entityManager->getConnection()
-            ->executeQuery('SELECT id, body, available_at, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds FROM supla_email_notifications WHERE queue_name = "supla-server" LIMIT 100');
+            ->executeQuery(
+                'SELECT id, body, available_at, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds ' .
+                'FROM supla_email_notifications WHERE queue_name = "supla-server" LIMIT 100'
+            );
         while ($suplaServerMessage = $messagesQuery->fetchAssociative()) {
             $decodedBody = json_decode($suplaServerMessage['body'], true);
             $type = $decodedBody['type'] ?? 'email';
