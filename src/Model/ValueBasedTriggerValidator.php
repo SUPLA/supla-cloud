@@ -69,6 +69,8 @@ use OpenApi\Spec as OAS;
 )]
 #[OAS\Components]
 class ValueBasedTriggerValidator {
+    private const GENERAL_PURPOSE_TEXT_MAX_BYTES = 250;
+
     private const FIELD_NAMES = [
         'temperature' => [ChannelFunction::THERMOMETER, ChannelFunction::HUMIDITYANDTEMPERATURE],
         'humidity' => [ChannelFunction::HUMIDITY, ChannelFunction::HUMIDITYANDTEMPERATURE],
@@ -305,10 +307,15 @@ class ValueBasedTriggerValidator {
         if (isset($trigger['on_change'])) {
             Assertion::isArray($trigger['on_change'], 'on_change_to must be an object');
             if ($trigger['on_change']) {
-                Assertion::count($trigger['on_change'], 1, 'Only name can be defined inside on_change trigger.');
-                Assertion::keyExists($trigger['on_change'], 'name', 'Only name can be defined inside on_change trigger.');
+                $extraKeys = array_diff_key($trigger['on_change'], array_flip(['name', 'duration_sec']));
+                Assertion::noContent(array_keys($extraKeys), 'Unknown trigger keys: ' . implode(', ', array_keys($extraKeys)));
+                Assertion::true(
+                    isset($trigger['on_change']['name']) || isset($trigger['on_change']['duration_sec']),
+                    'Only name and duration_sec can be defined inside on_change trigger.'
+                );
             }
             $this->validateFieldName($channel, $trigger['on_change']);
+            $this->validateDuration($trigger['on_change']);
         } elseif (isset($trigger['on_change_to'])) {
             Assertion::isArray($trigger['on_change_to'], 'on_change_to must be an object');
             $onChangeTo = $trigger['on_change_to'];
@@ -421,29 +428,23 @@ class ValueBasedTriggerValidator {
 
     #[OAS\Schema(
         component: 'ReactionTriggerEq',
-        description: 'Reaction trigger based on numeric or binary state (equal).',
+        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (equal); text channels accept valid UTF-8 strings up to 250 bytes without NUL, including empty text.',
         properties: [
             'on_change_to' => new OAS\Schema(
                 type: 'object',
                 required: ['eq'],
-                properties: [
-                        'eq' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string', enum: ['hi', 'closed', 'on', 'lo', 'low', 'open', 'off'])]),
-                        'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')
-                    ]
+                properties: ['eq' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string')]), 'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')]
             )
         ]
     )]
     #[OAS\Schema(
         component: 'ReactionTriggerNe',
-        description: 'Reaction trigger based on numeric or binary state (not equal).',
+        description: 'Reaction trigger based on numeric, binary or general-purpose-text state (not equal); text channels accept valid UTF-8 strings up to 250 bytes without NUL, including empty text.',
         properties: [
             'on_change_to' => new OAS\Schema(
                 type: 'object',
                 required: ['ne'],
-                properties: [
-                        'ne' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string', enum: ['hi', 'closed', 'on', 'lo', 'low', 'open', 'off'])]),
-                        'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')
-                    ]
+                properties: ['ne' => new OAS\Schema(oneOf: [new OAS\Schema(type: 'number'), new OAS\Schema(type: 'string')]), 'name' => new OAS\Schema(ref: '#/components/schemas/ReactionTriggerFieldNames')]
             )
         ]
     )]
@@ -452,7 +453,27 @@ class ValueBasedTriggerValidator {
         Assertion::count($mainCondition, 1, 'You must define only one condition for the threshold (eq, ne).');
         $operator = key($mainCondition);
         $fieldName = $onChangeTo['name'] ?? 'default';
-        if (in_array($channel->getFunction()->getId(), self::THRESHOLD_SUPPORT) && !in_array($fieldName, self::BOOLEAN_FIELD_NAMES)) {
+        if ($channel->getFunction()->getId() === ChannelFunction::GENERAL_PURPOSE_TEXT) {
+            Assertion::string($onChangeTo[$operator], 'Text comparison value must be a string.');
+            Assertion::true(
+                !array_key_exists('name', $onChangeTo),
+                'Text comparison does not support a field name.'
+            );
+            $textValue = $onChangeTo[$operator];
+            Assertion::true(
+                preg_match('//u', $textValue) === 1,
+                'Text comparison value must be valid UTF-8.'
+            );
+            Assertion::true(
+                !str_contains($textValue, "\0"),
+                'Text comparison value must not contain NUL bytes.'
+            );
+            Assertion::lessOrEqualThan(
+                strlen($textValue),
+                self::GENERAL_PURPOSE_TEXT_MAX_BYTES,
+                'Text comparison value must not exceed 250 bytes.'
+            );
+        } elseif (in_array($channel->getFunction()->getId(), self::THRESHOLD_SUPPORT) && !in_array($fieldName, self::BOOLEAN_FIELD_NAMES)) {
             Assertion::numeric($onChangeTo[$operator], 'Threshold must be numeric.');
         } else {
             Assertion::inArray(

@@ -64,6 +64,18 @@ class ValueBasedTriggerValidatorTest extends TestCase {
             [ChannelFunction::GENERAL_PURPOSE_MEASUREMENT(), '{"on_change_to": {"gt": 20}}'],
             [ChannelFunction::GENERAL_PURPOSE_MEASUREMENT(), '{"on_change_to": {"gt": 20, "resume": {"le": 10}}}'],
             [ChannelFunction::GENERAL_PURPOSE_MEASUREMENT(), '{"on_change": {}}'],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"eq": "desired text"}}'],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"eq": ""}}'],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"ne": "other text"}}'],
+            [
+                ChannelFunction::GENERAL_PURPOSE_TEXT(),
+                json_encode(['on_change_to' => ['eq' => str_repeat('a', 250)]], JSON_THROW_ON_ERROR),
+            ],
+            [
+                ChannelFunction::GENERAL_PURPOSE_TEXT(),
+                json_encode(['on_change_to' => ['eq' => str_repeat("\xc3\xa9", 125)]], JSON_THROW_ON_ERROR),
+            ],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change": {"duration_sec": 60}}'],
             [ChannelFunction::CONTROLLINGTHEROLLERSHUTTER(), '{"on_change": {}}'],
             [ChannelFunction::CONTROLLINGTHEROLLERSHUTTER(), '{"on_change_to": {"ge": 20, "resume": {"lt": 10}}}'],
             [ChannelFunction::CONTROLLINGTHEROLLERSHUTTER(), '{"on_change_to": {"eq": "on", "name": "calibration_failed"}}'],
@@ -110,12 +122,45 @@ class ValueBasedTriggerValidatorTest extends TestCase {
             [ChannelFunction::MAILSENSOR(), '{"on_change_to": {"eq": "lo", "ne": "lo"}}', 'only one condition'],
             [ChannelFunction::THERMOMETER(), '{"on_change_to": {"name": "temperature", "eq": "lo"}}', 'must be numeric'],
             [ChannelFunction::MAILSENSOR(), '{"on_change_to": {"eq": "blabla"}}', 'comparison value'],
-            [ChannelFunction::THERMOMETER(), '{"on_change": {"unicorn": "rainbow"}}', 'Only name can be defined'],
+            [ChannelFunction::GENERAL_PURPOSE_TEXT(), '{"on_change_to": {"eq": 10}}', 'Text comparison value must be a string'],
+            [
+                ChannelFunction::GENERAL_PURPOSE_TEXT(),
+                json_encode(['on_change_to' => ['eq' => str_repeat('a', 251)]], JSON_THROW_ON_ERROR),
+                '250 bytes',
+            ],
+            [
+                ChannelFunction::GENERAL_PURPOSE_TEXT(),
+                json_encode(['on_change_to' => ['eq' => str_repeat("\xc3\xa9", 126)]], JSON_THROW_ON_ERROR),
+                '250 bytes',
+            ],
+            [
+                ChannelFunction::GENERAL_PURPOSE_TEXT(),
+                json_encode(['on_change_to' => ['eq' => "contains\0nul"]], JSON_THROW_ON_ERROR),
+                'NUL bytes',
+            ],
+            [
+                ChannelFunction::GENERAL_PURPOSE_TEXT(),
+                '{"on_change_to": {"eq": "text", "name": "connected"}}',
+                'does not support a field name',
+            ],
+            [ChannelFunction::THERMOMETER(), '{"on_change": {"unicorn": "rainbow"}}', 'Unknown trigger keys'],
             [ChannelFunction::THERMOMETER(), '{"on_change": {"name": "rainbow"}}', 'Unsupported'],
             [ChannelFunction::DIMMER(), '{"on_change": {}}'],
             [ChannelFunction::THERMOMETER(), '{"on_change_to": {"ge": 20}}'],
             [ChannelFunction::HUMIDITY(), '{"on_change_to": {"ge": 20}}'],
             [ChannelFunction::THERMOMETER(), '{"on_change": {}}'],
         ];
+    }
+
+    public function testInvalidUtf8TextComparisonIsRejected() {
+        $validator = new ValueBasedTriggerValidator();
+        $channel = $this->createSubjectMock(IODeviceChannel::class);
+        $channel->method('getFunction')->willReturn(ChannelFunction::GENERAL_PURPOSE_TEXT());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('valid UTF-8');
+        $validator->validate($channel, [
+            'on_change_to' => ['eq' => "\xc3\x28"],
+        ]);
     }
 }

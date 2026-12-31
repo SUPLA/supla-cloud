@@ -25,7 +25,7 @@
         {label: $t('Sensors'), value: '50,60,70,80,100,120,210,220,230,235,236,240,250,260,270,280,990,1000,1010,1020,1030,1040,1050'},
         {label: $t('Meters'), value: '310,315,320,330,340,520,530'},
         {label: $t('HVAC'), value: '400,410,420,422,423,424,425,426,960,970'},
-        {label: $t('Other'), value: '290,700,920'},
+        {label: $t('Other'), value: '290,700,920,540'},
         {label: $t('Data sources'), value: 'virtual'},
         {label: $t('No function'), value: '0,-1'},
       ]"
